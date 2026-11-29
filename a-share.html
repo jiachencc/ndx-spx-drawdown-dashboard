@@ -48,22 +48,7 @@
     display: flex; align-items: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
   .ct .bar { width: 3.5px; height: 14px; border-radius: 2px; display: inline-block; }
   .ct .hint { font-size: 10.5px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--tx3); }
-  /* ── 总览表 ── */
-  .tbl-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-  table.tb { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 12px; }
-  .tb th { font-size: 10.5px; color: var(--tx3); font-weight: 600; text-align: right; padding: 6px 8px;
-    border-bottom: 1px solid var(--line); white-space: nowrap; }
-  .tb th:first-child, .tb td:first-child { text-align: left; }
-  .tb td { padding: 8px 8px; border-bottom: 1px dashed var(--line-soft); text-align: right; white-space: nowrap; }
-  .tb tr:last-child td { border-bottom: 0; }
-  .tb .nm { font-family: var(--sans); color: var(--tx); font-weight: 600; }
-  .tb .cd { color: var(--tx3); font-size: 10.5px; margin-left: 5px; }
-  .tb .gp { font-family: var(--sans); font-size: 10px; padding: 1px 6px; border-radius: 999px;
-    border: 1px solid var(--line); color: var(--tx3); margin-left: 6px; white-space: nowrap; }
-  .up { color: var(--red); }      /* 红涨 */
-  .dn { color: var(--green); }    /* 绿跌 */
-  .neu { color: var(--tx2); }
-  /* 档位胶囊 */
+  /* 档位胶囊（t1/t2/t3 = 浅/中/深档；off = 未到档）*/
   .chip { font-family: var(--mono); font-size: 10.5px; font-weight: 700; padding: 1px 7px;
     border-radius: 999px; border: 1px solid; white-space: nowrap; }
   .chip.t1 { color: var(--yellow); border-color: color-mix(in srgb, var(--yellow) 45%, transparent);
@@ -72,8 +57,33 @@
   .chip.t3 { color: var(--red); border-color: color-mix(in srgb, var(--red) 45%, transparent);
     background: color-mix(in srgb, var(--red) 12%, transparent); }
   .chip.off { color: var(--tx3); border-color: var(--line); background: transparent; }
-  .chip .lg { font-style: normal; }
-  .chip .sm { font-style: normal; display: none; }
+  /* ── 总览：距前高横条（2026-11-28 从 8 列表格改成可视化）──
+     为什么改：8 列数字要横向扫读才比得出「谁跌得深」，而这一块唯一要回答的就是这个问题 ✓
+     编码：横条从 0%（前高）向右延伸 = 当前回撤深度，**越深越长**；竖线 = 该只自己的档位；
+     颜色跟着档位走（灰=未到 / 黄 / 橙 / 红=最深档），一眼看出哪几只在危险区 ✓ */
+  .ovr { display: grid; gap: 10px; }
+  .ovr-row { display: grid; grid-template-columns: minmax(150px, 210px) 1fr 78px 62px 132px;
+    gap: 10px; align-items: center; }
+  .ovr-nm { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ovr-nm .cd { color: var(--tx3); font-size: 10px; margin-left: 5px; font-family: var(--mono); }
+  .ovr-bar { position: relative; height: 16px; min-width: 60px; }
+  .ovr-track { position: absolute; inset: 0; border-radius: 3px; background: rgba(147,163,187,.10); }
+  .ovr-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; }
+  .ovr-tick { position: absolute; top: -3px; bottom: -3px; width: 1px; background: var(--tx3); opacity: .5; }
+  .ovr-val { font-family: var(--mono); font-weight: 800; font-size: 13.5px; text-align: right; color: var(--green); }
+  .ovr-ytd { font-family: var(--mono); font-size: 11.5px; text-align: right; }
+  .ovr-chip { text-align: right; }
+  .ovr-hd { font-size: 10.5px; color: var(--tx3); padding-bottom: 2px; }
+  .ovr-hd .hb { padding-left: 2px; }
+  /* ── 市场环境条（2026-11-28 加）── */
+  .env { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  .env .e { background: var(--card2); border: 1px solid var(--line-soft); border-radius: 10px;
+    padding: 9px 11px; min-width: 0; }
+  .env .e .k { font-size: 10.5px; color: var(--tx3); letter-spacing: .3px; }
+  .env .e .v { font-family: var(--mono); font-size: 17px; font-weight: 800; margin-top: 2px; letter-spacing: -.2px; }
+  .env .e .s { font-family: var(--mono); font-size: 10.5px; color: var(--tx3); margin-top: 1px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  @media (max-width: 760px) { .env { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   /* ── 相关性热力 ── */
   .corr { display: grid; gap: 2px; font-family: var(--mono); font-size: 10.5px; }
   .corr .c { padding: 5px 2px; text-align: center; border-radius: 4px; color: var(--tx);
@@ -107,18 +117,17 @@
     /* 8 列在 390px 下放不下（原来靠横向滚动，第一眼只看到半列 ✗）→
        隐藏「距52周高 / 52周位置 / 年化波动」三列，只留判断要用的：标的 / 现价 / 距历史高 / 年内 / 档位。
        ⚠ 这三项并没丢：下面每张卡里都逐只写着 ✓ */
-    /* 8 列在 370px 的内容宽里无论如何放不下（名称本身就 150px+）→ 只留四列：
-       标的 / 距历史高 / 年内 / 档位；现价与另外三列在下方**每张卡里都有**，不丢信息 ✓ */
-    .tb th:nth-child(2), .tb td:nth-child(2),
-    .tb th:nth-child(4), .tb td:nth-child(4),
-    .tb th:nth-child(5), .tb td:nth-child(5),
-    .tb th:nth-child(7), .tb td:nth-child(7) { display: none; }
-    .tb .cd { display: none; }            /* 代码省掉（名称已能唯一对应），省 ~52px */
-    .tb .nm { font-size: 12px; }
-    .tb .gp { display: none; }            /* 分组标签在窄屏省掉，名称本身已说明属性 */
-    /* 档位胶囊在窄屏只留「−35%」——完整句会把表格撑破 ✗ */
-    .chip .lg { display: none; }
-    .chip .sm { display: inline; }
+    /* 总览横条：窄屏 = 名称与数值一行、横条占满一行（两行搞定）。
+       ⚠ 档位胶囊在窄屏隐藏 —— 横条颜色已表达「第几档」，具体档位数字在下方每张卡里都有，
+         硬塞成第三行会让 6 只占掉两屏 ✗ */
+    .ovr-row { grid-template-columns: 1fr auto; grid-template-areas: "nm val" "bar bar"; row-gap: 5px; }
+    .ovr-nm { grid-area: nm; }
+    .ovr-val { grid-area: val; font-size: 15px; }
+    .ovr-bar { grid-area: bar; }
+    .ovr-chip { display: none; }
+    .ovr-ytd { display: none; }
+    .ovr-hd { display: none; }
+
     .hd h1 { font-size: 19px; }
     .card, .fc { padding: 13px 14px; }
     table.tb { font-size: 11px; }
@@ -143,11 +152,18 @@
   </div>
   <div class="asof" id="asof">--</div>
 
+  <!-- ⓪ 市场环境（2026-11-28 加）：成交额 / 涨跌家数 / 涨停 / 大盘方向 -->
+  <div class="card" id="env-card" style="display:none">
+    <div class="ct"><span class="bar" style="background:var(--yellow)"></span>市场环境 · 今天是普跌还是结构性
+      <span class="hint">A 股版的「温度计」：缩量阴跌 vs 放量恐慌，处理方式不同</span></div>
+    <div class="env" id="env"></div>
+  </div>
+
   <!-- ① 总览 -->
   <div class="card">
     <div class="ct"><span class="bar" style="background:var(--blue)"></span>总览 · 现在离前高多远
-      <span class="hint">距高＝现价 ÷ 历史最高收盘 − 1；档位按各自年化波动率标定</span></div>
-    <div class="tbl-wrap"><table class="tb" id="ov"></table></div>
+      <span class="hint">距高＝现价 ÷ 历史最高收盘 − 1；横条颜色＝档位深浅（黄→橙→红），竖线＝该只的档位</span></div>
+    <div class="ovr" id="ov"></div>
     <div class="note" id="ovnote"></div>
   </div>
 
@@ -189,37 +205,42 @@ function tierState(it) {
   return { lv: 0, txt: "未到档 · 差 " + (dd - t[0]).toFixed(1) + "pp", short: "未到", chip: "off" };
 }
 
-/* ── ① 总览表 ── */
+/* ── ① 总览：距前高横条（2026-11-28 由 8 列表格改成可视化）──
+   横条长度 = |当前回撤| / 满格刻度；竖线 = 该只自己的三档；颜色跟着「已到第几档」走。
+   ⚠ 满格取「最深那只向上取整到 10」：这样最深的那条接近满格、浅的（红利 −5%）自然很短，
+     一眼就能排出「谁在危险区」——这正是这块唯一要回答的问题 ✓ */
 (function renderOverview() {
-  const rows = A.items.map((it) => {
+  const items = [...A.items].sort((a, b) => a.ddAth - b.ddAth);   // 最深在最上
+  const AX = Math.max(20, Math.ceil(Math.abs(Math.min(...items.map((x) => x.ddAth))) / 10) * 10);
+  const tone = { 0: "var(--tx3)", 1: "var(--yellow)", 2: "#ff9843", 3: "var(--red)" };
+  const rows = items.map((it) => {
     const st = tierState(it);
-    return '<tr>'
-      + '<td><span class="nm">' + it.name + '</span><span class="cd">' + it.code + '</span>'
-        + '<span class="gp">' + it.group + '</span></td>'
-      + '<td class="num">' + fmt(it.px, 3) + '</td>'
-      + '<td class="num neu">' + sg(it.ddAth) + '</td>'
-      + '<td class="num neu">' + sg(it.dd52) + '</td>'
-      + '<td class="num">' + it.pos52 + '%</td>'
-      + '<td class="num ' + cls(it.ytd) + '">' + sg(it.ytd) + '</td>'
-      + '<td class="num neu">' + it.vol + '%</td>'
-      + '<td style="text-align:right"><span class="chip ' + st.chip + '">'
-        + '<i class="lg">' + st.txt + '</i><i class="sm">' + st.short + '</i></span></td>'
-      + '</tr>';
+    const w = Math.min(100, Math.abs(it.ddAth) / AX * 100);
+    const ticks = it.tiers.map((t) => '<i class="ovr-tick" style="left:' + (Math.abs(t) / AX * 100).toFixed(1)
+      + '%" title="该只的第 ' + Math.abs(t) + '% 档"></i>').join("");
+    return '<div class="ovr-row">'
+      + '<div class="ovr-nm">' + it.name + '<span class="cd">' + it.code + '</span></div>'
+      + '<div class="ovr-bar"><div class="ovr-track"></div>'
+        + '<div class="ovr-fill" style="width:' + w.toFixed(1) + '%;background:' + tone[st.lv] + '"></div>'
+        + ticks + '</div>'
+      + '<div class="ovr-val">' + sg(it.ddAth) + '</div>'
+      + '<div class="ovr-ytd ' + cls(it.ytd) + '">' + sg(it.ytd, 1) + '</div>'
+      + '<div class="ovr-chip"><span class="chip ' + st.chip + '" title="' + st.txt + '">'
+        + (st.short === "未到" ? "未到档" : st.short + " 档") + '</span></div>'
+      + '</div>';
   }).join("");
-  $("ov").innerHTML = '<thead><tr>'
-    + '<th>标的</th><th>现价</th><th>距历史高</th><th>距52周高</th><th>52周位置</th><th>年内</th><th>年化波动</th><th>档位</th>'
-    + '</tr></thead><tbody>' + rows + '</tbody>';
-  /* 一句话结论：最深的那只 + 最浅的那只（自动派生，不写死） */
-  const deep = [...A.items].sort((a, b) => a.ddAth - b.ddAth);
-  const shallow = deep[deep.length - 1];
+  $("ov").innerHTML = '<div class="ovr-row ovr-hd"><span>标的</span>'
+    + '<span class="hb">← 0% 前高 ｜ 横条越长 = 跌得越深，满格 −' + AX + '% ｜ 竖线 = 该只的档位</span>'
+    + '<span style="text-align:right">距前高</span><span style="text-align:right">年内</span>'
+    + '<span style="text-align:right">档位</span></div>' + rows;
+
+  const deep = items[0], shallow = items[items.length - 1];
   const semi = A.items.filter((x) => x.group === "半导体");
-  const semiAvg = semi.reduce((s, x) => s + x.ddAth, 0) / (semi.length || 1);
-  $("ovnote").innerHTML = "最深的 <b>" + deep[0].name + "</b> " + sg(deep[0].ddAth)
+  const semiAvg = semi.reduce((s2, x) => s2 + x.ddAth, 0) / (semi.length || 1);
+  $("ovnote").innerHTML = "最深的 <b>" + deep.name + "</b> " + sg(deep.ddAth)
     + "、最浅的 <b>" + shallow.name + "</b> " + sg(shallow.ddAth)
     + (semi.length > 1 ? "；半导体 " + semi.length + " 只（" + semi.map((x) => x.name).join("、")
         + "）平均 <b>" + sg(semiAvg) + "</b> —— 同步下跌，等于一个仓位" : "")
-    /* ⚠ 不要拿「最深那只」当锚去找同簇 —— 最深的若正好是 中韩半导体，它与科创半导体的相关性
-       只有 0.62（跨境+汇率），会得出一个很弱的结论 ✗。改成**直接列出高相关对**，谁跟谁绑在一起一目了然 ✓ */
     + (() => {
         const pairs = [];
         for (let i = 0; i < A.items.length; i++) for (let j = i + 1; j < A.items.length; j++) {
@@ -234,6 +255,33 @@ function tierState(it) {
     + "。档位按各自波动率标定（"
     + A.items.map((x) => x.group + " " + x.tiers.map((v) => String(v).replace("-", "−")).join("/")).slice(0, 2).join("；")
     + " …），所以「跌 20%」在不同标的里含义完全不同。";
+})();
+
+/* ── ⓪ 市场环境条（2026-11-28）——拿不到就保持隐藏，绝不拿上一交易日的数冒充今天的 ✗ ── */
+(function renderEnv() {
+  const m = A.market;
+  if (!m) return;
+  const amt = m.amount, br = m.breadth;
+  const box = (k, v, sub, vCls) => '<div class="e"><div class="k">' + k + '</div>'
+    + '<div class="v ' + (vCls || "") + '">' + v + '</div><div class="s">' + sub + '</div></div>';
+  const signed = (v, d) => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(d || 2) + "%";
+  const amtTxt = (amt.today / 10000).toFixed(2) + " 万亿";
+  const amtSub = amt.chg === null ? "昨日额未取到"
+    : signed(amt.chg, 1) + " vs 昨日" + (amt.chg >= 30 ? " · 显著放量" : amt.chg <= -20 ? " · 明显缩量" : "");
+  const brRatio = br.ratio;
+  const brSub = "涨跌比 " + (brRatio === null ? "—" : brRatio.toFixed(2))
+    + (brRatio === null ? "" : brRatio >= 5 ? " · 普涨" : brRatio <= 0.5 ? " · 普跌" : " · 分化");
+  const lu = m.limitUp === null || m.limitUp === undefined ? "—" : m.limitUp + " 只";
+  const luSub = m.limitUp === null || m.limitUp === undefined || !m.stocks ? "涨停池未取到"
+    : "占全市场 " + (m.limitUp / m.stocks * 100).toFixed(1) + "%";
+  const hs = m.idx.hs300.pct, star = m.idx.star50.pct;
+  $("env").innerHTML =
+      box("两市成交额", amtTxt, amtSub, amt.chg >= 0 ? "up" : "dn")
+    + box("涨跌家数", br.up.toLocaleString("en-US") + " / " + br.down.toLocaleString("en-US"), brSub, br.up > br.down ? "up" : "dn")
+    + box("涨停家数", lu, luSub, m.limitUp / m.stocks > 0.05 ? "up" : "")
+    + box("大盘方向", hs === null ? "—" : signed(hs), "沪深300 · 科创50 " + (star === null ? "—" : signed(star)),
+        hs >= 0 ? "up" : "dn");
+  $("env-card").style.display = "";
 })();
 
 /* ── ② 相关性热力图 ── */
@@ -351,8 +399,11 @@ function tierState(it) {
 (function init() {
   const d = A.asOf;
   const deep = [...A.items].sort((a, b) => a.ddAth - b.ddAth)[0];
-  $("asof").innerHTML = "🕐 数据 <b>" + d + "</b> 收盘 · " + A.items.length + " 只 · 最深 <b>"
-    + deep.name + " " + sg(deep.ddAth) + "</b> · 生成口径见页脚";
+  /* 数据新鲜度照 yangyangyang.org 的写法：不只写日期，也写「覆盖多少只」——
+     一眼看出是全量成功还是只拿到一部分 ✓ */
+  $("asof").innerHTML = "🕐 数据 <b>" + d + "</b> 收盘 · 关注 " + A.items.length + " 只"
+    + (A.market && A.market.stocks ? " · 市场宽度覆盖 " + A.market.stocks.toLocaleString("en-US") + " 只" : "")
+    + " · 最深 <b>" + deep.name + " " + sg(deep.ddAth) + "</b>";
   const KEY = "wb_ashare_theme";
   const btn = $("theme");
   const apply = (light) => {

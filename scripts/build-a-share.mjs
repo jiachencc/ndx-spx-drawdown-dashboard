@@ -218,6 +218,72 @@ const corr = (A, B) => {
 const matrix = out.map((_, i) => out.map((__, j) => (i === j ? 1 : corr(rets[i], rets[j]))));
 console.log("\n相关性（近 " + dates.length + " 个共同交易日）已算");
 
+/* ── 市场环境（2026-11-28 加）──
+   参考用户给的 yangyangyang.org「全市场温度计」：**只取四个对回撤决策真正有用的读数**，
+   不做 5,500 只的全市场扫描（那是看盘器，不是决策页）：
+     ① 两市成交额（沪＋深，含与上一交易日对比）—— 缩量阴跌 vs 放量恐慌
+     ② 涨跌家数（沪＋深）—— 是普跌还是结构性
+     ③ 涨停家数 —— A 股版的情绪极值
+     ④ 沪深300 / 科创50 当日涨跌 —— 大盘与你这批标的方向是否一致
+   ⚠ 实测：跌停池 / 炸板池（push2ex 的 DTPool / ZBPool）返回 rc=206 拿不到数据，本版不做 ✓
+   ⚠ 全部包在 try 里：拿不到就写 null，页面隐藏这一条 —— 不允许把上一交易日的数当成今天的 ✓ */
+async function marketEnv(asOfDate) {
+  const UA2 = { "User-Agent": "Mozilla/5.0" };
+  const idx = {};
+  const u = "https://push2.eastmoney.com/api/qt/ulist.np/get?secids=1.000001,0.399106,1.000300,1.000688"
+    + "&fields=f2,f3,f6,f12,f14,f104,f105,f106&fltt=2";
+  const r = await fetch(u, { headers: UA2, signal: AbortSignal.timeout(20000) });
+  if (!r.ok) throw new Error("指数 HTTP " + r.status);
+  const j = await r.json();
+  ((j.data && j.data.diff) || []).forEach((x) => { idx[x.f12] = x; });
+  const sh = idx["000001"], sz = idx["399106"];
+  if (!sh || !sz) throw new Error("缺沪深指数读数");
+
+  /* 昨日成交额：指数日线的 f57（成交额），各取最后 2 根 */
+  const prevAmt = async (secid) => {
+    const k = "https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=" + secid
+      + "&fields1=f1,f2&fields2=f51,f57&klt=101&fqt=1&beg=0&end=20500101&lmt=3";
+    const rr = await fetch(k, { headers: UA2, signal: AbortSignal.timeout(20000) });
+    const jj = await rr.json().catch(() => null);
+    const kl = (jj && jj.data && jj.data.klines) || [];
+    const rows = kl.map((x) => { const a = x.split(","); return { d: a[0], amt: +a[1] }; }).filter((x) => x.amt > 0);
+    const i = rows.findIndex((x) => x.d === asOfDate);
+    return i > 0 ? rows[i - 1].amt : (rows.length > 1 ? rows[rows.length - 2].amt : null);
+  };
+  const todayAmt = (sh.f6 || 0) + (sz.f6 || 0);
+  let prevTotal = null;
+  try {
+    const [p1, p2] = await Promise.all([prevAmt("1.000001"), prevAmt("0.399106")]);
+    if (p1 && p2) prevTotal = p1 + p2;
+  } catch (e) { /* 昨日拿不到就只显示当日额 */ }
+
+  /* 涨停家数（push2ex 涨停池给了 tc = 总数，一次请求就够） */
+  let limitUp = null;
+  try {
+    const d = asOfDate.replace(/-/g, "");
+    const z = "https://push2ex.eastmoney.com/getTopicZTPool?ut=7eea3edcaed734bea9cbfc24409ed989"
+      + "&dpt=wz.ztzt&Pageindex=0&pagesize=1&sort=fbt:asc&date=" + d;
+    const rz = await fetch(z, { headers: UA2, signal: AbortSignal.timeout(20000) });
+    const jz = await rz.json().catch(() => null);
+    if (jz && jz.data && Number.isFinite(jz.data.tc)) limitUp = jz.data.tc;
+  } catch (e) { /* 拿不到就不显示 */ }
+
+  const up = (sh.f104 || 0) + (sz.f104 || 0);
+  const dn = (sh.f105 || 0) + (sz.f105 || 0);
+  const flat = (sh.f106 || 0) + (sz.f106 || 0);
+  return {
+    asOf: asOfDate,
+    amount: { today: Math.round(todayAmt / 1e8), prev: prevTotal ? Math.round(prevTotal / 1e8) : null,
+      chg: prevTotal ? +((todayAmt / prevTotal - 1) * 100).toFixed(1) : null },
+    breadth: { up, down: dn, flat, total: up + dn + flat, ratio: dn ? +(up / dn).toFixed(2) : null },
+    limitUp, stocks: up + dn + flat,
+    idx: {
+      hs300: { pct: idx["000300"] ? +idx["000300"].f3 : null, close: idx["000300"] ? idx["000300"].f2 : null },
+      star50: { pct: idx["000688"] ? +idx["000688"].f3 : null, close: idx["000688"] ? idx["000688"].f2 : null },
+    },
+  };
+}
+
 const payload = {
   asOf: out.map((x) => x.pxDate).sort().at(-1),
   basis: "日收盘（前复权）；回撤＝收盘 ÷ 历史最高收盘 − 1；档位按各自年化波动率标定；"
@@ -226,7 +292,18 @@ const payload = {
   corrDates: dates.length,
   corr: matrix,
   items: out,
+  market: null,   // 下面 try 里填
 };
+/* 市场环境：失败不影响主数据（只把 market 留空，页面自动隐藏那一条）*/
+try {
+  payload.market = await marketEnv(payload.asOf);
+  const m = payload.market;
+  console.log("\n市场环境：" + m.amount.today + " 亿（" + (m.amount.chg === null ? "—" : (m.amount.chg > 0 ? "+" : "") + m.amount.chg + "%")
+    + " vs 昨日）· 涨跌 " + m.breadth.up + "/" + m.breadth.down + "（比 " + m.breadth.ratio + "）· 涨停 " + (m.limitUp ?? "—")
+    + " · 沪深300 " + (m.idx.hs300.pct ?? "—") + "% · 科创50 " + (m.idx.star50.pct ?? "—") + "%");
+} catch (e) {
+  console.warn("  ⚠ 市场环境取数失败（" + e.message + "）→ 页面隐藏该条");
+}
 const body = "/* AUTO（低频）：A 股 6 只 ETF 的回撤数据（scripts/build-a-share.mjs 整块重写）\n"
   + " * 口径见页脚与各块注释；只给 a-share.html 用，不参与美股页 ✓ */\n"
   + "const ASHARE = " + JSON.stringify(payload, null, 0).replace(/"([a-zA-Z0-9_]+)":/g, "$1: ") + ";\n";
