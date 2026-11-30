@@ -57,24 +57,48 @@
   .chip.t3 { color: var(--red); border-color: color-mix(in srgb, var(--red) 45%, transparent);
     background: color-mix(in srgb, var(--red) 12%, transparent); }
   .chip.off { color: var(--tx3); border-color: var(--line); background: transparent; }
-  /* ── 总览：距前高横条（2026-11-28 从 8 列表格改成可视化）──
-     为什么改：8 列数字要横向扫读才比得出「谁跌得深」，而这一块唯一要回答的就是这个问题 ✓
-     编码：横条从 0%（前高）向右延伸 = 当前回撤深度，**越深越长**；竖线 = 该只自己的档位；
-     颜色跟着档位走（灰=未到 / 黄 / 橙 / 红=最深档），一眼看出哪几只在危险区 ✓ */
-  .ovr { display: grid; gap: 10px; }
-  .ovr-row { display: grid; grid-template-columns: minmax(150px, 210px) 1fr 78px 62px 132px;
+  /* ── 总览（2026-11-30 第二次重做）──────────────────────────────
+     上一版的问题（用户：「看不是很懂」）：
+       ① 条**只有一个通道承载两件事**（长度=回撤、颜色=档位），而这两件事本来无关 → 颜色看着像"越长越红"，
+          可最深的创业板是红、第二深的半导体是橙、沪深300 又回到橙 —— 读者以为颜色和长度有对应关系 ✗
+       ② 条上的档位竖线**没有标注**，每只位置又不同，只能靠猜 ✗
+       ③ 没有刻度轴，「满格 −50%」只写在标题里 ✗
+     现在：条只表达**一件事**（距前高多远）——单色、带末端圆点、顶部有刻度轴；
+           档位信息从"颜色+竖线"挪到**右侧一列文字**：「2.9pp → −50%」＝还差这么多就触发下一档 ✓
+           这样"深不深"看长度、"该不该动手"看右列，两个问题两个通道，不再互相干扰 ✓ */
+  .ovr { display: grid; gap: 8px; }
+  .ovr-row { display: grid; grid-template-columns: minmax(140px, 196px) 1fr 68px 104px 54px;
     gap: 10px; align-items: center; }
   .ovr-nm { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ovr-nm .cd { color: var(--tx3); font-size: 10px; margin-left: 5px; font-family: var(--mono); }
-  .ovr-bar { position: relative; height: 16px; min-width: 60px; }
-  .ovr-track { position: absolute; inset: 0; border-radius: 3px; background: rgba(147,163,187,.10); }
-  .ovr-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; }
-  .ovr-tick { position: absolute; top: -3px; bottom: -3px; width: 1px; background: var(--tx3); opacity: .5; }
+  .ovr-bar { position: relative; height: 14px; min-width: 60px; }
+  .ovr-track { position: absolute; inset: 0; border-radius: 7px;
+    background: rgba(147,163,187,.16); box-shadow: inset 0 0 0 1px rgba(147,163,187,.14); }
+  .ovr-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 7px 3px 3px 7px;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--blue) 55%, transparent), var(--blue)); }
+  /* 末端圆点：明确「当前值就在这里」——只靠条尾的直角容易被读成"没画完"✗ */
+  .ovr-dot { position: absolute; top: 50%; width: 10px; height: 10px; border-radius: 50%;
+    background: var(--blue); box-shadow: 0 0 0 2px var(--card); transform: translate(-50%, -50%); }
   .ovr-val { font-family: var(--mono); font-weight: 800; font-size: 13.5px; text-align: right; color: var(--green); }
+  /* 距下一档：真正的"动作信息"，给它单独一列 + 档位配色 */
+  .ovr-next { font-family: var(--mono); font-size: 11px; text-align: right; white-space: nowrap; }
+  .ovr-next.l0 { color: var(--tx3); }
+  .ovr-next.l1 { color: var(--yellow); }
+  .ovr-next.l2 { color: #ff9843; }
+  .ovr-next.l3 { color: var(--red); }
   .ovr-ytd { font-family: var(--mono); font-size: 11.5px; text-align: right; }
-  .ovr-chip { text-align: right; }
-  .ovr-hd { font-size: 10.5px; color: var(--tx3); padding-bottom: 2px; }
-  .ovr-hd .hb { padding-left: 2px; }
+  /* 顶部刻度轴：与条严格同一列宽（grid 同一列），刻度按百分比定位 ✓ */
+  .ovr-ax { position: relative; height: 15px; }
+  .ovr-ax i { position: absolute; bottom: 0; width: 1px; height: 5px;
+    background: var(--tx3); opacity: .5; transform: translateX(-50%); }
+  /* 轴线：没有它，6 个刻度像悬空的数字 ✗ */
+  .ovr-ax::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px;
+    background: var(--line); }
+  .ovr-ax span { position: absolute; bottom: 4px; font-family: var(--mono); font-size: 9.5px;
+    color: var(--tx3); white-space: nowrap; transform: translateX(-50%); }
+  .ovr-ax span.f { transform: none; }
+  .ovr-ax span.l { transform: translateX(-100%); }
+  .ovr-hd { font-size: 10.5px; color: var(--tx3); }
   /* ── 市场环境条（2026-11-28 加）── */
   .env { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
   .env .e { background: var(--card2); border: 1px solid var(--line-soft); border-radius: 10px;
@@ -117,16 +141,18 @@
     /* 8 列在 390px 下放不下（原来靠横向滚动，第一眼只看到半列 ✗）→
        隐藏「距52周高 / 52周位置 / 年化波动」三列，只留判断要用的：标的 / 现价 / 距历史高 / 年内 / 档位。
        ⚠ 这三项并没丢：下面每张卡里都逐只写着 ✓ */
-    /* 总览横条：窄屏 = 名称与数值一行、横条占满一行（两行搞定）。
-       ⚠ 档位胶囊在窄屏隐藏 —— 横条颜色已表达「第几档」，具体档位数字在下方每张卡里都有，
-         硬塞成第三行会让 6 只占掉两屏 ✗ */
-    .ovr-row { grid-template-columns: 1fr auto; grid-template-areas: "nm val" "bar bar"; row-gap: 5px; }
+    /* 窄屏：两行 —— 「名称 ＋ 当前值」/「横条」，第三行放「距下一档」（它才是动作信息，不能省 ✗）*/
+    .ovr-row { grid-template-columns: 1fr auto; grid-template-areas: "nm val" "bar bar" "next next";
+      row-gap: 4px; }
     .ovr-nm { grid-area: nm; }
     .ovr-val { grid-area: val; font-size: 15px; }
     .ovr-bar { grid-area: bar; }
-    .ovr-chip { display: none; }
-    .ovr-ytd { display: none; }
-    .ovr-hd { display: none; }
+    .ovr-next { grid-area: next; text-align: left; font-size: 10.5px; }
+    .ovr-ytd, .ovr-hd { display: none; }
+    /* 轴在窄屏独占一行（它不属于上面的「名称/数值」两列布局）*/
+    .ovr-axrow { display: block; margin: 2px 0 4px; }
+    /* 刻度轴在窄屏只留 0% 与最右端（6 个标签在 150px 里会叠字 ✗）*/
+    .ovr-ax span.mid:not(.m1) { display: none; }
 
     .hd h1 { font-size: 19px; }
     .card, .fc { padding: 13px 14px; }
@@ -162,7 +188,7 @@
   <!-- ① 总览 -->
   <div class="card">
     <div class="ct"><span class="bar" style="background:var(--blue)"></span>总览 · 现在离前高多远
-      <span class="hint">距高＝现价 ÷ 历史最高收盘 − 1；横条颜色＝档位深浅（黄→橙→红），竖线＝该只的档位</span></div>
+      <span class="hint">横条＝距前高的回撤（0% 在左、越往右跌得越深）；「X pp → −Y%」＝还差多少触发该只的下一档</span></div>
     <div class="ovr" id="ov"></div>
     <div class="note" id="ovnote"></div>
   </div>
@@ -205,34 +231,61 @@ function tierState(it) {
   return { lv: 0, txt: "未到档 · 差 " + (dd - t[0]).toFixed(1) + "pp", short: "未到", chip: "off" };
 }
 
-/* ── ① 总览：距前高横条（2026-11-28 由 8 列表格改成可视化）──
-   横条长度 = |当前回撤| / 满格刻度；竖线 = 该只自己的三档；颜色跟着「已到第几档」走。
-   ⚠ 满格取「最深那只向上取整到 10」：这样最深的那条接近满格、浅的（红利 −5%）自然很短，
-     一眼就能排出「谁在危险区」——这正是这块唯一要回答的问题 ✓ */
+/* ── ① 总览：距前高横条（2026-11-30 第二次重做）────────────────────
+   编码（一个通道只放一件事）：
+     · 横条长度 = |当前回撤| ÷ 满格刻度（满格取最深那只向上取整到 10）→ 只回答「跌多深」
+     · 颜色 = 一律 --blue（**不再按档位变色**：上一版长度与颜色两条语义叠在一起，读者会以为有关系 ✗）
+     · 末端圆点 = 当前值的位置（只靠条尾直角容易被读成"没画完"）
+     · 右侧「2.9pp → −50%」= 还差多少触发下一档 → 只回答「什么时候该动手」
+   顶部那条刻度轴与横条**同一列**（同一个 grid 列），所以刻度是准的 ✓ */
 (function renderOverview() {
   const items = [...A.items].sort((a, b) => a.ddAth - b.ddAth);   // 最深在最上
   const AX = Math.max(20, Math.ceil(Math.abs(Math.min(...items.map((x) => x.ddAth))) / 10) * 10);
-  const tone = { 0: "var(--tx3)", 1: "var(--yellow)", 2: "#ff9843", 3: "var(--red)" };
+  const pos = (v) => Math.min(100, Math.abs(v) / AX * 100);
+
+  /* 刻度轴：每 10% 一个刻度；≥40% 满格时 6 个、否则按 AX/5 取整（保证不叠字） */
+  const step = AX >= 40 ? 10 : AX >= 20 ? 5 : 5;
+  const ticks = [];
+  for (let v = 0; v <= AX + 0.01; v += step) ticks.push(v);
+  const midI = Math.round((ticks.length - 1) / 2);
+  const ax = '<div class="ovr-ax">' + ticks.map((v, i) => {
+    const last = i === ticks.length - 1;
+    /* 窄屏只留「首 / 中 / 尾」三个标签（`.mid` 在窄屏隐藏，`.m1` 是中间那个）*/
+    const cls = i === 0 ? "f" : last ? "l" : (i === midI ? "m1 mid" : "mid");
+    const lbl = v === 0 ? "0% 前高" : "−" + v + "%";
+    return '<i style="left:' + (v / AX * 100).toFixed(2) + '%"></i>'
+      + '<span class="' + cls + '" style="left:' + (v / AX * 100).toFixed(2) + '%">' + lbl + "</span>";
+  }).join("") + "</div>";
+
+  const M = (v) => String(v).replace("-", "−");
   const rows = items.map((it) => {
     const st = tierState(it);
-    const w = Math.min(100, Math.abs(it.ddAth) / AX * 100);
-    const ticks = it.tiers.map((t) => '<i class="ovr-tick" style="left:' + (Math.abs(t) / AX * 100).toFixed(1)
-      + '%" title="该只的第 ' + Math.abs(t) + '% 档"></i>').join("");
+    const t = it.tiers;
+    /* 距下一档：已到最深档就没有"下一档"了，直接说"已到最深档" */
+    let nextTxt, nextCls;
+    if (it.ddAth <= t[2]) { nextTxt = "已到最深档"; nextCls = "l3"; }
+    else if (it.ddAth <= t[1]) { nextTxt = (it.ddAth - t[2]).toFixed(1) + "pp → " + M(t[2]) + "%"; nextCls = "l2"; }
+    else if (it.ddAth <= t[0]) { nextTxt = (it.ddAth - t[1]).toFixed(1) + "pp → " + M(t[1]) + "%"; nextCls = "l1"; }
+    else { nextTxt = (it.ddAth - t[0]).toFixed(1) + "pp → " + M(t[0]) + "%"; nextCls = "l0"; }
+    const w = pos(it.ddAth);
     return '<div class="ovr-row">'
       + '<div class="ovr-nm">' + it.name + '<span class="cd">' + it.code + '</span></div>'
-      + '<div class="ovr-bar"><div class="ovr-track"></div>'
-        + '<div class="ovr-fill" style="width:' + w.toFixed(1) + '%;background:' + tone[st.lv] + '"></div>'
-        + ticks + '</div>'
+      + '<div class="ovr-bar"><i class="ovr-track"></i>'
+        + '<i class="ovr-fill" style="width:' + Math.max(1.5, w).toFixed(1) + '%"></i>'
+        + '<i class="ovr-dot" style="left:' + w.toFixed(1) + '%"></i></div>'
       + '<div class="ovr-val">' + sg(it.ddAth) + '</div>'
+      + '<div class="ovr-next ' + nextCls + '">' + nextTxt + '</div>'
       + '<div class="ovr-ytd ' + cls(it.ytd) + '">' + sg(it.ytd, 1) + '</div>'
-      + '<div class="ovr-chip"><span class="chip ' + st.chip + '" title="' + st.txt + '">'
-        + (st.short === "未到" ? "未到档" : st.short + " 档") + '</span></div>'
       + '</div>';
   }).join("");
-  $("ov").innerHTML = '<div class="ovr-row ovr-hd"><span>标的</span>'
-    + '<span class="hb">← 0% 前高 ｜ 横条越长 = 跌得越深，满格 −' + AX + '% ｜ 竖线 = 该只的档位</span>'
-    + '<span style="text-align:right">距前高</span><span style="text-align:right">年内</span>'
-    + '<span style="text-align:right">档位</span></div>' + rows;
+
+  /* ⚠ 轴单独一行：窄屏会把表头文字全部隐藏，但**刻度必须留着**（否则横条没有参照）✓ */
+  $("ov").innerHTML = '<div class="ovr-row ovr-axrow"><span></span>' + ax
+    + '<span></span><span></span><span></span></div>'
+    + '<div class="ovr-row ovr-hd"><span>标的</span><span></span>'
+    + '<span style="text-align:right">距前高</span>'
+    + '<span style="text-align:right">距下一档</span>'
+    + '<span style="text-align:right">年内</span></div>' + rows;
 
   const deep = items[0], shallow = items[items.length - 1];
   const semi = A.items.filter((x) => x.group === "半导体");
