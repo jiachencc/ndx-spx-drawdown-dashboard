@@ -3771,7 +3771,16 @@ function buildTrendPts(todayVal, todayCost) {
 function rangeFilterPts(all, k) {
   if (!all.length || k === "all") return all;
   let f;
-  if (/^\d+$/.test(k)) f = all.slice(-Number(k));
+  if (/^\d+$/.test(k)) {
+    /* ⚠ 2026-12-01：「近 N 次」必须数**快照**，不能数点 ——
+       末尾那个「今日估算」也算一个点的话，`slice(-5)` 实际只给了 4 期快照 ＋ 1 期估算，
+       于是「近5次」在回撤视图里丢掉最早那期（正是本波的峰值），最深回撤会被算浅、甚至算成 0 ✗
+       （实测：11-25~11-30 只剩 4 期，11-24 被挤掉 → 页面「无回撤」，而独立复算是 −3.17% ✓）
+       → 先把估算点摘出来，按快照数切片，再把估算点追加回去（估算点仍照常画在其它视图里 ✓）*/
+    const est = all[all.length - 1] && all[all.length - 1].isToday ? [all[all.length - 1]] : [];
+    const snapsOnly = est.length ? all.slice(0, -1) : all;
+    f = snapsOnly.slice(-Number(k)).concat(est);
+  }
   else {
     const lastD = all[all.length - 1].d;
     const cut = new Date(Date.parse(lastD + "T00:00:00Z") - RANGE_DAYS[k] * 86400000).toISOString().slice(0, 10);
@@ -3826,7 +3835,13 @@ function renderTrendKpis(pts) {
    * ⚠ calcTWR 遇到 flow 为 null（今日估算点）会整条链返回 null——过去因此常显「—」。
    *   这里退回用 trendNav 的净值链（它把未知资金流按 0 处理，当日无申赎时正是如此），
    *   两者是同一套公式：TWR ≡ nav[末期] − 1。 */
-  const ddN = pts.length >= 2 ? trendNav(pts) : null;
+  /* ⚠ 2026-12-01：回撤一律只认**快照**（不含「今日估算」点）——
+     今日估点没有现金流、也不是真实净值（场内最新价 ＋ 场外上一期快照），
+     把它算进「最大回撤」会让口径变成「今天盘中跌了多少」，与「区间内最深回撤」不是一回事 ✗
+     实测（12-01）：11-30 快照 781k 之后，12-01 的盘中价把净值压出 −0.50%，
+     页面因此显示「最深 −0.50%（11.30 → 12.01）」，而按快照独立复算是 0.000% ✗ */
+  const ddPts = pts.filter((p) => !p.isToday);
+  const ddN = ddPts.length >= 2 ? trendNav(ddPts) : null;
   let twr = calcTWR(pts);
   if (twr === null && ddN) twr = ddN.nav[ddN.nav.length - 1] - 1;
   const cf = trendCashflows(pts);
@@ -3853,7 +3868,7 @@ function renderTrendKpis(pts) {
       const flat = Math.abs(ddv) < 0.0005;
       return '<div class="kpi"><div class="k-label" title="资金流调整后的单位净值回撤（按 TWR 方式逐期剔除转入/转出，避免把转账造成的资产跳变当成回撤）；区间口径，随上方时间范围变化。">最大回撤（区间）</div>' +
         '<div class="k-val' + (flat ? "" : " down") + '"' + (flat ? ' style="color:var(--tx3)"' : "") + ">" + (flat ? "无回撤" : fmtPct(ddv, 2)) + "</div>" +
-        '<div class="k-sub" style="color:var(--tx3)">' + (flat ? "区间内步步新高" : mdOf(pts[ddN.deepI].d) + (ddN.recI >= 0 ? " · 已修复" : " · 未修复")) + "</div></div>";
+        '<div class="k-sub" style="color:var(--tx3)">' + (flat ? "区间内步步新高" : mdOf(ddPts[ddN.deepI].d) + (ddN.recI >= 0 ? " · 已修复" : " · 未修复")) + "</div></div>";
     })() : "") +
     (deepW ? '<div class="kpi"><div class="k-label" title="建仓以来最深的累计浮亏（合计口径：场内 ＋ 场外 5 个基金渠道，两者都是 App 月度读数）。⚠ 与「最大回撤（区间）」的全账户净值口径不是同一个数；不含现金，招行的理财/黄金按用户口径（债基、低风险）不计入">最大浮亏' + (pnlHasOtc() ? "" : " · 场内") + '</div><div class="k-val down">' + fmtAmt(deepW.pl) + '</div><div class="k-sub" style="color:var(--tx3)">' + (+deepW.d.slice(5, 7)) + "." + (+deepW.d.slice(8, 10)) + ' · 全程</div></div>' : "");
 }
@@ -3973,8 +3988,12 @@ function trendNavCached(pts) {
 /* ---- 视图④：回撤 ----
  * 纵轴 0 在顶、最深在底；面积铺 down 色，一眼看出「泡在水里有多深」。
  * 标注三件事：最深回撤（值 + 日期）、从哪次峰值开始跌、是否已修复。 */
-function renderDdView(box, pts) {
-  if (!pts || pts.length < 2) { box.innerHTML = '<div class="trend-empty">数据不足，无法计算回撤（至少需要 2 期）。</div>'; return; }
+function renderDdView(box, ptsAll) {
+  /* ⚠ 2026-12-01：与 KPI「最大回撤（区间）」同一口径 —— **剔除「今日估算」点**。
+     它是"场内最新价 ＋ 场外上一期快照"的估算，不是真实净值；混进净值链会让
+     「最深回撤」变成「今天盘中跌了多少」，图和结论都跟着错 ✗（原因详见 ddN 处注释） */
+  const pts = (ptsAll || []).filter((p) => !p.isToday);
+  if (pts.length < 2) { box.innerHTML = '<div class="trend-empty">数据不足，无法计算回撤（至少需要 2 期）。</div>'; return; }
   const N = trendNav(pts);
   const dd = N.dd, deepI = N.deepI, peakI = N.peakI, recI = N.recI;
   /* 「全程没跌破前高」这一档（2026-10-12 修）：KPI 卡早已特判过 ✓（见「最大回撤（区间）」那段），
