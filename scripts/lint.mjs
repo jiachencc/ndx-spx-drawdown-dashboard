@@ -38,9 +38,6 @@ const financeDataJs = readFileSync(path.join(root, "finance", "finance-data.js")
    页面对主仓库的引用（DEFAULT/POSITIONS）都在 typeof 守卫之后，故**不拼 data.js**
    —— 否则 data.js 与 fed-data.js 的同名顶层 const 会重复声明、直接解析失败。 */
 const fedDataJs = readFileSync(path.join(root, "fed-cycle", "fed-data.js"), "utf8");
-/* A 股回撤页（2026-11-28 新增）：数据层 a-share-data.js ＋ a-share.html 的内联脚本。
-   它不依赖 data.js（独立的 ASHARE 域），故只拼这一份 ✓ */
-const ashareDataJs = readFileSync(path.join(root, "a-share-data.js"), "utf8");
 const units = [
   ["data.js", dataJs],
   /* ⚠ 2026-10-12 补 finance-data.js：positions.html 的**运行时组合**是
@@ -53,7 +50,6 @@ const units = [
   ["finance.inline.js", financeDataJs + "\n;\n" + inlineOf("finance/index.html")],
   ["fed-data.js", fedDataJs],
   ["fed.inline.js", fedDataJs + "\n;\n" + inlineOf("fed-cycle/index.html")],
-  ["ashare.inline.js", ashareDataJs + "\n;\n" + inlineOf("a-share.html")],
 ];
 
 const dir = path.join(tmpdir(), "ndx-lint-" + process.pid);

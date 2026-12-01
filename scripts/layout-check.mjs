@@ -227,28 +227,6 @@ for (const w of [1440, 1200, 1080, 414, 375]) {
   await p.close();
 }
 
-/* ⑦ a-share.html（2026-11-28 新增）—— 只测两件事：页面不横向溢出、每张卡内的表格/SVG 不溢出其容器。
-   ⚠ 这一页的表格列多（8 列），窄屏最容易踩的就是「表格把卡片撑破」；
-     和 ⑥ 一样按**卡内**量，整页 scrollWidth 抓不到"卡内溢出但被 overflow 裁掉"这种情况 ✓ */
-for (const w of [1440, 390]) {
-  const p = await browser.newPage({ viewport: { width: w, height: 1000 }, colorScheme: dark ? "dark" : "light" });
-  p.on("pageerror", (e) => errs.push("a-share " + w + "px " + e.message));
-  await p.goto(pathToFileURL(path.join(root, "a-share.html")).href, { waitUntil: "load" });
-  await p.waitForTimeout(400);
-  const r = await p.evaluate(() => {
-    const over = [];
-    for (const el of document.querySelectorAll(".card, .fc")) {
-      if (el.scrollWidth - el.clientWidth > 1) over.push((el.className || "?") + " 溢出 " + (el.scrollWidth - el.clientWidth) + "px");
-    }
-    return { over, docOver: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      cards: document.querySelectorAll(".fc").length };
-  });
-  check("a-share " + w + "px：页面无横向溢出", r.docOver <= 0, r.docOver > 0 ? "溢出 " + r.docOver + "px" : "溢出 0px ✓");
-  check("a-share " + w + "px：卡片不溢出容器（" + r.cards + " 张）", r.over.length === 0 && r.cards === 6,
-    r.over.length ? r.over.join(" · ") : (r.cards === 6 ? "全部 ✓" : "卡片数 " + r.cards));
-  await p.close();
-}
-
 await browser.close();
 check("版面检查过程无 JS 报错", errs.length === 0, errs.slice(0, 2).join(" | "));
 
@@ -257,5 +235,5 @@ for (const c of checks) {
   if (!c.ok) failed++;
   console.log((c.ok ? "  ✓ " : "  ✗ ") + (dark ? "深色 · " : "") + c.name + (c.detail && !c.ok ? "   ← " + c.detail : ""));
 }
-console.log("\n版面校验：" + (checks.length - failed) + "/" + checks.length + " 通过（真实浏览器 · " + (dark ? "深色" : "浅色") + " · positions 1440/760/414/380 ＋ index 1440/1200/1080/380 ＋ a-share 1440/390 ＋ 拖动缩放）");
+console.log("\n版面校验：" + (checks.length - failed) + "/" + checks.length + " 通过（真实浏览器 · " + (dark ? "深色" : "浅色") + " · positions 1440/760/414/380 ＋ index 1440/1200/1080/380 ＋ 拖动缩放）");
 process.exit(failed ? 1 : 0);

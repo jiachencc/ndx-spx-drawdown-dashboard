@@ -44,7 +44,6 @@ const STEPS = [
      放在最后：它读 RECENT，而 RECENT 由 CI 的行情更新负责 —— 这里只重算「峰谷/排名/条件统计」✓ */
   { key: "dd", label: "回撤历史对照（DDHIST）", file: "scripts/build-ddhist.mjs" },
   { key: "ddhist", label: "三指数回撤事件表（DD_HIST · 修复时间预估）", file: "scripts/build-dd-hist.mjs" },
-  { key: "ashare", label: "A股 6 只 ETF 回撤数据（ASHARE · a-share.html）", file: "scripts/build-a-share.mjs" },
   /* 溢价扫描（2026-10-28 加）：10 只纳指 ETF 的日K ＋ 净值（约 25 秒、20 多个请求）。
      放在最后：它**只写自己的块**，失败不影响前面那些；页面缺这块时会整卡隐藏 ✓ */
   { key: "scan", label: "溢价扫描（PREM_SCAN）", file: "scripts/fetch-premium-scan.mjs" },
