@@ -41,10 +41,29 @@ try {
      把输出粘到下面 GATE_HASH 里；留空 "" = 不启用口令门（页面照常打开）✓
    ⚠ 解一次记 30 天（localStorage），页头有「🔒 锁定」可立即退出 ✓ */
 (function () {
-  var GATE_HASH = "";                       // ← 填你自己的哈希（留空＝不启用）
+  /* 口令哈希白名单（SHA-256("ndx-pos-v1:" + 口令)）—— **一次写入未来 12 个月**，
+     这样每月换口令不必再改文件、也不会因为忘了换而把自己锁在门外 ✓
+       2026-12 → 发财2612 ；2027-01 → 发财2701 ；…… 依此类推
+     ⚠ 留空数组 = 不启用口令门（页面照常打开）
+     ⚠ 这是"挡随手"级的门：口令规则简单（发财 + 年月），哈希也在源码里，能被离线穷举；
+       它防的是"拿到链接顺手点开的人"，不防定向破解 —— 真要防人请走私有仓库 + 访问控制 ✓ */
+  var GATE_HASHES = [
+  "cceb5c050f3e3df8d99ef1d5e85160952ed82330c141708df923b8cc6a469b50",  // 2026-12
+  "1a2d35c0508263a9dd357794ab9f54f58762c9de38e4632ba12da5922ef8f7f4",  // 2027-01
+  "c197651f182dafb3a2fdf68f88f9d10aad25de39843d664ff39a30debcbf0e43",  // 2027-02
+  "f80ceb1f6c75cfb4dc6cc5c12fede0a4617eb7789d8807e7bc13229cc7f76eb7",  // 2027-03
+  "f3ac1505c37b4993c85d949f44a8cadffd7a4f9cf30dd558acda3e4b273a8248",  // 2027-04
+  "e792d455057059f342e1aadfff300c81a690e9a437aa99185ddb9d1ac419769c",  // 2027-05
+  "3b50e04928ecb3e9f65f81929f26999772b311ad50b409a6cd247cb9a63ac3bb",  // 2027-06
+  "ecc4989c8d9c8b180fda041505e347a4dd135caf06e0187c1ba13c1b42d5be22",  // 2027-07
+  "056f3f938b7c58e68387b71841bb826e034599176819af40d19c39ea4a23025f",  // 2027-08
+  "37f3dec4279816b5e12cc4c639236c19ed34dc3f0195298e8708bb4a17003e4d",  // 2027-09
+  "38491a0ea94f299c5f26c671c3ec3ec16ff467b7986504c5094a32300378f2fb",  // 2027-10
+  "9a4f9b9a8c582ab584dae8237666ca748d24474b5f3c8b75d2f296dd300c7f9e",  // 2027-11
+  ];
   var SALT = "ndx-pos-v1:", KEY = "wb_pos_auth", TTL = 30 * 864e5;
   var box = document.getElementById("gate");
-  if (!box || !GATE_HASH) return;           // 未配置 → 页面照常（不会把自己锁在外面）
+  if (!box || !GATE_HASHES.length) return;  // 未配置 → 页面照常（不会把自己锁在外面）
   var inp = document.getElementById("gate-in"), err = document.getElementById("gate-err");
   var unlocked = false;
   try { var t = +localStorage.getItem(KEY); unlocked = !!(t && t > Date.now()); } catch (e) {}
@@ -68,7 +87,7 @@ try {
     var v = inp.value;
     if (!v) { err.textContent = "请输入口令"; return; }
     var done = function (hex) {
-      if (hex === GATE_HASH) {
+      if (GATE_HASHES.indexOf(hex) >= 0) {
         try { localStorage.setItem(KEY, String(Date.now() + TTL)); } catch (e) {}
         box.hidden = true;
       } else {
