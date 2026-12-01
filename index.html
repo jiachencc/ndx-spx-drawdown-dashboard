@@ -117,6 +117,10 @@
   .stale-bar .sb-act { margin-left: auto; white-space: nowrap; }
   .stale-bar a { color: var(--red); text-decoration: none; border-bottom: 1px dotted currentColor; }
   .stale-bar a:hover { color: var(--tx); }
+  /* ⚠ 必须显式处理 [hidden]：类里写了 `display: flex`，而同名类的优先级高于 UA 的
+     `[hidden] { display: none }` → 未告警时仍会画出一个**空的红框** ✗
+     （2026-12-01 实测：页面一切正常时，时间条下方多出一条 30px 高的红色空条）*/
+  .stale-bar[hidden] { display: none; }
   /* ===== 数据时间条（美股时区换算） ===== */
   .asof-bar {
     border: 1px solid rgba(0,210,255,.32); border-radius: var(--radius);
