@@ -2984,7 +2984,10 @@ check("页面无 JS 报错", errors.length === 0, errors.slice(0, 3).join(" | ")
     check("决策看板：「应有最新交易日」按纽约收盘 + NYSE 假日推导（" + cases.length + " 个边界）",
       bad.length === 0, bad.join("；") || "逐档一致 ✓");
     /* 落后时必须**真的显示**（不只是函数算对）：把 asOf.us 临时退到 7 天前，
-       断言页头 chip 出现、读数 = 复算的交易日差，然后恢复原值。 */
+       断言提示出现、读数 = 复算的交易日差，然后恢复原值。
+       ⚠ 2026-12-01：提示的主载体从页头小 chip 换成**页首整宽告警条**
+         （用户根本没注意到那枚小 chip；且两者相距不到 2cm 说同一句话是噪音 ✗）
+         → 这里改成「告警条优先、chip 兜底」，两者任一可见且读数正确即通过 ✓ */
     try {
       const want = exp();
       const probe = exp(new Date(Date.now() - 7 * 86400000));
@@ -2993,12 +2996,19 @@ check("页面无 JS 报错", errors.length === 0, errors.slice(0, 3).join(" | ")
       iw.eval("D.asOf.us = " + JSON.stringify(probe));
       iw.renderStale();
       const chip = idoc.getElementById("stale-chip");
-      const shown = !!chip && chip.style.display !== "none" && chip.textContent.indexOf("落后 " + lag + " 个交易日") >= 0;
-      const txt = chip ? chip.textContent : "缺 #stale-chip";
+      const bar = idoc.getElementById("stale-bar");
+      const barOn = !!bar && !bar.hidden && bar.textContent.indexOf("落后 " + lag + " 个交易日") >= 0;
+      const chipOn = !!chip && chip.style.display !== "none" && chip.textContent.indexOf("落后 " + lag + " 个交易日") >= 0;
+      const txt = (bar && !bar.hidden ? "[告警条] " + bar.textContent : "") + (chipOn ? "[chip] " + chip.textContent : "");
+      check("决策看板：行情落后时页首告警条（asOf 退到 " + probe + " → 应报 " + lag + " 个交易日）",
+        lag >= 1 && (barOn || chipOn), "「" + (txt || "两处都没显示") + "」");
+      /* 告警条必须给出「应到哪天」和自助入口 —— 只说「没更新」等于没帮上忙 ✗ */
+      check("决策看板：停更告警条写明应有的收盘日 ＋ 带手动触发入口",
+        !!bar && !bar.hidden && /应有/.test(bar.textContent)
+          && !!bar.querySelector('a[href*="actions/workflows/update-data.yml"]'),
+        !bar || bar.hidden ? "告警条未显示" : "文案「" + bar.textContent.slice(0, 60) + "」/ 链接 " + (bar.querySelector("a") ? "有" : "缺"));
       iw.eval("D.asOf.us = " + JSON.stringify(saved));
       iw.renderStale();
-      check("决策看板：行情落后时页头常驻提示（asOf 退到 " + probe + " → 应报 " + lag + " 个交易日）",
-        lag >= 1 && shown, "「" + txt + "」");
     } catch (e) {
       check("决策看板：行情落后时页头常驻提示", false, e.message);
     }
