@@ -22,10 +22,87 @@
 <link rel="stylesheet" href="finance.css">
 </head>
 <body>
+<!-- 口令遮罩（2026-12-01）：与 positions.html 共用同一套口令与同一份哈希白名单 -->
+<div class="gate" id="gate" hidden>
+  <form class="gate-box" id="gate-form" autocomplete="off">
+    <div class="gate-t"><span aria-hidden="true">🔒</span> 个人财务看板</div>
+    <div class="gate-s">这个页面含个人资产与收益，需要口令</div>
+    <input class="gate-in" id="gate-in" type="password" placeholder="口令（英文/拼音）" aria-label="口令"
+           autocomplete="current-password" spellcheck="false"
+           autocapitalize="none" autocorrect="off" inputmode="text" enterkeyhint="go">
+    <button class="gate-b" type="submit">进入</button>
+    <div class="gate-e" id="gate-err" role="alert"></div>
+  </form>
+</div>
+<script>
+/* 口令门（2026-12-01）—— 与 positions.html **同一份哈希白名单、同一个 localStorage key**，
+   所以在一页解锁后另一页同时可用 ✓（口令都是 facai+年月）
+   ⚠ 这是"挡随手"级的门：口令规则简单、哈希在源码里，可被离线穷举；数据文件也能被直接下载。
+     真要防人得走私有仓库 + 访问控制 ✓
+   ⚠ 哈希由 scripts/cross-check.mjs 断言两页逐字相同 —— 改口令时两处必须一起改 ✓ */
+(function () {
+  var GATE_HASHES = [
+  "a6d876eae699d7b31d73b64441ceb8ec27a934be253e1e9d8d3c45264df60868",  // 2026-12 → facai2612
+  "51b11eed47422888c587d3d96b8290883a02e5461ae395d350284abeb3c22cdc",  // 2027-01 → facai2701
+  "fa3dd68eaad7160c2b6c41261f90d8f271351120a0f41b242f4532039975ad9e",  // 2027-02 → facai2702
+  "e51cd7721b0bf42257152e2666de51f190a37571afb4ec8747995ae34bd0c6a9",  // 2027-03 → facai2703
+  "bd6af2307204ec52fe057f0cbed71f13b7a4d01cb17153e96820f4b7db3f10c3",  // 2027-04 → facai2704
+  "2faa09da52b18b5cfa732cad45204be7f4314513d6c2231934f0e343b729cb73",  // 2027-05 → facai2705
+  "960675c5d1bb62f3637e3bc85517ac0ef7014e8c16a3eb393ce5f3cdb69a4d48",  // 2027-06 → facai2706
+  "c05b8e9252b8fb2cfef6eb95dd63ad496e64d8f4ebf265fa64fda8be7db991e5",  // 2027-07 → facai2707
+  "525799d4b286e907bf41b2efc51781dd1a8d52a57f9800afe30a155ff2bd5f3e",  // 2027-08 → facai2708
+  "101825d34962600245f7081f7a00db2d7a30a53baf777deb466e9de9822b1b41",  // 2027-09 → facai2709
+  "2ded8ef6d6d1a2e7c9f45829e9348a6883de63be157442280f6d95c0608de29e",  // 2027-10 → facai2710
+  "84e08dbf27b66d924e2f8cd74aad86a843eb6481ff7b5d7bee252f36977a8c07",  // 2027-11 → facai2711
+  ];
+  var SALT = "ndx-pos-v1:", KEY = "wb_auth_v1", LEGACY = "wb_pos_auth", TTL = 30 * 864e5;
+  var box = document.getElementById("gate");
+  if (!box || !GATE_HASHES.length) return;
+  var inp = document.getElementById("gate-in"), err = document.getElementById("gate-err");
+  var tok = function (k) { try { var t = +localStorage.getItem(k); return (t && t > Date.now()) ? t : 0; } catch (e) { return 0; } };
+  /* 兼容早期只存在于 positions 的旧 key（用户可能已经在手机上解锁过，别让他重输一次）*/
+  var unlocked = !!(tok(KEY) || tok(LEGACY));
+  box.hidden = unlocked;
+  document.addEventListener("DOMContentLoaded", function () {
+    var lk = document.getElementById("lock-btn");
+    if (!lk) return;
+    lk.hidden = false;
+    lk.addEventListener("click", function () {
+      try { localStorage.removeItem(KEY); localStorage.removeItem(LEGACY); } catch (e) {}
+      box.hidden = false; inp.value = ""; inp.focus();
+    });
+  });
+  document.getElementById("gate-form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    err.textContent = "";
+    var v = inp.value.trim().toLowerCase();
+    if (!v) { err.textContent = "请输入口令"; return; }
+    var done = function (hex) {
+      if (GATE_HASHES.indexOf(hex) >= 0) {
+        try { localStorage.setItem(KEY, String(Date.now() + TTL)); } catch (e) {}
+        box.hidden = true;
+      } else {
+        err.textContent = "口令不对";
+        inp.select();
+      }
+    };
+    if (window.crypto && crypto.subtle) {
+      crypto.subtle.digest("SHA-256", new TextEncoder().encode(SALT + v)).then(function (buf) {
+        done(Array.prototype.map.call(new Uint8Array(buf), function (b) {
+          return ("0" + b.toString(16)).slice(-2);
+        }).join(""));
+      }).catch(function () { err.textContent = "浏览器不支持校验（需 https 或 localhost）"; });
+    } else {
+      err.textContent = "此环境不支持口令校验（需 https 或 localhost）";
+    }
+  });
+})();
+</script>
 <main>
   <header class="hero">
     <h1>💰 个人财务看板</h1>
-    <div class="sub">2026 年 · 截至 <b id="h-asof"></b> · <span id="h-n"></span> 个账户 · 收益 ＋ 资产 · 单位：元</div>
+    <div class="sub">2026 年 · 截至 <b id="h-asof"></b> · <span id="h-n"></span> 个账户 · 收益 ＋ 资产 · 单位：元
+      <button class="gate-lock" id="lock-btn" type="button" aria-label="锁定本页" hidden><span aria-hidden="true">🔒</span> 锁定</button></div>
   </header>
 
   <!-- ① 总资产构成（规划第 2 步 · 2026-10-01）：放在最前，因为「资产＝现状、收益＝过程」，

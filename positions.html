@@ -67,12 +67,15 @@ try {
   "2ded8ef6d6d1a2e7c9f45829e9348a6883de63be157442280f6d95c0608de29e",  // 2027-10 → facai2710
   "84e08dbf27b66d924e2f8cd74aad86a843eb6481ff7b5d7bee252f36977a8c07",  // 2027-11 → facai2711
   ];
-  var SALT = "ndx-pos-v1:", KEY = "wb_pos_auth", TTL = 30 * 864e5;
+  /* ⚠ KEY 两页共用（finance/index.html 用同一个）→ 在一页解锁，另一页同时可用 ✓
+     LEGACY 是早期只在本页用过的 key，留着兼容，免得已经在手机上解锁过的人要重输一次 */
+  var SALT = "ndx-pos-v1:", KEY = "wb_auth_v1", LEGACY = "wb_pos_auth", TTL = 30 * 864e5;
   var box = document.getElementById("gate");
   if (!box || !GATE_HASHES.length) return;  // 未配置 → 页面照常（不会把自己锁在外面）
   var inp = document.getElementById("gate-in"), err = document.getElementById("gate-err");
   var unlocked = false;
-  try { var t = +localStorage.getItem(KEY); unlocked = !!(t && t > Date.now()); } catch (e) {}
+  var tok = function (k) { try { var t = +localStorage.getItem(k); return (t && t > Date.now()) ? t : 0; } catch (e) { return 0; } };
+  var unlocked = !!(tok(KEY) || tok(LEGACY));
   if (unlocked) box.hidden = true; else box.hidden = false;
   /* ⚠ 这段脚本在 <main> **之前**执行（避免内容先闪一下），所以此刻页头的「锁定」按钮
      还不存在 → 必须等 DOMContentLoaded 再取，否则 getElementById 返回 null，
@@ -83,7 +86,7 @@ try {
     if (!lockBtn) return;
     lockBtn.hidden = false;
     lockBtn.addEventListener("click", function () {
-      try { localStorage.removeItem(KEY); } catch (e) {}
+      try { localStorage.removeItem(KEY); localStorage.removeItem(LEGACY); } catch (e) {}
       box.hidden = false; inp.value = ""; inp.focus();
     });
   });

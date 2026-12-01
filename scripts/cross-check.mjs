@@ -242,6 +242,36 @@ export function singleSourceIssues(root) {
   return issues;
 }
 
+/* ⑦ 口令门的两份哈希白名单必须**逐字相同**（2026-12-01 加）——
+   口令门同时挂在 positions.html 与 finance/index.html 上，但两个页面各自内联一份
+   （沙箱里子目录取不到上级文件的老问题，见 tokens.css 的注释）。
+   两份一旦漂移，就会出现「一页能进、另一页进不去」这种最难查的故障 ✗
+   → 这里断言：两页都有一行 `var GATE_HASHES = [` 起的同内容数组 ＋ 同一个 localStorage KEY ✓ */
+function gateIssues(root) {
+  const out = [];
+  const pages = ["positions.html", "finance/index.html"];
+  const grab = (f) => {
+    const src = readFileSync(new URL(f, root), "utf8");
+    const m = /var GATE_HASHES = \[([\s\S]*?)\n  \];/.exec(src);
+    const k = /var SALT = "[^"]*", KEY = "([^"]+)"/.exec(src);
+    return {
+      list: m ? m[1].replace(/\s+/g, " ").trim() : null,
+      key: k ? k[1] : null,
+      hasGate: /id="gate"/.test(src),
+      n: m ? (m[1].match(/"[0-9a-f]{64}"/g) || []).length : 0,
+    };
+  };
+  const a = grab(pages[0]), b = grab(pages[1]);
+  if (!a.list || !b.list) {
+    out.push("⑦ 口令白名单缺失：" + pages.filter((f, i) => !(i ? b.list : a.list)).join(" / ") + " 里找不到 var GATE_HASHES = […]");
+  } else if (a.list !== b.list) {
+    out.push("⑦ 两页的口令哈希不一致（" + a.n + " vs " + b.n + " 个）—— 改口令时两处必须一起改 ✗");
+  }
+  if (a.key && b.key && a.key !== b.key) out.push("⑦ 两页的 localStorage KEY 不一致（" + a.key + " vs " + b.key + "）→ 解锁一页另一页仍然锁着");
+  if (!b.hasGate) out.push("⑦ finance/index.html 里找不到 id=\"gate\" 遮罩");
+  return out;
+}
+
 function main() {
   const diag = process.argv.includes("--diag");
   const root = new URL("../", import.meta.url);
@@ -249,11 +279,11 @@ function main() {
   // ⚠ 2026-09-27 起 SNAPSHOTS / OTC 在 positions-data.js（原先内联在 positions.html）
   const html = readFileSync(new URL("positions-data.js", root), "utf8");
   const { issues, lines } = crossIssues(model, html, diag);
-  const src = singleSourceIssues(root);
+  const src = singleSourceIssues(root).concat(gateIssues(root));
   if (diag) lines.forEach((l) => console.log("  " + l));
   if (issues.length || src.length) {
     console.error("交叉门禁未通过（同一份数据在几处不一致）：\n" + issues.concat(src).map((s) => "  - " + s).join("\n"));
     process.exitCode = 1;
-  } else console.log("交叉一致性：① 快照场外 ↔ OTC.funds · ② flow ↔ Δ成本+Δ现金 · ④ 场内快照 ↔ 报价×份数 · ⑤ 场外市值 ↔ nav.close · ⑥ 三条口径的唯一出处（positions-logic.js）—— 全部通过（③ 当日口径改由渲染层校验，见 dom-check）。");
+  } else console.log("交叉一致性：① 快照场外 ↔ OTC.funds · ② flow ↔ Δ成本+Δ现金 · ④ 场内快照 ↔ 报价×份数 · ⑤ 场外市值 ↔ nav.close · ⑥ 三条口径的唯一出处（positions-logic.js）· ⑦ 两页口令白名单逐字一致 —— 全部通过（③ 当日口径改由渲染层校验，见 dom-check）。");
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
