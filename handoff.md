@@ -9,7 +9,7 @@
 > **门控分级（2026-09-14）**：`required` 只保留核心行情（`ndx`/`spx`/`vix`/`tnx`）——**核心不可用才关闭动作结论**；`fg`/估值家族/`putcall`/`tnx2`/`fx`/`monthly` 属 advisory，失效时**只在其所属规则旁标注**（`evaluateDecision` 返回 `health`/`degraded`，每条规则带 `inputs` 与 `warning`，页面用 `esc()` 转义后渲染）。理由：CNN 恐贪被反爬拦截（旧接口直接回 418「I'm a teapot. You're a bot.」）、估值源末点常滞后数周——若任一辅助源失效即整页变黑，看板会变成砖头，预警变墙纸。估值家族 `maxDays` 由 7 改为 45（按**源的发布节奏**，不按日频卡）。`tnx2` 改取**美国财政部官方收益率曲线 CSV**（Yahoo 无 2 年期代码，`^UST2Y` 一直是 404，该字段此前从未真实更新过）；新增**新浪 `gb_$ndx` / `gb_$inx` 与 Yahoo 收盘价互校**（差异 >0.5% 则记录原因，不阻断更新）。`sourceHealth` 在沿用旧值时改为显示真实原因而非笼统的「抓取失败」。
 > **2026-10-17 数据新鲜度（用户原话：「目前点位落后 1 天 我实际无感知」）**：五处修复 ——
 > ① **页面学会说「落后」**：`renderStale()` 原按**自然日**算、≤3 天就隐藏 chip，`sourceHealth` 的 `ndx/spx maxDays=1` 又把「落后 1 个交易日」当有效期 → 定时任务漏跑一整天也不报警（10-17 就是靠肉眼发现「纳指点位不对」才查出来）。新增 `expectedLastTradingDay()`：按纽约 **17:00**（收盘 + 1h 缓冲）+ **NYSE 假日规则**（元旦/MLK/总统日/耶稣受难日/阵亡将士/六月节/独立日/劳动节/感恩节/圣诞，规则现算、零维护）推「此刻应到哪个交易日」，落后 ≥1 个交易日时页头常驻 `⚠️ 行情停在 10-15，落后 1 个交易日（应有 10-16 收盘）`；`dom-check` 用 5 个边界 + 一次「把 `asOf.us` 退到 7 天前必报」锁住。
-> ② **CI 补跑 + 失败可见**：`update-data.yml` 加第二个 cron `0 2 * * 2-6`（北京 10:00），单次漏跑还有第二次机会；`if: failure()` 写 error annotation + Step Summary。原设计「失败只发邮件」在手机上等于没有。
+> ② **CI 补跑 + 失败可见**：`update-data.yml` 加第二个 cron `0 2 * * 2-6`（北京 10:00；⚠ 2026-12-01 起已改为 `6 9` 与 `13 12` 两条，见 §3.3 —— 这里保留当时的记录）；`if: failure()` 写 error annotation + Step Summary。原设计「失败只发邮件」在手机上等于没有。
 > ③ **页头自助入口**：`🔄 刷新`（`?t=` 绕过 CDN/浏览器缓存，**不重抓行情**）+ 时间条下「数据没更新？去 GitHub 手动触发」深链（`workflow_dispatch` 早已存在；匿名访客没有 write 权限，点了只会提示无权限，所以链接公开是安全的）。
 > ④ **crosscheck 假警告修复**：新浪 `gb_$ndx` 的报价时间戳是**北京时间**（10-17 05:30 = 美东 10-16 17:30），旧代码直接 `slice(0,10)` → `asOf` 比美东「今天」晚一天 → 常年显示「未核验」✗。新增 `sinaTimestampToET()` 换算美东日期；`test-dashboard` 的合成时间戳同步改为「北京 = 交易日 +1 天」。
 > ⑤ 同日把 10-16 行情补进 `data.js`（NDX **29187.55 −2.50%** / SPX **7659.44 −1.09%**），并重跑 `fetch-fees` / `alt-etf-backtest` / `sync-bench` 三个 AUTO 块。**VIX / TNX 仍是 10-15**（本机 Yahoo 双 host + stooq 全 403、新浪 `gb_$vix` 为空）→ `retained` 并标注，未伪造。
@@ -31,7 +31,7 @@
 | 托管方式 | **GitHub Pages**（静态托管） |
 | 远程仓库 | `https://github.com/jiachencc/ndx-spx-drawdown-dashboard.git` |
 | 在线地址 | **https://jiachencc.github.io/ndx-spx-drawdown-dashboard/** |
-| 本地文件 | `index.html`（2,030 行 / 133KB）+ `positions.html`（4,316 行 / 329KB，含长注释与长 note）+ `positions.css`（1,126 行 / 102KB）+ `positions-data.js`（781 行 / 86KB）+ `data.js`（2,561 行 / 115KB）+ `font.css`（53KB）。日常维护：行情/流水改 `data.js`、持仓页 MANUAL 数据改 `positions-data.js`、样式改 `positions.css` |
+| 本地文件 | `index.html`（3,053 行 / 220KB）· `positions.html`（10,955 行 / 860KB，含长注释与长 note）· `positions.css`（3,308 行）· `positions-data.js`（2,224 行）· `positions-logic.js`（44 行，共享口径）· `tokens.css`（49 行，跨页令牌）· `yearly.js`（1,003 行）· `data.js`（15,768 行 / 344KB）· `font.css`（53KB）；另有两个独立页面 `finance/`、`fed-cycle/`（各自带数据层与构建脚本）。日常维护：行情/流水改 `data.js`、持仓页 MANUAL 改 `positions-data.js`、样式改 `positions.css` **或 `tokens.css`（四页共用的色板/字体，改色只改它）** |
 
 ---
 
@@ -39,20 +39,23 @@
 
 ```
 ndx_spx_dashboard_handoff/
-├── handoff.md      ← 本文件（交接 + 部署指南）
-├── index.html      ← 看板本体：结构 + CSS + 渲染逻辑（GitHub Pages 入口）
-├── positions.html  ← 持仓水位页：结构 + 渲染逻辑（从看板页头「💼 持仓」进入）
-├── positions-logic.js ← **共享口径（单一出处，2026-10-16 加）**：持仓页那三条判据（本期已同步 / 场外当日合计的有效集合 /「组合已到」的日期）只定义在这里 —— 页面 `<script src>` 直接调，脚本用 `data-quality.mjs` 的 `readPosLogic()` 读同一份源码；`cross-check` 的 ⑥ 会拦「判据被抄回消费方」
-├── positions.css   ← 持仓页的样式表（2026-09-27 从 positions.html 的内联 <style> 抽出，1,126 行）
-├── positions-data.js ← 持仓页的 MANUAL 数据层：OTC / OTC_LOG / SNAPSHOTS（2026-09-27 从 positions.html 抽出，~780 行）
-├── font.css        ← JetBrains Mono @font-face（base64 内嵌），index/positions 两页共享
-├── data.js         ← 数据层：DEFAULT / MONTHLY / DCA_NDX / DCA_SPX / POSITIONS，每日更新只改此文件
-├── scripts/
-│   ├── fetch_and_update.mjs   ← AUTO 区抓数脚本（见 §3.3）
-│   ├── alt-etf-backtest.mjs   ← 标的替换回测：抓同批行情 → 写 data.js:ALT_BACKTEST + outputs/ 报告（见 §4.7）
-│   └── fetch-fees.mjs         ← 费率表：抓东财基金档案 → 写 data.js:FEES（见 §4.8）
+├── handoff.md          ← 本文件（交接 + 部署 + 约定）
+├── index.html          ← 决策看板（结构 + 内联 CSS + 渲染逻辑；GitHub Pages 入口）
+├── positions.html      ← 持仓水位页（含口令遮罩）
+├── positions.css       ← 持仓页样式（含口令遮罩样式）
+├── positions-data.js   ← 持仓页 MANUAL 数据层：OTC / OTC_LOG / SNAPSHOTS
+├── positions-logic.js  ← 共享口径（单一出处；cross-check ⑥ 拦「判据被抄回消费方」）
+├── tokens.css          ← 跨页设计令牌（四页共用；改色只改它，改动由 check-tokens 把关）
+├── font.css            ← JetBrains Mono @font-face（base64 内嵌），各页共享
+├── yearly.js           ← 年度历史（一年才变一次；当年那行在 data.js 的 YEARLY_YTD）
+├── data.js             ← 行情/持仓/派生块（AUTO 区 + MANUAL 的 POSITIONS）
+├── finance/            ← 个人财务看板：index.html + finance.css + finance-data.js（含口令遮罩）
+├── fed-cycle/          ← 加息周期看板：index.html + fed-data.js + 构建脚本
+├── demo/               ← 版面/交互试验页（不被生产引用）
+├── outputs/            ← 可再生产物（已 gitignore）
+├── scripts/            ← 33 个 .mjs：抓数 / 派生块 / 门禁（清单见各文件头注释）
 └── .github/workflows/
-    └── update-data.yml        ← 每日定时触发上面的脚本
+    └── update-data.yml ← 三条 cron 的日更流水线（见 §3.3）
 ```
 
 ---
@@ -73,7 +76,10 @@ ndx_spx_dashboard_handoff/
 - `thresholds` 与触发器矩阵（`renderTriggers`）强耦合，改阈值需同步核对文案。
 
 ### 3.3 数据更新（2026-08-27 起自动化）
-**AUTO 区**由 GitHub Actions 自动刷新：[scripts/fetch_and_update.mjs](scripts/fetch_and_update.mjs) 抓 Yahoo/Frankfurter/CNN/CBOE/historyofmarket，每个交易日收盘后跑两次 [.github/workflows/update-data.yml](.github/workflows/update-data.yml)——主跑 `47 21 * * 1-5`（UTC 21:47 = 北京次日 05:47）、补跑 `0 2 * * 2-6`（UTC 02:00 = 北京 10:00），自动重算 MA50/MA200/RSI/52周低/ATH 并提交。GitHub 定时任务可能延迟数小时，脚本有 `intraday` 判断兜底，晚跑数据仍正确。失败保留旧值；`if: failure()` 会写 error annotation + Summary（2026-10-17 加，起因是一次漏跑静默一整天）。盘中手动触发会如实标 `intraday: true`。宏观已随行情同步时 `macroAsOf` 自动置 null。
+**AUTO 区**由 GitHub Actions 自动刷新：[scripts/fetch_and_update.mjs](scripts/fetch_and_update.mjs) 抓 Yahoo/Frankfurter/CNN/CBOE/historyofmarket，每个交易日收盘后跑两次 [.github/workflows/update-data.yml](.github/workflows/update-data.yml)——**三条 cron**：主跑 `47 21 * * 1-5`（北京次日 05:47）· 补跑 `6 9 * * 2-6`（北京 17:06）· 兜底 `13 12 * * 2-6`（北京 20:13），自动重算 MA50/MA200/RSI/52周低/ATH 并提交。GitHub 定时任务可能延迟数小时，脚本有 `intraday` 判断兜底，晚跑数据仍正确。失败保留旧值；`if: failure()` 会写 error annotation + Summary（2026-10-17 加，起因是一次漏跑静默一整天）。盘中手动触发会如实标 `intraday: true`；**半日市**（感恩节次日 / 平安夜 / 7-3）按 13:00 ET 收盘判定，不会误标盘中。
+**为什么是三条**：2026-11-30 那次主跑被 GitHub **直接丢弃**（当天没有任何 schedule 记录，不是失败），页面静默停了一整天 →
+新增 12:13 兜底，并把 09:00 这条挪到 09:06（整点是调度器最拥堵的时段）。页面侧另有一条「停更告警条」（落后 ≥1 个交易日时页首变红并提供手动触发链接）。
+宏观已随行情同步时 `macroAsOf` 自动置 null。
 
 **人工只需维护 MANUAL 区两件事**：
 1. `epsGrowth`（盈利增速预期）——无免费 API，按你的信息源数日一更。
@@ -128,7 +134,7 @@ ndx_spx_dashboard_handoff/
 1. `data.js` → `POSITIONS.hold`：每只场内 ETF 的 `qty` / `cost`（成本价，`idxAtCost` = `cost`）
 2. `data.js` → `POSITIONS.log`：顶部追加当日成交（买入/卖出 + 份数 + 成交价）
 3. `positions-data.js` → `OTC.updated`、`OTC.cash`（各渠道可用资金合计）
-4. `positions-data.js` → `OTC.funds[]`：每只场外的 `value`（资产）/ `pnl`（持仓收益）/ `day`（当日收益；**`null` = 该日未更新，勿用 0 冒充**）/ `rate` / `nav.close` + `nav.closeDate` / `upd`（**截图同步时间** `"YYYY-MM-DD HH:MM"`，取截图状态栏时刻；页面据此显示「✓时间/待更」徽章与「已同步 X/8」进度，各 App 更新时间不一致、截图分批发时一眼看出还欠哪家）
+4. `positions-data.js` → `OTC.funds[]`：每只场外的 `value`（资产）/ `pnl`（持仓收益）/ `day`（当日收益；**`null` = 该日未更新，勿用 0 冒充**）/ `rate` / `nav.close` + `nav.closeDate` / `upd`（**截图同步时间** `"YYYY-MM-DD HH:MM"`，取截图状态栏时刻；页面据此显示「✓时间/待更」徽章与「已同步 X/N」进度（N = 当前场外只数，现为 **6**），各 App 更新时间不一致、截图分批发时一眼看出还欠哪家）
 5. `positions-data.js` → `SNAPSHOTS[]`：新增一期（完整快照带 `items`，或简快照带 `total`）
 6. `data.js` → `DEFAULT.etfNdx / etfSpx / kr / n225 / hkus`：五只场内 ETF 自身场内价的 `close` / `chg`（`priceDate` = 券商收盘日）
    ⚠ **`chg` 填「真涨跌幅」（相对前一交易日收盘），别抄券商 App 的「当日盈亏%」** —— 2026-09-24 实测踩到：
@@ -255,7 +261,7 @@ ndx_spx_dashboard_handoff/
 - **怎么读**：先看「与你的差」量级，再看「净值同期 / 溢价变动」——净值普遍一致时，场内收益差几乎全部来自**溢价变动**，而溢价会双向波动，不是可稳定套利的东西。结论按此写在页面上（每条结论紧跟它依据的数字）。
 - **手改候选**：`scripts/alt-etf-backtest.mjs` 顶部 `UNIVERSE`（代码 / 名称 / 综合费率 / 规模）。费率只用于展示，不参与计算。
 - **完整报告**：脚本另在 `outputs/alt-etf-backtest/alt-etf-backtest.html` 留一份全字段报告（含每笔 1000 元标准化、净值同期、溢价期初→期末）；`outputs/` 已 gitignore，属可再生产物。
-- **反向表「你场外的钱如果买场内」**（同一板块内）：与正向同口径（同金额、同日期，只差成交渠道：场内收盘价 vs 场外当日净值）。⚠ **本金投入日 `OTC_START` 是脚本里的 MANUAL 假设**——场外没有逐笔申购记录，快照带明细的只有 2026-09-07 起（前 4 期是简快照），所以「整笔本金」的投入日只能人工给：默认取场内首笔流水日。页面块头显式写出这个假设；想知道更准的数，改脚本顶部那一行即可。流水的构造 = 假设日一次性投入 + 其后按「快照里持仓成本的增量」补投（成本只增不减）。只纳入有明确同类场内的场外基金（023402 全球精选 / 007280 日本精选 / 015884 港股数字无对应场内候选，不纳入）。**页面呈现（2026-09-20 收敛）**：一只场外一行，只比「你场内持有的那只同类」（换别家的差异归正向表）；三列 = 场外持仓（本金）/ 现值 / 若买场内现值 + 差额，末尾一条 `合计` 行把 5 只收成一个数（本金 66,880 → 场外 66,828 / 场内 69,644，差 +2,816 ≈ +4.2pp）。补投笔数、实盘现值、与实盘的差、假设买哪只，全部挂 `title`，不进视觉层——原先「5 段 × 3 行 + 5 个表头」共 15 行，现在 6 行。
+- **反向表「你场外的钱如果买场内」**（同一板块内）：与正向同口径（同金额、同日期，只差成交渠道：场内收盘价 vs 场外当日净值）。⚠ **本金投入日 `OTC_START` 是脚本里的 MANUAL 假设**——场外没有逐笔申购记录，快照带明细的只有 2026-09-07 起（前 4 期是简快照），所以「整笔本金」的投入日只能人工给：默认取场内首笔流水日。页面块头显式写出这个假设；想知道更准的数，改脚本顶部那一行即可。流水的构造 = 假设日一次性投入 + 其后按「快照里持仓成本的增量」补投（成本只增不减）。只纳入有明确同类场内的场外基金（023402 全球精选 / 007280 日本精选 / 015884 港股数字无对应场内候选，不纳入）。**页面呈现（2026-09-20 收敛）**：一只场外一行，只比「你场内持有的那只同类」（换别家的差异归正向表）；三列 = 场外持仓（本金）/ 现值 / 若买场内现值 + 差额，末尾一条 `合计` 行把**所有可比只数**收成一个数（只数是数据驱动的，别在文档里写死：2026-09-20 那轮是 5 只、本金 66,880 → 差 +2,816 ≈ +4.2pp）。补投笔数、实盘现值、与实盘的差、假设买哪只，全部挂 `title`，不进视觉层——原先「5 段 × 3 行 + 5 个表头」共 15 行，现在 6 行。
 
 ### 4.8 费率体检板块（2026-09-20 加）
 - **它回答什么**：哪些持仓的费率「选贵了」、换成同指数更便宜的同类每年能省多少。与 §4.7 配对读：**溢价是波动项（不可控）、费率是确定项（可改）** —— 决策上只该优化后者。
@@ -344,7 +350,7 @@ curl -s "https://jiachencc.github.io/ndx-spx-drawdown-dashboard/?t=$(date +%s)" 
 - [x] ~~NDX 滞后 1 天~~：脚本现在直接抓 ^NDX / ^GSPC 官方指数，不再 QQQ 推导。
 - [x] ~~MONTHLY 无提醒机制~~：月度涨跌幅已由脚本按日 K 自动聚合（2026-08-28 起），不再是人工项。
 - [ ] **监控 Actions 健康度**：偶尔瞄一眼仓库 Actions 页 `update-data` 是否绿；连续红叉按 §3.3 兜底流程转人工。
-- [ ] **行情抓取只在定时跑、push 不触发**：`update-data` 的 cron = `47 21 * * 1-5` ＋ `0 2 * * 2-6`（北京 05:47 / 10:00），`git push` 只跑校验 → 推送当天的场内报价需按截图手填（见 §3.3 SOP **第 6 步**）。`workflow_dispatch` 已有，可在 Actions 页手动 Run workflow；页面时间条下方也给了深链。
+- [ ] **行情抓取只在定时跑、push 不触发**：`update-data` 的 cron = `47 21 * * 1-5` ＋ `6 9 * * 2-6` ＋ `13 12 * * 2-6`（北京 05:47 / 17:06 / 20:13），`git push` 只跑校验 → 推送当天的场内报价需按截图手填（见 §3.3 SOP **第 6 步**）。`workflow_dispatch` 已有，可在 Actions 页手动 Run workflow；页面时间条下方也给了深链。
 - [ ] **2026-10-17 05:47 那次为何没有提交**：本地 `git log` 最新 CI 提交停在 `69ae1b5 10-15 23:54`、`data.js` 的 `asOf.local` 仍为 `2026-10-16 07:53`；本机 GitHub 直连不通，Actions 日志未看。页面侧现在会自动报「落后 N 个交易日」，但**根因未查**（Yahoo 403？validate 失败？push 失败？）—— 开代理后看一眼。
 - [ ] **（下一步 · 第 4 件）场外 day/value 改为按净值序列自动推导**：day = Δ净值 × 份额、value = 净值 × 份额，净值序列天天基金接口现成（AUTO 的 premiums 就是这么抓的）。收益最大 —— 截图只需再给「份额 / 成本 / 是否在途」，且不再有「N/8 只」的半天状态（2026-09-23 摩根 20:26 迟到就是这么来的）。**但**它改变「App 读数 = 地面真值」的依赖方式：先定口径（费与在途的尾差怎么处理、与 App 读数如何对账、以谁为准），再加对账门禁，然后再动代码。
 - [ ] 收尾小件（随时可做，都不紧急）：录入器输出给注释里的数字加千分位、结尾提示「DEFAULT 五行的行尾注释与 `OTC.updated` 的注释仍写着上期日期」。（~~清掉 `positionLadderFills()` 空转函数~~ 2026-10-12 复核：**不是死码**——`applyTheme` 的 rAF、`fonts.ready`、`observeLadders`、resize、RO 共 6 个调用点，负责水位梯填充的像素定位，勿删。）
