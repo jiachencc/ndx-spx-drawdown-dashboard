@@ -19,6 +19,77 @@ try {
   if (_t === "light" || (!_t && matchMedia("(prefers-color-scheme: light)").matches)) document.body.classList.add("light");
 } catch (e) {}
 </script>
+
+<!-- 口令遮罩（2026-12-01）：未配置哈希时永不出现；配置后才要求先输口令 -->
+<div class="gate" id="gate" hidden>
+  <form class="gate-box" id="gate-form" autocomplete="off">
+    <div class="gate-t"><span aria-hidden="true">🔒</span> 全持仓水位</div>
+    <div class="gate-s">这个页面含个人持仓，需要口令</div>
+    <input class="gate-in" id="gate-in" type="password" placeholder="口令" aria-label="口令"
+           autocomplete="current-password" spellcheck="false">
+    <button class="gate-b" type="submit">进入</button>
+    <div class="gate-e" id="gate-err" role="alert"></div>
+  </form>
+</div>
+<script>
+/* 口令门（2026-12-01）——
+   ⚠ 这是**前端口令**：密码校验在浏览器里做，哈希就在本文件里，数据文件也能被直接下载。
+     它只挡"拿到链接随手点开"的人，不是加密；要真保护得换私有仓库 + 访问控制。
+   ⚠ 口令**不含明文**：只存 SHA-256("ndx-pos-v1:" + 口令) 的十六进制。
+     生成方法（在仓库根目录跑，口令不会离开你的机器）：
+       node -e 'const c=require("crypto");console.log(c.createHash("sha256").update("ndx-pos-v1:"+process.argv[1]).digest("hex"))' '你的口令'
+     把输出粘到下面 GATE_HASH 里；留空 "" = 不启用口令门（页面照常打开）✓
+   ⚠ 解一次记 30 天（localStorage），页头有「🔒 锁定」可立即退出 ✓ */
+(function () {
+  var GATE_HASH = "";                       // ← 填你自己的哈希（留空＝不启用）
+  var SALT = "ndx-pos-v1:", KEY = "wb_pos_auth", TTL = 30 * 864e5;
+  var box = document.getElementById("gate");
+  if (!box || !GATE_HASH) return;           // 未配置 → 页面照常（不会把自己锁在外面）
+  var inp = document.getElementById("gate-in"), err = document.getElementById("gate-err");
+  var unlocked = false;
+  try { var t = +localStorage.getItem(KEY); unlocked = !!(t && t > Date.now()); } catch (e) {}
+  if (unlocked) box.hidden = true; else box.hidden = false;
+  /* ⚠ 这段脚本在 <main> **之前**执行（避免内容先闪一下），所以此刻页头的「锁定」按钮
+     还不存在 → 必须等 DOMContentLoaded 再取，否则 getElementById 返回 null，
+     按钮永远 hidden（2026-12-01 实测踩到）✗ */
+  var lockBtn = null;
+  document.addEventListener("DOMContentLoaded", function () {
+    lockBtn = document.getElementById("lock-btn");
+    if (!lockBtn) return;
+    lockBtn.hidden = false;
+    lockBtn.addEventListener("click", function () {
+      try { localStorage.removeItem(KEY); } catch (e) {}
+      box.hidden = false; inp.value = ""; inp.focus();
+    });
+  });
+  document.getElementById("gate-form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    err.textContent = "";
+    var v = inp.value;
+    if (!v) { err.textContent = "请输入口令"; return; }
+    var done = function (hex) {
+      if (hex === GATE_HASH) {
+        try { localStorage.setItem(KEY, String(Date.now() + TTL)); } catch (e) {}
+        box.hidden = true;
+      } else {
+        err.textContent = "口令不对";
+        inp.select();
+      }
+    };
+    if (window.crypto && crypto.subtle) {
+      crypto.subtle.digest("SHA-256", new TextEncoder().encode(SALT + v)).then(function (buf) {
+        done(Array.prototype.map.call(new Uint8Array(buf), function (b) {
+          return ("0" + b.toString(16)).slice(-2);
+        }).join(""));
+      }).catch(function () { err.textContent = "浏览器不支持校验（需 https 或 localhost）"; });
+    } else {
+      /* 无 WebCrypto（极老浏览器 / jsdom 门禁环境）→ 不明文比较、也不放行，只提示 ✓ */
+      err.textContent = "此环境不支持口令校验（需 https 或 localhost）";
+    }
+  });
+
+})();
+</script>
 <main class="wrap">
   <header class="header">
     <div>
@@ -28,6 +99,7 @@ try {
     <div class="meta">
       <a class="theme-btn" href="index.html">← 主看板</a>
       <button class="theme-btn" id="theme-toggle" type="button" aria-label="切换浅色/深色主题" aria-pressed="false"><span aria-hidden="true">☀️</span> 切浅色</button>
+      <button class="theme-btn" id="lock-btn" type="button" aria-label="锁定本页（清除本机口令记住状态）" hidden><span aria-hidden="true">🔒</span> 锁定</button>
     </div>
   </header>
 
