@@ -4,6 +4,18 @@ import { auditFiles, readModel, autoBlockIssues } from "./data-quality.mjs";
 import { crossIssues } from "./cross-check.mjs";
 try {
   const root = new URL("../", import.meta.url);
+  /* ── `--allow-stale=<块名,块名>`（2026-12-02 加）──────────────────────────────
+     起因：2026-12-01 那次 CI 在**终审**才失败 —— `alt-etf-backtest` 在 runner 上偶发失败
+     （那步是 continue-on-error，失败被吞），于是 `ALT_BACKTEST.asOf` 停在 11-27，
+     终审判「AUTO 块陈旧」→ **整份候选被拒 → 当天行情一行都没提交** ✗
+     也就是说：一个**纯分析用**的板块挂了，把主行情一起拖死。
+     → 允许调用方声明「这些块陈旧只警告、不阻断」；默认（不带参数）行为不变 ✓
+     ⚠ 只该放 ALT_BACKTEST / FEES 这类不参与任何决策数字的块；
+       BENCH（走势图基准线）、TREND、DDHIST 等在页面上直接可见的，**不许**放进白名单 ✗
+     ⚠ 被放行的块仍会打 ⚠ 警告行，CI 里另会被写成 annotation —— 它是"不阻断"，不是"看不见" ✓ */
+  const allowArg = process.argv.find((a) => a.startsWith("--allow-stale="));
+  const allowStale = allowArg ? allowArg.slice("--allow-stale=".length).split(",").map((x) => x.trim()).filter(Boolean) : [];
+  const isStaleOf = (msg) => allowStale.some((k) => msg.startsWith("AUTO 块陈旧：" + k + ".") || msg.startsWith("AUTO 块陈旧：" + k + " "));
   const issues = auditFiles(root);
   /* 交叉门禁（2026-09-23 加，见 cross-check.mjs）：审计「同一份数据写在几处」的一致性。
      为什么需要：这类错只错一处时 schema 全对、页面照常渲染、肉眼也未必看出来 ——
@@ -16,8 +28,14 @@ try {
      continue-on-error —— 某步静默坏掉时既有的 schema 与交叉校验全绿，只有页面日期悄悄停住。
      09-27 重构漏改 fetch-fees / sync-bench 就是这么坏了 8 天没人发现。 */
   issues.push(...autoBlockIssues(model, readFileSync(new URL("data.js", root), "utf8"), html));
-  if (issues.length) {
-    console.error("Data audit failed; do not auto-correct historical records:\n" + issues.map(s => "- " + s).join("\n"));
+  const soft = allowStale.length ? issues.filter(isStaleOf) : [];
+  const hard = issues.filter((m) => !soft.includes(m));
+  if (soft.length) {
+    console.warn("⚠ 下列块已陈旧，但按 --allow-stale 放行（不阻断本次提交）：\n" + soft.map((s) => "  ! " + s).join("\n"));
+  }
+  if (hard.length) {
+    console.error("Data audit failed; do not auto-correct historical records:\n" + hard.map(s => "- " + s).join("\n"));
     process.exitCode = 1;
-  } else console.log("Schema, inline JavaScript, quantities and all historical snapshot items passed.");
+  } else console.log("Schema, inline JavaScript, quantities and all historical snapshot items passed."
+    + (soft.length ? "（" + soft.length + " 条陈旧块已放行）" : ""));
 } catch (e) { console.error(e.message); process.exitCode = 1; }

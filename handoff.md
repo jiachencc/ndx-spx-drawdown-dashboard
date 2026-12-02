@@ -113,6 +113,13 @@ ndx_spx_dashboard_handoff/
 走势图的「同节奏纳指」停在 09-24，直到用户问「费率体检的数据也是每天更新吗」才查出来。
 现在 `check-data` 走 `data-quality.mjs` 的 `autoBlockIssues()`：给 `ALT_BACKTEST` / `FEES` / `BENCH`
 各设「最老允许日期」（阈值按那次真事故校准 —— 差 5 天 / 7 天 / 5 天都必须拦住），把静默失效变成终审红字。
+⚠ **2026-12-02 补**：CI 的终审改成 `check-data.mjs --allow-stale=ALT_BACKTEST,FEES` ——
+这两块是**纯分析用**（页面上的替换回测 / 费率体检），陈旧时只警告、不阻断提交。
+起因：12-01 那次 `alt-etf-backtest` 在 runner 上偶发失败（该步 continue-on-error，失败被吞），
+`ALT_BACKTEST.asOf` 停在 11-27 → 终审拒绝**整份**候选 → 当天行情一行都没提交 ✗
+「可选板块挂了不该拖死主行情」；但 `BENCH`（走势图基准线）/ `TREND` / `DDHIST` 仍**硬失败**。
+同批还加了两件事：那三步各**重试一次**（隔 15 秒，源站限流居多）、终审失败时把**每条具体原因**
+写成 `::error title=check-data::…` 注解（原来只写「更新失败」，排查得翻全流程日志 ✗）。
 两条自查口诀：**① 改数据块的存放位置时，先 `grep -rn 'const <块名> = ' scripts/` 把读者找齐**；
 **② 每个 AUTO 块都问一句「它的日期字段由谁更新、坏了谁会发现」——如果答案是「没人」，就该加门禁。**
 
