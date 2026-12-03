@@ -2013,6 +2013,24 @@
   .otc-hint { color: var(--tx3); }
   .otc-panel { margin-top: 8px; padding: 8px 10px; border: 1px solid var(--line-soft); border-radius: var(--radius-xs);
     background: var(--card2); }
+  /* ⚠ 2026-12-03「就地展开」：
+     · 点月份 → 面板紧贴柱图下方，并用**小三角**指到被点的那一列（--px 由 JS 算）；
+     · 点渠道 → 面板插在该行**正下方**、左侧缩进 + 竖脊，视觉上从属于上面那行 ✓
+     原来面板是单例、固定摆在柱图与渠道行之间 —— 点最下面一行时明细跑到很远处，割裂 ✗ */
+  .otc-panel.m { position: relative; margin-top: 12px; }
+  .otc-panel.m::before { content: ""; position: absolute; top: -6px; left: var(--px, 50%);
+    transform: translateX(-50%); width: 0; height: 0;
+    border-left: 6px solid transparent; border-right: 6px solid transparent;
+    border-bottom: 6px solid var(--line-soft); }
+  .otc-panel.m::after { content: ""; position: absolute; top: -5px; left: var(--px, 50%);
+    transform: translateX(-50%); width: 0; height: 0;
+    border-left: 5px solid transparent; border-right: 5px solid transparent;
+    border-bottom: 5px solid var(--card2); }
+  /* 渠道行下的面板：左缩进 + 2px 竖脊，表示「从属于上面那一行」 */
+  .otc-rows .otc-panel { margin: 2px 0 10px 12px; border-left: 2px solid var(--line);
+    border-radius: 0 var(--radius-xs) var(--radius-xs) 0; }
+  .otc-row.sel { border-left: 2px solid var(--accent); padding-left: 8px; margin-left: -10px; }
+  .otc-band.on { fill: color-mix(in srgb, var(--tx3) 10%, transparent); }
   .otc-ph { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 4px;
     font-size: var(--fs-xs); color: var(--tx2); }
   .otc-ph b { font-family: var(--mono); color: var(--tx); font-feature-settings: "tnum"; }

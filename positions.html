@@ -6765,8 +6765,12 @@ function renderOtcAcctStats() {
        {k:"ch", id} 点渠道行 → 该渠道逐月明细 ✓（合计 ≡ 上面那行的全年，同一个数）
      ⚠ 「未开户」那几行必须**显式**写出来 不能藏 —— 否则"5 个渠道合计"看起来就是全量，
        而 1–2 月其实只有蚂蚁一家有账户 ✓（这正是本卡最容易读错的地方）。 */
-  const panelHtml = () => {
+  /* ⚠ 2026-12-03 改：面板原来是**单例**、固定渲染在柱图与渠道行之间 ——
+     点最下面那个渠道时，明细跑到离点击处很远的上方，视觉上完全割裂 ✗
+     → 改成「就地展开」：月份面板紧跟柱图（带小三角指向该列），渠道面板插在该行正下方 ✓ */
+  const panelHtml = (sel) => {
     if (!otcSel) return "";
+    if (sel && (otcSel.k !== sel.k || (sel.k === "ch" && otcSel.id !== sel.id))) return "";
     const closeBtn = '<button type="button" class="sa-back" data-otc-close="1">← 收起</button>';
     const pRow = (nm, v, hit, wMax2, pct) => '<div class="otc-prow"><span class="otc-pnm">' + nm + "</span>"
       + (hit ? '<span class="otc-track"><i class="otc-fill ' + (v >= 0 ? "up" : "down") + '" style="width:'
@@ -6784,7 +6788,10 @@ function renderOtcAcctStats() {
       /* ⚠ 占比的**分母取绝对值之和** ✗ 不是净额 ✓（2026-10-10 实测踩到：用净额时 5月 +2,407 会显示
          "−186%" —— 因为该渠道全年净额是 −1,297，正负相消；归因页的「各列生涯贡献」踩过同一个坑）。 */
       const absSum2 = list.reduce((a, x) => a + Math.abs(x.hit ? x.hit.v : 0), 0) || 1;
-      return '<div class="otc-panel" data-panel-m="' + esc(m) + '" data-panel-sum="' + sum2.toFixed(2) + '" data-panel-n="' + nOpen + '">'
+      const mi = vals.findIndex((x) => x.k === m);
+      const stepW2 = (W - mL - mR) / Math.max(1, vals.length);
+      const px = ((mL + stepW2 * (mi + 0.5)) / W * 100).toFixed(2);
+      return '<div class="otc-panel m" style="--px:' + px + '%" data-panel-m="' + esc(m) + '" data-panel-sum="' + sum2.toFixed(2) + '" data-panel-n="' + nOpen + '">'
         + '<div class="otc-ph">' + closeBtn + "<b>" + monthNum(m) + "</b> · 逐渠道明细（" + nOpen + "/" + rows.length
         + ' 个渠道有读数 · 合计 <b>' + otcFmt(sum2) + "</b>）</div>"
         + list.map((x) => pRow(esc(x.r.name), x.hit ? x.hit.v : 0, !!x.hit, wMax2, x.hit ? (Math.abs(x.hit.v) / absSum2 * 100).toFixed(0) + "%" : "—")).join("")
@@ -6820,8 +6827,8 @@ function renderOtcAcctStats() {
     + '<div class="k-sub">' + esc(best.name) + ' <span class="' + cls(worst.sum) + '">· 最差 ' + esc(worst.name) + " " + fmtAmt2(worst.sum) + "</span></div></div>"
     + "</div>"
     + svg
-    + panelHtml()
-    + '<div class="otc-rows">' + rows.map(rowHtml).join("") + "</div>"
+    + panelHtml({ k: "m" })
+    + '<div class="otc-rows">' + rows.map((r) => rowHtml(r) + panelHtml({ k: "ch", id: r.id })).join("") + "</div>"
     /* 10 月进行中（只有部分渠道有读数 ✓）—— 与财务页同一条纪律：**不入任何合计** ✓ */
     + (mtdOn.length
       ? '<div class="otc-mtd" data-mtd-sum="' + mtdSum.toFixed(2) + '" data-mtd-n="' + mtdOn.length + '">10 月<b>进行中</b>（'
