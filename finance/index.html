@@ -117,7 +117,7 @@
     <div class="legend" id="asset-note"></div>
   </div>
 
-  <h2 class="sec"><span aria-hidden="true">💎</span> 总资产走势 <span class="cnt">只有 3 个可信时点：9 月末、10 月末（倒推）、11-03</span></h2>
+  <h2 class="sec"><span aria-hidden="true">💎</span> 总资产走势 <span class="cnt" id="th-cnt"></span></h2>
   <div class="card"><div id="total-hist"></div></div>
 
   <h2 class="sec"><span aria-hidden="true">📈</span> 收益总览 <span class="cnt" id="pl-cnt"></span></h2>
@@ -440,6 +440,16 @@ const C_UP = cssVar("--up") || "#f26d7d", C_DOWN = cssVar("--down") || "#2dd4a7"
     + '</div><div class="th-sum">从 <b>' + y0(first.v) + "</b> 到 <b>" + y0(last.v) + "</b>："
     + '<b class="' + cls(chg) + '">' + fmt0(chg) + "（" + (pct >= 0 ? "+" : "−") + Math.abs(pct).toFixed(1) + "%）</b>"
     + " · 全部来自投资收益，<b>没有外部资金进出</b>（那 3.5 万是招行→平安的内部搬家，不影响总额）✓</div>";
+  /* 标题现算（2026-12-03）：原来写死「只有 3 个可信时点：9 月末、10 月末（倒推）、11-03」，
+     补了 11 月末之后就成了假话 ✗ */
+  const cntEl = document.getElementById("th-cnt");
+  if (cntEl) {
+    const nM = H.filter((r) => r.src === "measured").length;
+    const nD = H.length - nM;
+    cntEl.innerHTML = "（" + H.length + " 个时点 · 实测 " + nM + " / 倒推 " + nD
+      + " · " + H[0].d.slice(0, 7) + " ~ " + H[H.length - 1].d.slice(0, 7)
+      + "；倒推的前提是当月无外部净流入，逐行 note 写明）";
+  }
 })();
 
 /* ---- ③b 月度对比（2026-11-03 加，用户：「给我每个月一个数据对比」）----
