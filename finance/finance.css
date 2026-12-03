@@ -22,6 +22,8 @@
      于是本页所有等宽数字一直是 SF Mono，**不是 JetBrains** ✗（最靠前的可用字体胜出，故必须放第一）
      ⚠ 这一条必须与 <link rel="stylesheet" href="../font.css"> 同时存在才生效：
        font.css 提供 'JetBrains Mono' 的 @font-face，这里只是把它排到栈首 ✓ */
+  --fs-xxs: 10.5px; /* ⚠ 2026-12-03 补定义：本文件 23 处用 `var(--fs-xxs)`，但一直没定义
+                        → 静默回退成继承的 12px，所有"小一号"的标签/表头/注释其实都和正文一样大 ✗ */
   --fs-xs: 12px; --fs-sm: 13px; --fs-md: 15px; --fs-lg: 20px;
 }
 * { box-sizing: border-box; }
@@ -153,20 +155,23 @@ sup.dv { color: var(--warn); font-weight: 700; font-size: 9px; margin-left: 2px;
 .mcmp-keys { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line-soft); }
 .mcmp-keys-h { font-size: var(--fs-xxs); color: var(--tx3); margin-bottom: 6px; }
 .mcmp-keys-h i { font-style: normal; opacity: .75; }
-/* 每月要点：固定「月份 | 标签 内容」两列，字段各占一行（2026-12-03 改）*/
+/* 每月要点：固定「月份 | 标签 内容」两列，字段各占一行（2026-12-03 改）
+   ⚠ 2026-12-03 字体统一：原来这块整片用 `--fs-xxs`(10.5px) + 默认 sans，
+     而上面「月度对比」表格是 `--fs-xs`(12px) + `--mono`，同一张卡里像两个组件 ✗
+     → 数字/正文统一 12px + mono + tnum；月份同款；只有「主因/相对/操作」标签保留
+       默认 sans 并小一号（和表头 `.mcmp-head` 同款），因为它们是中文标签不是数字 ✓ */
 .mcmp-k { display: grid; grid-template-columns: 40px 1fr; gap: 3px 8px; align-items: start;
-  padding: 7px 0; border-bottom: 1px dashed var(--line-soft); }
+  padding: 7px 0; border-bottom: 1px dashed var(--line-soft); font-size: var(--fs-xs); }
 .mcmp-k:last-child { border-bottom: 0; }
-.mcmp-km { color: var(--tx2); font-family: var(--mono); font-size: var(--fs-xxs); font-weight: 700;
-  white-space: nowrap; padding-top: 1px; }
-.mcmp-km i { display: block; font-style: normal; font-weight: 400; font-size: 9px; color: var(--info, #5aa9ff); }
+.mcmp-km { color: var(--tx2); font-family: var(--mono); font-size: var(--fs-xs); font-weight: 700;
+  font-feature-settings: "tnum"; white-space: nowrap; padding-top: 1px; }
+.mcmp-km i { display: block; font-style: normal; font-weight: 400; font-size: var(--fs-xxs); color: var(--info, #5aa9ff); }
 /* ⚠ 必须显式锁定在第 2 列：`.mcmp-k` 只有两列，三个字段自动流会跑到第 1 列去 ✗ */
 .mcmp-kf { grid-column: 2; display: grid; grid-template-columns: 26px 1fr; gap: 6px;
-  font-size: var(--fs-xxs); line-height: 1.55; }
-.mcmp-kf i { font-style: normal; color: var(--tx3); white-space: nowrap; }
-.mcmp-kf span { color: var(--tx2); }
+  font-size: var(--fs-xs); line-height: 1.5; }
+.mcmp-kf i { font-style: normal; font-family: inherit; font-size: var(--fs-xxs); color: var(--tx3); white-space: nowrap; }
+.mcmp-kf span { color: var(--tx2); font-family: var(--mono); font-feature-settings: "tnum"; }
 .mcmp-kf span b { color: var(--tx); }
-.mcmp-km { color: var(--tx3); font-family: var(--mono); white-space: nowrap; }
 
 .mcmp-note { margin-top: 9px; padding-top: 8px; border-top: 1px dashed var(--line-soft);
   font-size: var(--fs-xxs); color: var(--tx3); line-height: 1.65; }
