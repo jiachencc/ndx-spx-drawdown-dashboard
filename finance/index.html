@@ -117,6 +117,14 @@
     <div class="legend" id="asset-note"></div>
   </div>
 
+  <!-- ①a 目标配置与再平衡（2026-12-03 · P1）-->
+  <h2 class="sec"><span aria-hidden="true">🎯</span> 目标配置与再平衡 <span class="cnt" id="tgt-cnt"></span></h2>
+  <div class="card">
+    <div id="tgt"></div>
+    <div id="goal"></div>
+    <div class="legend" id="tgt-note"></div>
+  </div>
+
   <h2 class="sec"><span aria-hidden="true">💎</span> 总资产走势 <span class="cnt" id="th-cnt"></span></h2>
   <div class="card"><div id="total-hist"></div></div>
 
@@ -331,6 +339,71 @@ const C_UP = cssVar("--up") || "#f26d7d", C_DOWN = cssVar("--down") || "#2dd4a7"
   ];
   document.getElementById("asset-brief").innerHTML = brief.map((b) =>
     '<span class="b-k">' + b[0] + '</span><span class="b-v' + (b[2] ? " miss" : "") + '">' + b[1] + "</span>").join("");
+
+  /* ⑦ 目标配置与再平衡（2026-12-03 · P1）—— 目标来自 FIN_TARGET（**示例值**，改那一处即可）
+     ⚠ 建议只给「金额」，不指定买哪只 —— 选标的属于策略，超出这个看板的职责 ✓ */
+  const TGT = (typeof FIN_TARGET !== "undefined" && FIN_TARGET) ? FIN_TARGET : null;
+  const tgtEl = document.getElementById("tgt");
+  if (TGT && tgtEl) {
+    const slots = [
+      { k: "broker", label: "券商（场内 ETF）", v: sum(A.filter((a) => a.kind === "broker").map((a) => gv(BAL, a.id))) },
+      { k: "fund", label: "基金（场外）", v: sum(A.filter((a) => a.kind === "fund").map((a) => gv(BAL, a.id))) },
+      { k: "bank", label: "银行理财", v: sum(A.filter((a) => a.kind === "bank").map((a) => gv(BAL, a.id))) },
+      { k: "cash", label: "活钱", v: cashTotal },
+    ];
+    /* ⚠ 2026-12-03：加减必须**闭合** —— 第一版直接按 (实际−目标)×总资产 出数，
+       出现「减 244,101 / 加 203,753」，读者会问「剩下 4 万去哪了」✗
+       → 先算原始偏离，再按「低配总额 ÷ 超配总额」等比缩放，使「减的总和 = 加的总和」✓ */
+    const raw = slots.map((x) => {
+      const act = total ? x.v / total : 0, tgt = TGT[x.k] || 0;
+      return { x, act, tgt, dp: (act - tgt) * 100, amt: (act - tgt) * total };
+    });
+    const overSum = sum(raw.filter((r) => r.dp > 5).map((r) => r.amt));
+    const underSum = sum(raw.filter((r) => r.dp < -5).map((r) => -r.amt));
+    const scale = overSum > 0 && underSum > 0 ? Math.min(1, underSum / overSum) : 1;
+    const band = Math.min(overSum, underSum || overSum);
+    tgtEl.innerHTML = '<div class="tgt-hd"><span>大类</span><span>实际 → 目标</span><span>偏离</span><span>动作</span></div>'
+      + raw.map((r) => {
+        const over = r.dp > 5, under = r.dp < -5;
+        const amt = over ? r.amt * scale : under ? -r.amt : 0;
+        return '<div class="tgt-row">'
+          + '<span class="tgt-nm">' + r.x.label + "</span>"
+          + '<span class="tgt-rate">' + (r.act * 100).toFixed(1) + "<i> → " + (r.tgt * 100).toFixed(0) + "%</i></span>"
+          + '<span class="tgt-dp ' + (over ? "down" : under ? "up" : "muted") + '">'
+          + (r.dp >= 0 ? "+" : "−") + Math.abs(r.dp).toFixed(1) + "pp</span>"
+          + '<span class="tgt-act ' + (over ? "down" : under ? "up" : "muted") + '">'
+          + (over ? "减 " + y(amt) : under ? "加 " + y(amt) : "±5pp 内，不动") + "</span></div>";
+      }).join("");
+    /* 目标金额与达成路径 */
+    const G = (typeof FIN_GOALS !== "undefined" && FIN_GOALS && FIN_GOALS[0]) ? FIN_GOALS[0] : null;
+    const gEl = document.getElementById("goal");
+    if (G && gEl) {
+      const prog = G.target ? Math.min(1, total / G.target) : 0;
+      const gap = G.target - total;
+      const avgM = MS.length ? TOTAL / MS.length : 0;
+      const monthsLeft = (() => {
+        const d = new Date(G.by + "T00:00:00Z"); const now = new Date(MS[MS.length - 1].slice(0, 7) + "-01T00:00:00Z");
+        return Math.max(0, Math.round((d - now) / (30.44 * 864e5)));
+      })();
+      const needRate = (monthsLeft > 0 && total > 0 && gap > 0)
+        ? (Math.pow(G.target / total, 12 / monthsLeft) - 1) * 100 : null;
+      gEl.innerHTML = '<div class="goal">'
+        + '<div class="goal-hd"><b>' + G.name + " " + y0(G.target) + "</b><span>截止 " + G.by + "</span></div>"
+        + '<div class="goal-bar"><b style="width:' + (prog * 100).toFixed(1) + '%"></b></div>'
+        + '<div class="goal-sub">当前 <b>' + y0(total) + "</b> · 进度 <b>" + (prog * 100).toFixed(1) + "%</b> · 还差 <b>" + y0(gap) + "</b></div>"
+        + '<div class="goal-sub">仅靠投资收益（<b>不含新增储蓄</b>；近 ' + MS.length + " 个月平均 " + fmt0(avgM) + "/月）："
+        + (avgM > 0 ? "约 " + Math.ceil(gap / avgM) + " 个月" : "<b>无法达成</b>（平均月收益为负）")
+        + (needRate !== null ? "；要在 " + G.by.slice(0, 7) + " 前达成，需年化 <b>" + needRate.toFixed(1) + "%</b>（" + monthsLeft + " 个月）" : "")
+        + "</div></div>";
+    }
+    const tnote = document.getElementById("tgt-note");
+    if (tnote) tnote.innerHTML = "⚠ <b>目标是示例值</b>（券商 50% / 基金 30% / 银行 10% / 活钱 10%）——"
+      + "改 <code>finance-data.js</code> 的 <code>FIN_TARGET</code> 一处即可，页面全部现算。<br>"
+      + "偏离 &gt; ±5pp 才给动作；建议只给<b>金额</b>、不指定买哪只（选标的属于策略）✓<br>"
+      + "建议的资金挪动规模 ≈ <b>" + y(band) + "</b>（「减」与「加」已配平，差额为 0）—— 实际执行可以分批，不必一次到位。";
+    const tc = document.getElementById("tgt-cnt");
+    if (tc) tc.textContent = "（目标为示例值 · 偏离 >±5pp 才给动作）";
+  }
 
   /* ⑥ 标题计数 + 口径 */
   /* 2026-11-03：余额比收益先更新（招行的「账户总览」随手就能截）→ 常常只有 1~2 个账户
