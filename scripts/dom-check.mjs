@@ -2495,12 +2495,22 @@ check("页面无 JS 报错", errors.length === 0, errors.slice(0, 3).join(" | ")
   })();
   const nMon = hd.filter((x) => /^\d+月$/.test(x)).length;
   const mtdTh = hd.filter((x) => /进行中/.test(x));
+  /* ⚠ 2026-12-03：页面在 FIN_MTD 全空时**整列不渲染**（新月头几天那列零信息 ✗）
+     → 这里先看数据层有没有读数，再决定该列「应该有」还是「应该没有」✓ */
+  const mtdHas = (() => {
+    try {
+      const c3 = vm.createContext({});
+      vm.runInContext(readFileSync(path.join(root, "finance/finance-data.js"), "utf8") + "\nthis.M=FIN_MTD;", c3, { timeout: 5000 });
+      return !!(c3.M && c3.M.month && Object.keys(c3.M.pl || {}).length);
+    } catch (e) { return true; }
+  })();
   const cellNum = (td) => {
     const m = (td ? td.textContent : "").replace(/−/g, "-").match(/-?\d[\d,]*(?:\.\d+)?/);
     return m ? +m[0].replace(/,/g, "") : NaN;
   };
-  check("财务页：矩阵有「本月 · 进行中」列（" + nMon + " 个已收官月份 ＋ 1 列进行中）",
-    !!MX && nMon === nFinMonths && mtdTh.length === 1,
+  check("财务页：矩阵「本月 · 进行中」列（" + nMon + " 个已收官月份 ＋ "
+    + (mtdHas ? "1 列进行中" : "**无**进行中列 —— 本月尚无读数 → 整列不渲染 ✓") + "）",
+    !!MX && nMon === nFinMonths && mtdTh.length === (mtdHas ? 1 : 0),
     MX ? "月份列 " + nMon + " · 进行中表头 " + JSON.stringify(mtdTh) + " · 全部表头 " + hd.join("｜") : "页面没有 table.mx");
   const rows2 = MX ? [...MX.querySelectorAll("tbody tr")] : [];
   const badRow2 = [];
@@ -2520,7 +2530,7 @@ check("页面无 JS 报错", errors.length === 0, errors.slice(0, 3).join(" | ")
   /* ⚠ 2026-11-03：原来写死 `mtdNa.length >= 1`（那时只有 3/7 账户提供读数，4 格是「·」）——
      11 月七个账户全给了读数 → 未提供＝0，断言反而误报 ✗
      真正要守的是「每格要么有读数、要么是「·」，**不许拿 0 冒充**」，不是「必须存在空格」✓ */
-  check("财务页：进行中列 = 有读数（数字）＋ 未提供（「·」，不许写成 0 ✗）",
+  if (mtdHas) check("财务页：进行中列 = 有读数（数字）＋ 未提供（「·」，不许写成 0 ✗）",
     /* ⚠ 2026-12-03：去掉「必须有 ≥1 个读数」—— 新月头几天整列都是「·」属正常 ✗
        仍守：每格要么是数字、要么是「·」且不含数字（不拿 0 冒充） */
     mtdTds.length === rows2.length

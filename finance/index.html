@@ -124,7 +124,7 @@
   <div class="card"><div class="kpis" id="kpis"></div></div>
 
   <h2 class="sec"><span aria-hidden="true">📊</span> 账户 × 月 收益矩阵 <span class="cnt" id="mx-cnt"></span></h2>
-  <div class="card mxwrap"><div id="matrix"></div></div>
+  <div class="card mxwrap"><div class="mx-hint">← 左右滑动看全 12 个月</div><div id="matrix"></div></div>
 
   <h2 class="sec"><span aria-hidden="true">📈</span> 逐月合计 <span class="cnt">条自左向右＝量级（同一把尺）· <b>红＝盈、绿＝亏</b> · 每月都标完整数字</span></h2>
   <div class="card"><div id="bars"></div></div>
@@ -300,17 +300,25 @@ const C_UP = cssVar("--up") || "#f26d7d", C_DOWN = cssVar("--down") || "#2dd4a7"
   const worst = MS.map((m) => ({ m, v: colTot(m) })).sort((x, z) => x.v - z.v)[0];
   const wRows = A.map((a) => ({ a, v: rowOf(a.id)[worst.m] || 0, b: gv(BAL, a.id) || 0 }))
     .sort((x, z) => x.v - z.v).slice(0, 3);
+  /* ⚠ 2026-12-03 重写第 1 条：原来写「资产 90.7% 压在 平安 ＋ 招行」——
+     那是按「余额前两名」取的名字，而招行现在只剩 5 万理财（5.3%），
+     读起来像「招行是第二大持仓」，其实真正的集中点是**平安一家 76%** ✗
+     → 直接点名「一家占多少」并给集中度警示（阈值 70%）。 */
+  const top1 = byBal[0];
+  const restY = TOTAL - top1.y;
+  const conc = invTotal ? top1.b / invTotal : 0;
   const brief = [
-    ["钱在哪 / 赚在哪", "资产 <b>" + sh(sum(top2.map((r) => r.b)), invTotal) + "</b> 压在 <b>" + top2.map((r) => r.a.name).join(" ＋ ") + "</b>；"
-      + "这两家全年 <b>" + fmt(top2Y) + "</b>，其余 " + (byBal.length - top2.length) + " 个账户合计 <b>" + fmt(TOTAL - top2Y)
-      + "</b> —— 相抵才是全场的 " + fmt(TOTAL)],
+    ["钱在哪", "<b>" + top1.a.name + "</b> 一家占投资的 <b>" + sh(top1.b, invTotal) + "</b>（总资产的 "
+      + sh(top1.b + (gv(CASH, top1.a.id) || 0), total) + "），其余 " + (byBal.length - 1) + " 个账户只占 <b>"
+      + sh(invTotal - top1.b, invTotal) + "</b>" + (conc >= 0.7 ? " ⚠ <b>单账户超 70%，分散度不足</b>" : "")],
+    ["赚在哪", "它全年 <b>" + fmt(top1.y) + "</b>，其余 " + (byBal.length - 1) + " 家合计 <b>" + fmt(restY) + "</b> —— 相抵才是全场的 <b>" + fmt(TOTAL) + "</b>"],
     ["最不成比例的一家", "<b>" + expo.a.name + "</b>：资产只占 <b>" + sh(expo.b, invTotal) + "</b>，却贡献了 <b>" + sh(expo.vol, volTotal) + "</b> 的月度波动"
       + (expo.y < 0 && negSum ? "、" + sh(expo.y, negSum) + " 的负收益" : "")
       + "（波动 ÷ 仓位 = <b>" + expo.x.toFixed(1) + "×</b>，1× ＝ 与仓位相称）"],
     [monthShort(worst.m) + "那波 " + fmt(worst.v), "归因：" + wRows.map((r) =>
       "<b>" + r.a.name + "</b> " + fmt(r.v) + "（占 " + sh(r.v, worst.v) + "，仓位 " + sh(r.b, invTotal) + "）").join(" ｜ ")
       + " —— 前 3 家占 " + sh(sum(wRows.map((r) => r.v)), worst.v)],
-    ["口径", "「波动」= Σ|当月收益|（盈亏不互相抵消）；「仓位」= <b>各账户最新余额</b>占比（现为 11-03 读数），不是全年平均、也不是事件当月的实际仓位 → 比率只看量级，别当精确值", true],
+    ["口径", "「波动」= Σ|当月收益|（盈亏不互相抵消）；「仓位」= <b>各账户最新余额</b>占比（现为 11-30 读数），不是全年平均、也不是事件当月的实际仓位 → 比率只看量级，别当精确值", true],
   ];
   document.getElementById("asset-brief").innerHTML = brief.map((b) =>
     '<span class="b-k">' + b[0] + '</span><span class="b-v' + (b[2] ? " miss" : "") + '">' + b[1] + "</span>").join("");
@@ -347,11 +355,14 @@ const C_UP = cssVar("--up") || "#f26d7d", C_DOWN = cssVar("--down") || "#2dd4a7"
     + (money ? fmt0(v) : fmt(v)) + '</div><div class="k-sub">' + sub + '</div></div>';
   document.getElementById("kpis").innerHTML =
     cell("全年收益", TOTAL, A.length + " 个账户合计 · 基准日 " + FIN_ASOF, true) +
-    cell("1–6 月", p16, "建仓前段：4 个账户有数（广发/平安 6 月才入）", true) +
+    cell("1–6 月", p16, "建仓前段 · " + A.filter((a) => MS.slice(0, 6).some((m) => typeof rowOf(a.id)[m] === "number")).length
+      + " 个账户有数（广发 / 平安 6 月才入，其余至今未清仓）", true) +
     cell("7 月", p7, "全年最大单月回撤 · 占全年月度绝对波动 " + shareOfWave.toFixed(0) + "%", true) +
     /* 2026-11-03：10 月收官 → 第三阶段从「8–9 月」扩为「8–10 月」；
        标签按 FIN_CLAIMS.phases 的第一个键自动取，别再硬编码 ✗（硬编码那次 10 月进来后仍写 8–9 月） */
-    cell(PHASE3, p89, "修复段：把 7 月的坑填回 " + repair.toFixed(0) + "%", true) +
+    cell(PHASE3, p89, repair >= 0
+      ? "修复段：7 月的坑已填回 " + repair.toFixed(0) + "%"
+      : "修复段：7 月的坑只填回 " + Math.abs(repair).toFixed(0) + "%（还差 " + (100 - Math.abs(repair)).toFixed(0) + "%）", true) +
     cell("最好账户", best.v, best.a.name, true) +
     cell("最差账户", worst.v, worst.a.name + " · " + nPos + " 盈 " + (A.length - nPos) + " 亏", true);
 })();
@@ -375,7 +386,8 @@ const C_UP = cssVar("--up") || "#f26d7d", C_DOWN = cssVar("--down") || "#2dd4a7"
      缺键 = 该账户读数**未提供**（≠ 0 ✗，别读成"没赚没赔"）→ 写「·」＋ 悬停说明 ✓；
      各账户截止日可能不同（招行 10-09、蚂蚁 / 华安 10-10 ✓）→ 逐格悬停写明 ✓；
      合计行那一格是**部分合计**（只加有读数的账户 ✓）→ 样式弱化 ＋ 写明"部分"，不许被当 10 月合计 ✗。 */
-  const mtdOn = !!(MTD && MTD.month && MTD.pl);
+  /* ⚠ 2026-12-03：`pl` 全空时**整列不渲染** —— 新月头几天那列全是「·」，占一列宽度零信息 ✗ */
+  const mtdOn = !!(MTD && MTD.month && MTD.pl && Object.keys(MTD.pl).length);
   const mtdIds = mtdOn ? Object.keys(MTD.pl).filter((k) => typeof MTD.pl[k] === "number" && Number.isFinite(MTD.pl[k])) : [];
   const mtdPart = sum(mtdIds.map((k) => MTD.pl[k]));
   const mtdCell = (id) => {
@@ -501,8 +513,11 @@ const C_UP = cssVar("--up") || "#f26d7d", C_DOWN = cssVar("--down") || "#2dd4a7"
   const rows = MS.map((m) => {
     const v = colTot(m);
     cum += v;
-    const cells = A.map((a) => ({ n: a.name, v: (PL[a.id] || {})[m] }))
-      .filter((x) => typeof x.v === "number");
+    /* ⚠ 2026-12-03：< 10 元的账户不参与「最强/最差」—— 蚂蚁 1 月 +0.31 元当「最差」纯属噪音 ✗
+       若全都 < 10 元（小月），退回全量，免得整行变成「—」 */
+    const all = A.map((a) => ({ n: a.name, v: (PL[a.id] || {})[m] })).filter((x) => typeof x.v === "number");
+    const big = all.filter((x) => Math.abs(x.v) >= 10);
+    const cells = big.length ? big : all;
     const sorted = cells.slice().sort((x, y) => y.v - x.v);
     return { m, v, cum, best: sorted[0], worst: sorted[sorted.length - 1], n: cells.length };
   });
@@ -606,6 +621,8 @@ const C_UP = cssVar("--up") || "#f26d7d", C_DOWN = cssVar("--down") || "#2dd4a7"
  *   （手机上单行版会把平安 +157.80 压成 1.5px，看不出量级 —— 见 finance.css 第三版注释）。
  * 名次现算（排序后的下标 + 1），不写死。 */
 (function renderRank() {
+  /* 收益率那列要用「最新余额」——`gv()` 是 renderAssets 的局部函数，这里得自己取 ✓ */
+  const balOf = (id) => { const ks = Object.keys((BAL || {})[id] || {}).sort(); return ks.length ? BAL[id][ks[ks.length - 1]] : null; };
   const rows = A.map((a) => ({ a, v: annualOf(a.id) })).sort((x, y) => y.v - x.v);
   const maxAbs = Math.max.apply(null, rows.map((r) => Math.abs(r.v)).concat([1]));
   document.getElementById("rank").innerHTML = rows.map((r, i) => {
@@ -614,7 +631,13 @@ const C_UP = cssVar("--up") || "#f26d7d", C_DOWN = cssVar("--down") || "#2dd4a7"
         + '<span class="chip">' + (FIN_KIND_LABEL[r.a.kind] || r.a.kind) + "</span></span>"
       + '<span class="rank-track" title="' + r.a.products + "：" + fmt(r.v) + ' 元（条自左向右 ∝ 金额量级，红＝盈绿＝亏；全幅 = 最大账户）">'
       + '<span class="rank-bar ' + (r.v >= 0 ? "pos" : "neg") + '" style="width:' + w.toFixed(2) + '%"></span></span>'
-      + '<span class="rank-v ' + cls(r.v) + '">' + fmt(r.v) + "</span></div>";
+      + '<span class="rank-v ' + cls(r.v) + '">' + fmt(r.v) + "</span>"
+      /* ⚠ 2026-12-03 加：金额与效率是两件事 —— 平安 −30,315 绝对额最大，
+         但按余额算约 −4%；广发 −6,222 却是 −31%。只给金额会读成"平安最惨" ✗ */
+      + '<span class="rank-pct" title="≈ 年收益 ' + fmt0(r.v) + " ÷ 最新余额 " + y0(balOf(r.a.id) || 0)
+      + '（近似：不是时间加权，跨年大额进出会失真）">'
+      + (balOf(r.a.id) ? ((r.v / balOf(r.a.id)) * 100 >= 0 ? "+" : "−") + Math.abs((r.v / balOf(r.a.id)) * 100).toFixed(1) + "%" : "—")
+      + "</span></div>";
   }).join("");
   document.getElementById("rank-cnt").textContent = "（按 1–" + MS.length + " 月收益排序 · 共 " + rows.length + " 个账户 · 条自左向右＝量级，红＝盈、绿＝亏）";
 })();
@@ -626,8 +649,14 @@ const C_UP = cssVar("--up") || "#f26d7d", C_DOWN = cssVar("--down") || "#2dd4a7"
   const md = (s) => s.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");   // 与上面 6 条口径同一套写法（此前漏转，星号会原样漏出来）
   const acctList = Object.entries(FIN_ACCT_NOTES).map(([id, t]) =>
     "<li>" + A.find((a) => a.id === id).name + "：" + md(t) + "</li>").join("");
+  /* ⚠ 2026-12-03：FIN_NOTES 里多数条目是「某年某月怎么核对的」这类历史记录，
+     常显会把当前口径淹没 ✗ → 只常显第 1 条（当前基准日与状态），其余进折叠 ✓ */
+  const one = (t) => "<li>" + t.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>") + "</li>";
+  const rest = FIN_NOTES.slice(1);
   document.getElementById("notes").innerHTML =
-    "<ol>" + FIN_NOTES.map((t) => "<li>" + t.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>") + "</li>").join("") + "</ol>"
+    "<ol>" + one(FIN_NOTES[0]) + "</ol>"
+    + (rest.length ? '<details class="notes-more"><summary>变更与历史核对记录（' + rest.length + " 条）</summary><ol>"
+        + rest.map(one).join("") + "</ol></details>" : "")
     + '<div class="legend"><b>图例</b>：空白 ＝ 该月尚未开户（缺键）｜<b>—</b> ＝ 有账户但空仓 ｜<b>0.00</b> ＝ 有持仓且当月持平'
     + '｜<sup class="dv">✱</sup> ＝ 该数字不是原读数（推得 / 有口径备注，悬停看说明）'
     + '｜<b>进行中</b>列的「<b>·</b>」＝ 该账户本月读数<b>未提供</b>（缺键，≠ 0 ✗）'
@@ -647,7 +676,10 @@ document.getElementById("foot-src").textContent = "数据来源：7 个平台的
  * 让「还缺什么」永远在页面上看得见：收到一个账户就少一个待补；
  * 现金的缺键单独标「未确认」——它跟 0 是两件事（见 finance-data.js 的三态纪律）。 */
 (function footCoverage() {
-  const MON2 = MS[MS.length - 1];
+  /* ⚠ 2026-12-03：原来用 `MS` 的最后一月 —— 12 月一进 FIN_MONTHS 就会变成「余额 0/7」✗
+     → 改为「最新**有余额读数**的月份」（余额比收益先更新，两者月份常常不同）✓ */
+  const MON2 = A.map((a) => Object.keys((BAL || {})[a.id] || {}).sort().pop()).filter(Boolean).sort().pop()
+    || MS[MS.length - 1];
   const has = (src, id) => (src[id] || {})[MON2] !== undefined;
   const bMiss = A.filter((a) => !has(BAL || {}, a.id)).map((a) => a.name);
   const cMiss = A.filter((a) => !has(CASH || {}, a.id)).map((a) => a.name);

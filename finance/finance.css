@@ -56,6 +56,11 @@ a { color: var(--accent); }
 
 /* ---- 收益矩阵（10 列：账户 + 9 月 + 合计）---- */
 .mxwrap { overflow-x: auto; -webkit-overflow-scrolling: touch; padding: 2px 2px 6px; }
+/* ⚠ 2026-12-03：12 列在手机上必须横向滑，但页面从来没有提示过 ✗ —— 只在窄屏显示一行小字 */
+.mx-hint { display: none; }
+@media (max-width: 560px) {
+  .mx-hint { display: block; font-size: 10.5px; color: var(--tx3); margin: 0 0 5px; letter-spacing: .2px; }
+}
 table.mx { border-collapse: separate; border-spacing: 3px; font-family: var(--mono); font-size: var(--fs-xs); }
 table.mx th, table.mx td { white-space: nowrap; }
 table.mx thead th { color: var(--tx3); font-weight: 600; font-size: 11px; padding: 2px 6px; text-align: right; }
@@ -169,13 +174,21 @@ sup.dv { color: var(--warn); font-weight: 700; font-size: 9px; margin-left: 2px;
 
 /* ---- 账户年度排行 ---- */
 /* 名次列（12px）＋ 4 字账户名 ＋ 类型 chip ≈ 112px → 名字列给 118px，免得 chip 被挤下去 */
-.rank-row { display: grid; grid-template-columns: 118px 1fr 96px; gap: 8px; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--line-soft); font-size: var(--fs-sm); }
+.rank-row { display: grid; grid-template-columns: 108px 1fr 88px 46px; gap: 6px; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--line-soft); font-size: var(--fs-sm); }
 .rank-row:last-child { border-bottom: 0; }
 .rank-track { position: relative; height: 14px; background: var(--card2); border-radius: 7px; overflow: hidden; }
 .rank-bar { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 7px; min-width: 2px; }   /* 下限 2px：不为「量级极小」造出「没有」的错觉；left:0 ＝ 自左向右（同逐月合计 ✓） */
 .rank-bar.pos { background: linear-gradient(90deg, var(--up), var(--up-bg)); }    /* 红＝正收益（A 股习惯 ✓） */
 .rank-bar.neg { background: linear-gradient(90deg, var(--down), var(--down-bg)); }
-.rank-v { font-family: var(--mono); font-weight: 700; text-align: right; white-space: nowrap; }   /* 金额不许折行（折了就等于「两个数」） */
+.rank-v { font-family: var(--mono); font-weight: 700; text-align: right; white-space: nowrap; }
+/* 收益率列（2026-12-03 加）：≈ 年收益 ÷ 最新余额 —— 金额和效率是两件事，别只给一个 ✗ */
+.rank-pct { font-family: var(--mono); font-size: var(--fs-xxs); text-align: right; color: var(--tx3); white-space: nowrap; }
+/* ⚠ 2026-12-03：390px 下四列会挤爆（收益率换行、金额被裁）→ 窄屏整体收一档 ✓ */
+@media (max-width: 560px) {
+  /* 窄屏版式由下方 area 布局接管（见 .rank-row 的第二处定义）*/
+  .rank-name .chip { display: none; }      /* 省掉「银行/基金」胶囊，名称已说明 */
+  .rank-pct { font-size: 9.5px; }
+}   /* 金额不许折行（折了就等于「两个数」） */
 .rank-name { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .rank-no { font-family: var(--mono); font-size: 10px; color: var(--tx3); min-width: 12px; text-align: right; }   /* 名次（现算，不写死） */
 
@@ -247,13 +260,16 @@ footer b { color: var(--tx2); }
      ③ 本版：**改两行** —— 「名次 ＋ 名 ＋ 类型 ＋ 金额」占一行（不再折行）；中轴条独占整行（全宽 342px、半幅 171px）
         → 同一把尺下小额也有 7~10px，全表都能看出量级；仍与桌面同一把尺、同一中轴（正右负左）。 */
   .rank-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: "name val" "track track";
+    grid-template-columns: minmax(0, 1fr) 78px;
+    /* ⚠ 2026-12-03：加收益率列后，第三格（.rank-pct）没有网格区 → 被挤到第三行 ✗
+       → 让它和条同一行、贴右端（条让出 46px）✓ */
+    grid-template-areas: "name val" "track pct";
     row-gap: 5px; column-gap: 8px; padding: 6px 0;
   }
   .rank-name { grid-area: name; }
   .rank-v { grid-area: val; font-size: var(--fs-xs); }
   .rank-track { grid-area: track; }
+  .rank-pct { grid-area: pct; align-self: center; }
   .abrief { grid-template-columns: 1fr; gap: 2px; }         /* 窄屏：标签与内容改上下排，避免标签列挤压内容 */
   .abrief .b-k { margin-top: 5px; }
   .mrow { grid-template-columns: 30px 1fr 74px; gap: 6px; }   /* 逐月条：窄屏也保住完整金额那一列 */
