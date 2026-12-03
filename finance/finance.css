@@ -121,7 +121,9 @@ sup.dv { color: var(--warn); font-weight: 700; font-size: 9px; margin-left: 2px;
      5~6 个字符宽、全部换行 ✗ 塞进一格反而读得快 ✓
    ⚠ 全部 tnum ＋ 右对齐 → 12 行下来竖着能扫 ✓ */
 .mcmp { display: flex; flex-direction: column; }
-.mcmp-row { display: grid; grid-template-columns: 3.6em minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2.24fr);
+/* ⚠ 2026-12-03：第 4 列从 2.24fr 加到 2.9fr，且 `.mcmp-ext` 允许换行 ——
+   390px 下「招行 +718／蚂蚁 +0.31」原来被 ellipsis 截成「蚂蚁 +0.…」✗（用户截图报的格式问题）*/
+.mcmp-row { display: grid; grid-template-columns: 3.2em minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2.9fr);
   gap: 2px 9px; align-items: baseline; padding: 5px 0; font-size: var(--fs-xs);
   border-bottom: 1px dashed var(--line-soft); }
 .mcmp-row:last-child { border-bottom: 0; }
@@ -131,7 +133,7 @@ sup.dv { color: var(--warn); font-weight: 700; font-size: 9px; margin-left: 2px;
 .mcmp-m i { font-style: normal; font-size: var(--fs-xxs); color: var(--info, #5aa9ff);
   margin-left: 2px; opacity: .85; }
 .mcmp-ext { text-align: right; font-family: var(--mono); font-feature-settings: "tnum";
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  white-space: normal; overflow: visible; word-break: break-word; line-height: 1.45; }
 .mcmp-ext b { font-weight: 400; }
 .mcmp-ext i { font-style: normal; color: var(--tx3); margin: 0 2px; opacity: .45; }
 .mcmp-head { padding-bottom: 4px; border-bottom: 1px solid var(--line-soft); }

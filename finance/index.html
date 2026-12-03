@@ -131,7 +131,7 @@
 
   <h2 class="sec"><span aria-hidden="true">📅</span> 月度对比 <span class="cnt">一月一行：当月 / 累计 / 当月最强 ＋ 最弱 · 逐格悬停给完整数字</span></h2>
   <div class="card"><div id="mcmp"></div>
-    <div class="mcmp-note">「累计」从 1 月起加；<b>11 月是进行中</b>（只 2 个交易日）→ 单独排在最后、<b>不进累计</b> ⚠ 「最好 / 最差」按当月<b>金额</b>，不看收益率（小额账户百分比会失真 ✗）；某月全赚时「最差」＝赚得最少的那个 ✓</div>
+    <div class="mcmp-note" id="mcmp-note"></div>
   </div>
 
   <h2 class="sec"><span aria-hidden="true">🏆</span> 账户年度排行 <span class="cnt" id="rank-cnt"></span></h2>
@@ -538,6 +538,20 @@ const C_UP = cssVar("--up") || "#f26d7d", C_DOWN = cssVar("--down") || "#2dd4a7"
   }).join("");
   el.innerHTML = '<div class="mcmp">' + head + body + mtdRow + "</div>"
     + '<div class="mcmp-keys"><div class="mcmp-keys-h">每月要点 <i>· 现算：主因 ＋ 相对上证（仅平安有基准）＋ 操作强度</i></div>' + keys + mtdKey + "</div>";
+  /* 底部说明**现算**（2026-12-03）：原来写死「11 月是进行中、不进累计」，
+     11 月收官进 FIN_MONTHS 之后这句话就变成假话了 ✗ */
+  const noteEl = document.getElementById("mcmp-note");
+  if (noteEl) {
+    const mtdM = MTD && MTD.month;
+    const pending = mtdM && MS.indexOf(mtdM) < 0;
+    noteEl.innerHTML = "「累计」从 1 月起加，<b>已收官月份全部计入</b>（当前到 " + monthShort(MS[MS.length - 1])
+      + "）；" + (pending
+        ? (fmt0(sum(A.map((a) => (MTD.pl || {})[a.id]).filter((v) => typeof v === "number"))) === "+0"
+            ? monthShort(mtdM) + " 进行中但尚无读数 → 暂不出现、<b>不进累计</b>"
+            : monthShort(mtdM) + " 进行中（已过半）→ 单独排在最后、<b>不进累计</b>")
+        : "暂无进行中的月份")
+      + " ⚠ 「最好 / 最差」按当月<b>金额</b>，不看收益率（小额账户百分比会失真 ✗）；某月全赚时「最差」＝赚得最少的那个 ✓";
+  }
 })();
 
 /* ---- ④ 账户年度排行（**自左向右、无中轴**，2026-10-10 第四版）----
