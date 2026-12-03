@@ -285,7 +285,7 @@ const C_UP = cssVar("--up") || "#f26d7d", C_DOWN = cssVar("--down") || "#2dd4a7"
     [monthShort(worst.m) + "那波 " + fmt(worst.v), "归因：" + wRows.map((r) =>
       "<b>" + r.a.name + "</b> " + fmt(r.v) + "（占 " + sh(r.v, worst.v) + "，仓位 " + sh(r.b, invTotal) + "）").join(" ｜ ")
       + " —— 前 3 家占 " + sh(sum(wRows.map((r) => r.v)), worst.v)],
-    ["口径", "「波动」= Σ|当月收益|（盈亏不互相抵消）；「仓位」= <b>各账户最新余额</b>占比（2026-11-03 → 11 月），不是全年平均、也不是事件当月的实际仓位 → 比率只看量级，别当精确值", true],
+    ["口径", "「波动」= Σ|当月收益|（盈亏不互相抵消）；「仓位」= <b>各账户最新余额</b>占比（现为 11-03 读数），不是全年平均、也不是事件当月的实际仓位 → 比率只看量级，别当精确值", true],
   ];
   document.getElementById("asset-brief").innerHTML = brief.map((b) =>
     '<span class="b-k">' + b[0] + '</span><span class="b-v' + (b[2] ? " miss" : "") + '">' + b[1] + "</span>").join("");
@@ -302,7 +302,11 @@ const C_UP = cssVar("--up") || "#f26d7d", C_DOWN = cssVar("--down") || "#2dd4a7"
   document.getElementById("asset-note").innerHTML =
     "<b>口径</b>：余额取 App 的「<b>投资市值</b>」（与持仓页同口径，7 账户逐项对账见数据层 FIN_BALANCE 注释；"
     + "活钱<b>不并入</b>余额，单列一格）。<br>投资 " + y(invTotal) + " ＋ 活钱 " + y(cashTotal) + " ＝ <b>总资产 " + y(total) + " 元</b>。"
-    + (cashUnknown.length ? "<br>⚠ " + cashUnknown.join(" / ") + " 的截图里没有钱包 / 活钱栏 → <b>未确认</b>（本页按 0 计入总资产；若其实有余额，总数会略高）。" : "");
+    + (cashUnknown.length ? "<br>⚠ " + cashUnknown.join(" / ") + " 的截图里没有钱包 / 活钱栏 → <b>未确认</b>（本页按 0 计入总资产；若其实有余额，总数会略高）。" : "")
+    /* ⚠ 2026-12-03 补：这三格是**账户级余额**，最新一批读数日 = 11-03（7 家同批），
+       而「总资产走势」11-30 那个点是**倒推**的（＝11-03 ＋ 11 月收益）→ 两者差一个 11 月的收益，
+       必须写明，否则读者会以为构成没更新是 bug ✗ */
+    + "<br>⚠ <b>读数日：2026-11-03</b>（7 家同一批截图）。11 月末的账户级余额尚未录入 → 这里与「总资产走势」的 11-30 点相差一个 11 月收益（" + fmt(colTot(MS[MS.length - 1])) + "），属正常 ✗ 不是 bug；补齐 7 家 11 月末截图后这行会自动消失。";
 })();
 
 /* ---- ① KPI 带 ---- */
@@ -374,7 +378,7 @@ const C_UP = cssVar("--up") || "#f26d7d", C_DOWN = cssVar("--down") || "#2dd4a7"
       + (note ? ' <sup class="dv">✱</sup>' : "") + "</td>"
       + MS.map((m) => cellHtml(a.id, m)).join("")
       + (mtdOn ? mtdCell(a.id) : "")
-      + '<td class="tot ' + cls(annualOf(a.id)) + '" title="' + a.name + "：1–9 月（已收官月份）合计" + (mtdIds.indexOf(a.id) >= 0 ? "；10 月进行中的 " + fmt(MTD.pl[a.id]) + " 元**不计入**这一格" : "") + '">'
+      + '<td class="tot ' + cls(annualOf(a.id)) + '" title="' + a.name + "：1–" + MS.length + " 月（已收官月份）合计" + (mtdIds.indexOf(a.id) >= 0 ? "；" + monthShort(MTD.month) + " 进行中的 " + fmt(MTD.pl[a.id]) + " 元**不计入**这一格" : "") + '">'
       + fmt(annualOf(a.id)) + "</td></tr>";
   });
   h += '<tr class="sumrow"><td class="acct">合计</td>'
@@ -439,7 +443,7 @@ const C_UP = cssVar("--up") || "#f26d7d", C_DOWN = cssVar("--down") || "#2dd4a7"
     /* 绝对额不带正负号（fmt0 会给正数加 + ✗）*/
     + '</div><div class="th-sum">从 <b>' + y0(first.v) + "</b> 到 <b>" + y0(last.v) + "</b>："
     + '<b class="' + cls(chg) + '">' + fmt0(chg) + "（" + (pct >= 0 ? "+" : "−") + Math.abs(pct).toFixed(1) + "%）</b>"
-    + " · 全部来自投资收益，<b>没有外部资金进出</b>（那 3.5 万是招行→平安的内部搬家，不影响总额）✓</div>";
+    + " · 全部来自投资收益，<b>没有外部资金进出</b>（9 月那 3.5 万、11 月那 4.6 万银证转入都是招行→平安的内部搬家，不影响总额）✓</div>";
   /* 标题现算（2026-12-03）：原来写死「只有 3 个可信时点：9 月末、10 月末（倒推）、11-03」，
      补了 11 月末之后就成了假话 ✗ */
   const cntEl = document.getElementById("th-cnt");
@@ -580,7 +584,7 @@ const C_UP = cssVar("--up") || "#f26d7d", C_DOWN = cssVar("--down") || "#2dd4a7"
       + '<span class="rank-bar ' + (r.v >= 0 ? "pos" : "neg") + '" style="width:' + w.toFixed(2) + '%"></span></span>'
       + '<span class="rank-v ' + cls(r.v) + '">' + fmt(r.v) + "</span></div>";
   }).join("");
-  document.getElementById("rank-cnt").textContent = "（按 1–9 月收益排序 · 共 " + rows.length + " 个账户 · 条自左向右＝量级，红＝盈、绿＝亏）";
+  document.getElementById("rank-cnt").textContent = "（按 1–" + MS.length + " 月收益排序 · 共 " + rows.length + " 个账户 · 条自左向右＝量级，红＝盈、绿＝亏）";
 })();
 
 /* ---- ⑤ 口径与覆盖 ---- */
@@ -605,7 +609,7 @@ const C_UP = cssVar("--up") || "#f26d7d", C_DOWN = cssVar("--down") || "#2dd4a7"
 document.getElementById("h-asof").textContent = FIN_ASOF;
 document.getElementById("h-n").textContent = A.length;
 document.getElementById("pl-cnt").textContent = MS[0].slice(0, 4) + " 年 " + MS[0].slice(5) + "~" + MS[MS.length - 1].slice(5) + " 月 · " + A.length + " 个账户合计";
-document.getElementById("foot-src").textContent = "数据来源：7 个平台的月度账单 / 收益中心截图（2026-10-01 提供；2026-10-10 复核 9 月两格延迟更新 ＋ 补 10 月进行中读数），基准日 " + FIN_ASOF + "。";
+document.getElementById("foot-src").textContent = "数据来源：7 个平台的月度账单 / 收益中心截图（2026-12-03 补录 11 月收官；此前 10-01 首录、10-10 复核），基准日 " + FIN_ASOF + "。";
 
 /* ---- 数据覆盖（余额 / 现金，逐账户 · 现算）----
  * 让「还缺什么」永远在页面上看得见：收到一个账户就少一个待补；
