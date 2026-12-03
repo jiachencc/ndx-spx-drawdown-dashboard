@@ -153,8 +153,19 @@ sup.dv { color: var(--warn); font-weight: 700; font-size: 9px; margin-left: 2px;
 .mcmp-keys { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line-soft); }
 .mcmp-keys-h { font-size: var(--fs-xxs); color: var(--tx3); margin-bottom: 6px; }
 .mcmp-keys-h i { font-style: normal; opacity: .75; }
-.mcmp-k { display: grid; grid-template-columns: 2.9em 1fr; gap: 2px 8px;
-  padding: 3px 0; font-size: var(--fs-xs); line-height: 1.55; color: var(--tx2); }
+/* 每月要点：固定「月份 | 标签 内容」两列，字段各占一行（2026-12-03 改）*/
+.mcmp-k { display: grid; grid-template-columns: 40px 1fr; gap: 3px 8px; align-items: start;
+  padding: 7px 0; border-bottom: 1px dashed var(--line-soft); }
+.mcmp-k:last-child { border-bottom: 0; }
+.mcmp-km { color: var(--tx2); font-family: var(--mono); font-size: var(--fs-xxs); font-weight: 700;
+  white-space: nowrap; padding-top: 1px; }
+.mcmp-km i { display: block; font-style: normal; font-weight: 400; font-size: 9px; color: var(--info, #5aa9ff); }
+/* ⚠ 必须显式锁定在第 2 列：`.mcmp-k` 只有两列，三个字段自动流会跑到第 1 列去 ✗ */
+.mcmp-kf { grid-column: 2; display: grid; grid-template-columns: 26px 1fr; gap: 6px;
+  font-size: var(--fs-xxs); line-height: 1.55; }
+.mcmp-kf i { font-style: normal; color: var(--tx3); white-space: nowrap; }
+.mcmp-kf span { color: var(--tx2); }
+.mcmp-kf span b { color: var(--tx); }
 .mcmp-km { color: var(--tx3); font-family: var(--mono); white-space: nowrap; }
 
 .mcmp-note { margin-top: 9px; padding-top: 8px; border-top: 1px dashed var(--line-soft);
