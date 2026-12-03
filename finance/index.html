@@ -249,11 +249,18 @@ const C_UP = cssVar("--up") || "#f26d7d", C_DOWN = cssVar("--down") || "#2dd4a7"
   const cashSub = cashRows.length
     ? cashRows.map((r) => r.a.name.replace(/(银行|证券|基金)$/, "") + " " + y(r.v)).join(" ＋ ")
     : "全部为 0";
+  /* ⚠ 2026-12-03：用户看到「平安 50,076」直接质疑「平安哪有 5 万」——
+     因为他手机上 12-03 的平安持仓页显示**可用 0.00**（12-02 买入 ETF 4,922.80 ＋ 转出 45,148.60 后清零）✗
+     而这里 50,076.40 是 **11-30** 的读数（那时还没花）。两个时点都对，必须说清 ✓ */
+  const CASH_TIP = "活钱 = 各账户的现金/货币基金，按**各自最近一次读数**取："
+    + "平安证券可用 50,076.40 是 **11-30** 的数（12-02 买入 ETF 4,922.80 ＋ 转出 45,148.60 后已清零，"
+    + "所以你在持仓页看到的是 0.00）；招行朝朝宝 47,291.15 取 **12-03** 账户总览。"
+    + "⚠ 两者时点不同，但 11-30 的招行朝朝宝与此值几乎相同（11-03 是 97,480.87，转出 5 万去平安后对得上）✓";
   document.getElementById("asset-kpis").innerHTML =
       kc("总资产", total, "＝ 投资 " + y(invTotal) + "（" + share(invTotal, total) + "）＋ 活钱 " + y(cashTotal)
         + "（" + share(cashTotal, total) + "）", TOTAL_TIP)
     + kc("投资", invTotal, "占总资产 " + share(invTotal, total) + " · 银行 / 券商 / 基金 三分见下条")
-    + kc("活钱", cashTotal, "占总资产 " + share(cashTotal, total) + " · " + cashSub);
+    + kc("活钱", cashTotal, "占总资产 " + share(cashTotal, total) + " · " + cashSub, CASH_TIP);
   /* ③ 堆叠条：**宽度按总资产**，四段 = 银行 / 券商 / 基金 / 活钱
      （原来合计只到「投资」，比 KPI 小一截，读者自然以为是错了 ✗）
      段内直接标「名称 占比」—— 只在够宽（≥12%）时标，否则靠图例；每段都有悬停明细 ✓ */
