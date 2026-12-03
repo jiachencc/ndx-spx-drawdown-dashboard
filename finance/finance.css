@@ -372,3 +372,39 @@ ol li b,
 @media (max-width: 560px) {
   .tgt-hd, .tgt-row { grid-template-columns: 82px 1fr 52px 84px; gap: 5px; }
 }
+
+/* ===== 收益贡献 / 压力测试（2026-12-03 · P2）===== */
+.ctb-row { display: grid; grid-template-columns: 96px 1fr 82px; gap: 8px;
+  align-items: center; font-size: var(--fs-xs); padding: 5px 0; border-bottom: 1px dashed var(--line-soft); }
+.ctb-row:last-child { border-bottom: 0; }
+.ctb-nm { color: var(--tx); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ctb-bar { position: relative; height: 12px; background: var(--card2); border-radius: 6px; overflow: hidden; }
+.ctb-bar b { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; }
+.ctb-bar b.pos { background: color-mix(in srgb, var(--up) 55%, transparent); }
+.ctb-bar b.neg { background: color-mix(in srgb, var(--down) 55%, transparent); }
+.ctb-v { font-family: var(--mono); text-align: right; font-weight: 700; }
+
+.ctb-sum { border-top: 1px solid var(--line); border-bottom: 0; padding-top: 7px; }
+.ctb-sum .ctb-nm { color: var(--tx2); }
+/* 压力测试 */
+.st-row { display: grid; grid-template-columns: 1fr 74px 54px 118px; gap: 8px;
+  align-items: center; font-size: var(--fs-xs); padding: 8px 0; border-bottom: 1px dashed var(--line-soft); }
+.st-row:last-child { border-bottom: 0; }
+.st-k { color: var(--tx); }
+.st-k i { display: block; font-style: normal; font-size: var(--fs-xxs); color: var(--tx3); margin-top: 1px; }
+.st-v { font-family: var(--mono); text-align: right; font-weight: 700; }
+.st-pct { font-family: var(--mono); font-size: var(--fs-xxs); text-align: right; }
+.st-after { font-size: var(--fs-xxs); color: var(--tx3); text-align: right; white-space: nowrap; }
+.st-after b { color: var(--tx2); font-family: var(--mono); }
+@media (max-width: 560px) {
+  .ctb-row { grid-template-columns: 84px 1fr 74px; gap: 6px; }
+  .st-row { grid-template-columns: 1fr 68px 48px; gap: 6px; }
+  .st-after { grid-column: 1 / -1; text-align: left; margin-top: 2px; }
+}
+
+/* ===== 时间范围切换（2026-12-03 · P2）===== */
+.rng { display: flex; gap: 6px; margin-bottom: 9px; }
+.rng-b { appearance: none; border: 1px solid var(--line); background: var(--card2); color: var(--tx2);
+  border-radius: 7px; padding: 3px 10px; font: inherit; font-size: 11px; cursor: pointer; transition: all .12s; }
+.rng-b:hover { color: var(--tx); border-color: var(--tx3); }
+.rng-b.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }

@@ -144,7 +144,7 @@
   <div class="card mxwrap"><div class="mx-hint">← 左右滑动看全 12 个月</div><div id="matrix"></div></div>
 
   <h2 class="sec"><span aria-hidden="true">📈</span> 逐月合计 <span class="cnt">条自左向右＝量级（同一把尺）· <b>红＝盈、绿＝亏</b> · 每月都标完整数字</span></h2>
-  <div class="card"><div id="bars"></div></div>
+  <div class="card"><div class="rng" id="rng"></div><div id="bars"></div></div>
 
   <h2 class="sec"><span aria-hidden="true">📅</span> 月度对比 <span class="cnt">一月一行：当月 / 累计 / 当月最强 ＋ 最弱 · 逐格悬停给完整数字</span></h2>
   <div class="card"><div id="mcmp"></div>
@@ -153,6 +153,14 @@
 
   <h2 class="sec"><span aria-hidden="true">🏆</span> 账户年度排行 <span class="cnt" id="rank-cnt"></span></h2>
   <div class="card"><div id="rank"></div></div>
+
+  <!-- ⑥ 收益贡献瀑布（P2）-->
+  <h2 class="sec"><span aria-hidden="true">🧩</span> 收益贡献 <span class="cnt" id="contrib-cnt"></span></h2>
+  <div class="card"><div id="contrib"></div><div class="legend" id="contrib-note"></div></div>
+
+  <!-- ⑦ 压力测试（P2）-->
+  <h2 class="sec"><span aria-hidden="true">🌡</span> 压力测试 <span class="cnt" id="stress-cnt"></span></h2>
+  <div class="card"><div id="stress"></div><div class="legend" id="stress-note"></div></div>
 
   <h2 class="sec"><span aria-hidden="true">📋</span> 口径与覆盖 <span class="cnt">数据由 scripts/check-finance.mjs 校验</span></h2>
   <div class="card"><div class="notes" id="notes"></div></div>
@@ -621,17 +629,20 @@ const C_UP = cssVar("--up") || "#f26d7d", C_DOWN = cssVar("--down") || "#2dd4a7"
  *   （红＝正收益、绿＝负收益 —— 2026-10-10 起本页改用 A 股习惯「红涨绿跌」，见 finance.css :root ✓）
  * ⚠ 条长仍 ∝ |金额|：**负值不比正值短** ✗ —— 想知道"赚还是亏"看颜色 ＋ 符号，
  *   想知道"多大"看条长 ✓（两件事各有一个载体，不混 ✗）。 */
-(function renderBars() {
-  const vals = MS.map(colTot);
+let RANGE_N = 0;   /* 0 = 全部；其余 = 最近 N 个月（只影响「逐月合计」「月度对比」两卡） */
+const MS_IN = () => (RANGE_N ? MS.slice(-RANGE_N) : MS);
+function renderBars() {
+  const M = MS_IN();
+  const vals = M.map(colTot);
   const maxAbs = Math.max(1, Math.max.apply(null, vals.map(Math.abs)));
   document.getElementById("bars").innerHTML = '<div class="mbars">' + vals.map((v, i) => {
     const w = Math.abs(v) / maxAbs * 100;                      // 全幅：最长的那根顶满
-    return '<div class="mrow"><span class="mk">' + monthShort(MS[i]) + '</span>'
-      + '<span class="mtrack" title="' + monthLabel(MS[i]) + "：" + fmt(v) + ' 元（条自左向右 ∝ 金额量级；红＝盈、绿＝亏）">'
+    return '<div class="mrow"><span class="mk">' + monthShort(M[i]) + '</span>'
+      + '<span class="mtrack" title="' + monthLabel(M[i]) + "：" + fmt(v) + ' 元（条自左向右 ∝ 金额量级；红＝盈、绿＝亏）">'
       + '<span class="mbar ' + (v >= 0 ? "pos" : "neg") + '" style="width:' + w.toFixed(2) + '%"></span></span>'
       + '<span class="mv ' + cls(v) + '">' + fmt(v) + "</span></div>";
   }).join("") + "</div>";
-})();
+}
 
 /* ---- ②b 总资产走势（2026-11-03 加，用户选 A：只做数据可信的月份）----
  * 三个点：9 月末（实测）、10 月末（倒推）、11-03（实测）✓
@@ -687,11 +698,13 @@ const C_UP = cssVar("--up") || "#f26d7d", C_DOWN = cssVar("--down") || "#2dd4a7"
  * ⚠ 累计**不含 11 月**（进行中，只 2 个交易日）—— 与其它卡的口径一致 ✓
  * ⚠ 最强/最弱按**金额**不按收益率：小额账户（如华安 8,881 元）赚 200 就是 +2.3%，
  *   按比率排会把它顶到第一，读起来像"它最好"，其实只赚了 200 ✗ */
-(function renderMonthCompare() {
+function renderMonthCompare() {
   const el = document.getElementById("mcmp");
   if (!el) return;
-  let cum = 0;
-  const rows = MS.map((m) => {
+  const M = MS_IN();
+  /* 范围外月份的累计先垫上 —— 否则切「近 3 月」时累计列会从 0 重新开始 ✗ */
+  let cum = RANGE_N ? sum(MS.slice(0, MS.length - M.length).map(colTot)) : 0;
+  const rows = M.map((m) => {
     const v = colTot(m);
     cum += v;
     /* ⚠ 2026-12-03：< 10 元的账户不参与「最强/最差」—— 蚂蚁 1 月 +0.31 元当「最差」纯属噪音 ✗
@@ -794,7 +807,7 @@ const C_UP = cssVar("--up") || "#f26d7d", C_DOWN = cssVar("--down") || "#2dd4a7"
         : "暂无进行中的月份")
       + " ⚠ 「最好 / 最差」按当月<b>金额</b>，不看收益率（小额账户百分比会失真 ✗）；某月全赚时「最差」＝赚得最少的那个 ✓";
   }
-})();
+}
 
 /* ---- ④ 账户年度排行（**自左向右、无中轴**，2026-10-10 第四版）----
  * 与逐月合计同一套规矩（全幅 ＝ 最大账户 ✓ · 同一把尺 ✓ · 红＝盈绿＝亏 ✓），故两卡可对读 ✓。
@@ -821,6 +834,66 @@ const C_UP = cssVar("--up") || "#f26d7d", C_DOWN = cssVar("--down") || "#2dd4a7"
       + "</span></div>";
   }).join("");
   document.getElementById("rank-cnt").textContent = "（按 1–" + MS.length + " 月收益排序 · 共 " + rows.length + " 个账户 · 条自左向右＝量级，红＝盈、绿＝亏）";
+})();
+
+/* ---- ⑥ 收益贡献（P2 · 2026-12-03）----
+ * 全年 −39,373 到底是谁造成的：按账户拆开、按 |贡献| 排序，正负分色。
+ * ⚠ 这是**绝对额**贡献（不是归因模型）——「配置 vs 选择」那种 Brinson 拆解需要月度权重与基准，
+ * 现在数据不够（月度余额只有 2 个月），所以这里只回答「谁贡献了多少」，不假装能拆到"为什么" ✓
+ */
+(function renderContrib() {
+  const el = document.getElementById("contrib");
+  if (!el) return;
+  const rows = A.map((a) => ({ a, v: annualOf(a.id) })).sort((x, z) => Math.abs(z.v) - Math.abs(x.v));
+  const maxAbs = Math.max(1, ...rows.map((r) => Math.abs(r.v)));
+  el.innerHTML = rows.map((r) => {
+    const w = Math.abs(r.v) / maxAbs * 100;
+    return '<div class="ctb-row"><span class="ctb-nm">' + r.a.name + "</span>"
+      + '<span class="ctb-bar"><b class="' + (r.v >= 0 ? "pos" : "neg") + '" style="width:' + w.toFixed(1) + '%"></b></span>'
+      + '<span class="ctb-v ' + cls(r.v) + '">' + fmt0(r.v) + "</span></div>";
+  }).join("")
+    + '<div class="ctb-row ctb-sum"><span class="ctb-nm">合计</span><span class="ctb-bar"></span>'
+    + '<span class="ctb-v ' + cls(TOTAL) + '">' + fmt0(TOTAL) + "</span></div>";
+  document.getElementById("contrib-cnt").textContent = "（按 |贡献| 排序 · 贡献 = 全年收益金额）";
+  document.getElementById("contrib-note").innerHTML = "条长 ∝ |贡献金额|，红＝盈、绿＝亏（合计为负，所以整页是绿的）。"
+    + "<br>⚠ 这不是归因模型：只能说「谁贡献了多少」，说不了「为什么」——"
+    + "拆「配置 vs 选择」需要月度权重与基准，目前数据不足 ✗";
+})();
+
+/* ---- ⑦ 压力测试（P2 · 2026-12-03）----
+ * 方法：**历史重演**，不做 beta 假设 —— 直接问「如果重演一次最差的月份，总资产会掉到多少」。
+ * 三档：平均亏损月 / 最差单月 / 最差连续两月。这是事实推演，不是预测 ✓
+ */
+(function renderStress() {
+  const el = document.getElementById("stress");
+  if (!el) return;
+  const neg = MS.map((m) => ({ m, v: colTot(m) })).filter((x) => x.v < 0);
+  if (!neg.length) { el.innerHTML = '<div class="muted">今年以来没有亏损月，无可重演的历史 ✗</div>'; return; }
+  const avgNeg = neg.reduce((a, x) => a + x.v, 0) / neg.length;
+  const worst = neg.slice().sort((a, b) => a.v - b.v)[0];
+  let worst2 = null;
+  for (let i = 1; i < MS.length; i++) {
+    const v = colTot(MS[i - 1]) + colTot(MS[i]);
+    if (!worst2 || v < worst2.v) worst2 = { v, m: MS[i - 1] + "~" + MS[i] };
+  }
+  const cases = [
+    { k: "平均亏损月", v: avgNeg, n: neg.length + " 个亏损月的平均", m: "" },
+    { k: "最差单月", v: worst.v, n: "重演 " + monthLabel(worst.m), m: worst.m },
+    { k: "最差连续两月", v: worst2.v, n: worst2.m.replace("~", " ~ "), m: worst2.m },
+  ];
+  const base = FIN_TOTAL_HIST[FIN_TOTAL_HIST.length - 1].v;  /* 用最近一个实测总资产做基数 */
+  el.innerHTML = cases.map((c) => {
+    const after = base + c.v;
+    return '<div class="st-row"><span class="st-k">' + c.k + '<i>' + c.n + "</i></span>"
+      + '<span class="st-v down">' + fmt0(c.v) + "</span>"
+      + '<span class="st-pct down">' + (c.v / base * 100).toFixed(1).replace("-", "−") + "%</span>"
+      + '<span class="st-after">总资产 → <b>' + y0(after) + "</b></span></div>";
+  }).join("");
+  document.getElementById("stress-cnt").textContent = "（历史重演 · 基数 " + (base / 10000).toFixed(1) + " 万）";
+  document.getElementById("stress-note").innerHTML = "⚠ 口径：<b>历史重演</b>，不是预测 —— "
+    + "把「今年以来真实发生过的单月/连续两月跌幅」再套到当前总资产上，不做 beta、不做相关性假设 ✓"
+    + "<br>它的用途是量级感：「再跌一次最差的月」= 少 <b>" + y0(Math.abs(worst.v)) + "</b>，"
+    + "占总资产 " + (worst.v / base * 100).toFixed(1) + "% —— 这个数你能接受，就不必为单月波动改策略。";
 })();
 
 /* ---- ⑤ 口径与覆盖 ---- */
@@ -868,6 +941,31 @@ document.getElementById("foot-src").textContent = "数据来源：7 个平台的
     + "余额 " + (A.length - bMiss.length) + "/" + A.length + " 账户" + (bMiss.length ? " · 待补 " + bMiss.join(" / ") : " ✓")
     + " ｜ 现金 " + (A.length - cMiss.length) + "/" + A.length + (cMiss.length ? "（<b>未确认</b>：" + cMiss.join(" / ") + "）" : " ✓");
 })();
+
+/* ---- 时间范围切换（2026-12-03 · P2）----
+ * 只作用于「逐月合计」与「月度对比」两卡 —— 矩阵保持全 12 列（那张卡的价值就在"全看在眼里"）✓
+ * ⚠ 月度对比的「累计」列在切换范围内**不重置**：范围外月份的收益先垫上，否则切「近 3 月」
+ *   累计会从 0 重来，读起来像"前 8 个月白干了" ✗
+ */
+(function initRange() {
+  const el = document.getElementById("rng");
+  if (!el) return;
+  const OPTS = [[0, "全部"], [6, "近 6 月"], [3, "近 3 月"]];
+  const paint = () => {
+    el.innerHTML = OPTS.map(([n, l]) => '<button type="button" class="rng-b' + (n === RANGE_N ? " on" : "")
+      + '" data-n="' + n + '">' + l + "</button>").join("");
+  };
+  paint();
+  el.addEventListener("click", (e) => {
+    const b = e.target.closest(".rng-b");
+    if (!b) return;
+    RANGE_N = +b.dataset.n;
+    paint(); renderBars(); renderMonthCompare();
+  });
+})();
+/* 两卡原本是 IIFE 自渲染，改成函数后必须显式调用一次 ✓ */
+renderBars();
+renderMonthCompare();
 </script>
 </body>
 </html>
