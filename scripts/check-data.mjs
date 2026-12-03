@@ -17,6 +17,16 @@ try {
   const allowStale = allowArg ? allowArg.slice("--allow-stale=".length).split(",").map((x) => x.trim()).filter(Boolean) : [];
   const isStaleOf = (msg) => allowStale.some((k) => msg.startsWith("AUTO 块陈旧：" + k + ".") || msg.startsWith("AUTO 块陈旧：" + k + " "));
   const issues = auditFiles(root);
+  /* ── 顶层常量存在性（2026-12-03 加）──────────────────────────────
+     起因：CI 的 `data(auto)` 整份重写 data.js 时，**把 `const CLOSED`（支付宝清仓分析，52 行）丢了**
+     → 页面 `closedOtcRows()` 抛 `ReferenceError: CLOSED is not defined` → 整页只渲染 0~1 张卡 ✗
+     而 `check-data` 全绿（它只读 schema 与数值关系，不执行页面）—— 连续两天都是这样静默坏掉的 ✓
+     → 这里断言这几个页面直接依赖的顶层常量必须存在；缺了就是 CI 红，而不是等 dom-check 才发现 */
+  {
+    const src = readFileSync(new URL("data.js", root), "utf8");
+    ["DEFAULT", "POSITIONS", "TREND", "CLOSED", "CLOSED_GF", "CLOSED_ETF", "BENCH", "YEARLY_YTD"]
+      .forEach((k) => { if (!new RegExp("^const " + k + " = ", "m").test(src)) issues.push("顶层常量缺失：" + k + "（data.js 被整份重写时丢块了 —— 页面会直接渲染中断 ✗）"); });
+  }
   /* 交叉门禁（2026-09-23 加，见 cross-check.mjs）：审计「同一份数据写在几处」的一致性。
      为什么需要：这类错只错一处时 schema 全对、页面照常渲染、肉眼也未必看出来 ——
      2026-09-23 当天是靠临时脚本人工对账「快照场外 Σ ↔ OTC.funds Σ」才敢提交的，现固化为门禁。 */
