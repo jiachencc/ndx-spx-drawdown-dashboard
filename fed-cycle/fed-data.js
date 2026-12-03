@@ -1,6 +1,6 @@
 /* 由 scripts/build.mjs 生成，请勿手改。数据源与口径见 scripts/fetch.mjs 与页面「数据与口径」面板。 */
 const META = {
- "builtAt": "2026-12-03 15:02:05",
+ "builtAt": "2026-12-03 21:13:10",
  "source": {
   "spx": {
    "name": "History of Market",
@@ -27,20 +27,20 @@ const META = {
  "quotes": {
   "ndx": {
    "name": "纳斯达克100",
-   "price": 27423.4289,
-   "chgPct": 0.2,
+   "price": 27610.9928,
+   "chgPct": 0.89,
    "asOf": "2026-12-03"
   },
   "spx": {
    "name": "标普500指数",
-   "price": 7373.52,
-   "chgPct": -0.37,
+   "price": 7405.98,
+   "chgPct": 0.06,
    "asOf": "2026-12-03"
   },
   "sox": {
    "name": "费交所半导体股指数",
-   "price": 9789.504,
-   "chgPct": 1.69,
+   "price": 10002.2938,
+   "chgPct": 3.9,
    "asOf": "2026-12-03"
   }
  }
