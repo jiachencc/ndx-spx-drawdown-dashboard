@@ -232,31 +232,49 @@ const C_UP = cssVar("--up") || "#f26d7d", C_DOWN = cssVar("--down") || "#2dd4a7"
   const cashTotal = sum(A.map((a) => gv(CASH, a.id) || 0));
   const total = invTotal + cashTotal;
   const cashUnknown = A.filter((a) => gv(CASH, a.id) === null).map((a) => a.name);
-  /* ② KPI 三格 */
-  const kc = (label, v, sub, tip) => '<div class="kpi"><div class="k-label"' + (tip ? ' title="' + tip + '"' : "") + ">" + label + '</div><div class="k-val">' + y(v) +
-    '</div><div class="k-sub">' + sub + '</div></div>';
-  /* ⚠ 范围脚注（2026-10-12 补）：本页「总资产」与持仓页那格**同名不同范围** ✗ ——
+  /* ② 三层：总资产（＝ 投资 ＋ 活钱）→ 投资三分 → 活钱细项
+     ⚠ 2026-12-03 重做：原来三格并排、彼此没有「谁是谁的一部分」的关系，
+        下面的条又只画「投资」（合计≠总资产）→ 读者对不上 ✗
+        现在：格 1 = 总资产（副标直接写等式）、格 2/3 = 它的两个组成部分（副标写占比）。 */
+  /* KPI 卡片构造器（重做时被连带删过一次，补回 —— 它只被下面三格用到）*/
+  const kc = (label, v, sub, tip) => '<div class="kpi"><div class="k-label"' + (tip ? ' title="' + tip + '"' : "") + ">" + label
+    + '</div><div class="k-val">' + y(v) + '</div><div class="k-sub">' + sub + '</div></div>';
+  /* ⚠ 范围脚注：本页「总资产」与持仓页那格**同名不同范围** ✗ ——
      那边是「场内 5 只 ETF ＋ 场外 8 只基金 ＋ 券商可用现金」（持仓级、日频快照），
-     这边是「7 个账户含招行理财 / 卡内活钱」（账户级、月频账单）→ 两个数都对外链了对方，别互相核对 ✗ */
+     这边是「7 个账户含招行理财 / 卡内活钱」（账户级、月频账单）→ 别互相核对 ✗ */
   const TOTAL_TIP = "范围：本页 7 个账户（含招行理财与卡内活钱、月频账户级账单）。"
-    + "⚠ 与持仓页的「总资产」**不是同一范围** ✗：那边只算场内 5 只 ETF ＋ 场外 8 只基金 ＋ 券商可用现金（≈53 万，日频持仓级）。"
+    + "⚠ 与持仓页的「总资产」**不是同一范围** ✗：那边只算场内 5 只 ETF ＋ 场外 8 只基金 ＋ 券商可用现金（日频持仓级）。"
     + "两页粒度与范围都不同，别互相核对；各自页脚都有对方的链接 ✓";
+  const cashRows = A.map((a) => ({ a, v: gv(CASH, a.id) || 0 })).filter((r) => r.v > 0).sort((x, z) => z.v - x.v);
+  const cashSub = cashRows.length
+    ? cashRows.map((r) => r.a.name.replace(/(银行|证券|基金)$/, "") + " " + y(r.v)).join(" ＋ ")
+    : "全部为 0";
   document.getElementById("asset-kpis").innerHTML =
-      kc("总资产", total, A.length + " 账户 · 截至 " + FIN_ASOF + (cashUnknown.length ? "（" + cashUnknown.join(" / ") + " 活钱未确认，按 0 计）" : ""), TOTAL_TIP)
-    + kc("投资", invTotal, "占" + share(invTotal, total) + " · 银行 / 券商 / 基金 三分见下")
-    + kc("活钱", cashTotal, "招行（活期 ＋ 朝朝宝）· 其余 4 账户 App 显示 0.00");
-  /* ③ 堆叠条（宽度 ∝ 金额，合计 ＝ 投资）＋ 图例 */
-  document.getElementById("asset-bar").innerHTML = '<div class="astack">' + cats.map((c) =>
-    '<span class="seg seg-' + c.k + '" style="width:' + (invTotal ? (c.inv / invTotal * 100).toFixed(2) : "0") + '%" title="' + c.label +
-    "：" + y(c.inv) + " 元（" + share(c.inv, invTotal) + "）" + (c.cash ? "；另有活钱 " + y(c.cash) + " 元（不计入本条）" : "") + '"></span>').join("") + "</div>";
-  document.getElementById("asset-legend").innerHTML = cats.map((c) =>
-    '<span><i class="seg-' + c.k + '"></i>' + c.label + " <b>" + y(c.inv) + "</b> · " + share(c.inv, invTotal) + " · " + c.n + " 账户</span>").join("");
-  /* ④ 账户明细（按余额降序，占比现算）*/
+      kc("总资产", total, "＝ 投资 " + y(invTotal) + "（" + share(invTotal, total) + "）＋ 活钱 " + y(cashTotal)
+        + "（" + share(cashTotal, total) + "）", TOTAL_TIP)
+    + kc("投资", invTotal, "占总资产 " + share(invTotal, total) + " · 银行 / 券商 / 基金 三分见下条")
+    + kc("活钱", cashTotal, "占总资产 " + share(cashTotal, total) + " · " + cashSub);
+  /* ③ 堆叠条：**宽度按总资产**，四段 = 银行 / 券商 / 基金 / 活钱
+     （原来合计只到「投资」，比 KPI 小一截，读者自然以为是错了 ✗）
+     段内直接标「名称 占比」—— 只在够宽（≥12%）时标，否则靠图例；每段都有悬停明细 ✓ */
+  const segs = cats.map((c) => ({ k: c.k, label: c.label, v: c.inv }))
+    .concat([{ k: "cash", label: "活钱", v: cashTotal }]);
+  document.getElementById("asset-bar").innerHTML = '<div class="astack">' + segs.map((s2) => {
+    const w = total ? (s2.v / total * 100) : 0;
+    const lbl = w >= 12 ? '<i>' + s2.label + " " + w.toFixed(0) + "%</i>" : "";
+    return '<span class="seg seg-' + s2.k + '" style="width:' + w.toFixed(2) + '%" title="' + s2.label
+      + "：" + y(s2.v) + " 元 · 占总资产 " + share(s2.v, total) + '">' + lbl + "</span>";
+  }).join("") + "</div>";
+  document.getElementById("asset-legend").innerHTML = segs.map((s2) =>
+    '<span><i class="seg-' + s2.k + '"></i>' + s2.label + " <b>" + y(s2.v) + "</b> · 占 " + share(s2.v, total) + "</span>").join("");
+  /* ④ 账户明细（按余额降序，占比现算）＋ 活钱/总资产两行收口 */
   const rows = A.map((a) => ({ a, v: gv(BAL, a.id) })).filter((r) => r.v !== null).sort((x, z) => z.v - x.v);
   document.getElementById("asset-rows").innerHTML = rows.map((r) =>
       '<tr><td class="acct">' + r.a.name + '<span class="chip">' + (FIN_KIND_LABEL[r.a.kind] || r.a.kind) + '</span></td><td class="pct">' +
-      share(r.v, invTotal) + "</td><td>" + y(r.v) + "</td></tr>").join("")
-    + '<tr class="sum"><td class="acct">投资合计</td><td class="pct">100.0%</td><td>' + y(invTotal) + "</td></tr>";
+      share(r.v, total) + "</td><td>" + y(r.v) + "</td></tr>").join("")
+    + '<tr class="sum"><td class="acct">投资合计</td><td class="pct">' + share(invTotal, total) + "</td><td>" + y(invTotal) + "</td></tr>"
+    + '<tr class="sum"><td class="acct">活钱合计</td><td class="pct">' + share(cashTotal, total) + "</td><td>" + y(cashTotal) + "</td></tr>"
+    + '<tr class="sum tot"><td class="acct">总资产</td><td class="pct">100.0%</td><td>' + y(total) + "</td></tr>";
   /* ⑤ 结构 × 收益（联动结论，2026-10-01 加）——
      把「钱在哪」与「赚 / 亏 / 波动在哪」摆到一起：单看资产看不出风险集中，单看收益看不出仓位。
      ⚠ 仓位一律用**各账户最新一次余额**的占比（不是全年平均、也不是事件发生当月的仓位）
