@@ -102,6 +102,24 @@ async function main() {
     console.log("  " + r.name.padEnd(18) + Object.keys(r.out).length + " 天" + (r.m ? " · 缺 " + r.m + " 笔" : "") + (r.f ? " · 一字板 " + r.f + " 笔" : ""));
   }
 
+  /* ⚠ 不许「取到 0 笔」就覆盖（2026-12-03 加）——
+     实测：腾讯对 sh588170 回 501 反爬页时，脚本**一只都没取到也照写**，
+     把原本 125 笔命中的 RANGE_LOG 覆盖成空块 → 体检卡「成交位置」整块消失、
+     页面少一整个区块（dom-check 167/170）✗
+     → 与 build-dd-hist / build-a-share 那套「根数不许缩水」同一条原则：
+       新命中为 0 而旧命中 > 0 时**拒绝写盘**，保留旧值并报警 ✓ */
+  const prevHit = (() => {
+    const m = /^const RANGE_LOG = \{([\s\S]*?)^\};/m.exec(src);
+    /* ⚠ 数「日期键」而不是 JSON.parse —— 该块是 JS 字面量（键不带引号），parse 必失败、
+       于是 prevHit 恒为 0、保护形同虚设（第一次就是这么白写的）✗ */
+    return m ? (m[1].match(/^\s+"\d{4}-\d{2}-\d{2}":\s*\[/gm) || []).length : 0;
+  })();
+  if (hit === 0 && prevHit > 0) {
+    console.error("  ✗ 本次 0 笔命中、旧值有 " + prevHit + " 笔 → **拒绝写盘**（多为源站反爬，稍后重跑即可）");
+    process.exitCode = 1;
+    return;
+  }
+
   const asOf = log.map((e) => e.d).filter(isDate).sort().at(-1) || null;
   const next = { asOf, source: "Tencent qfq day bars (low/high) / POSITIONS.log trade price", items };
   const block = "const RANGE_LOG = " + JSON.stringify(next, null, 1) + ";";
