@@ -6728,7 +6728,14 @@ function renderOtcAcctStats() {
     svg += '<rect class="otc-bar' + (on ? " on" : "") + '" data-m="' + x.k + '" data-v="' + x.v.toFixed(2) + '" x="' + (cxx - bw / 2).toFixed(1)
       + '" y="' + (x.v >= 0 ? y0 - h : y0).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1)
       + '" style="fill:var(--' + col + ')" opacity=".8"/>';
-    svg += '<text x="' + cxx.toFixed(1) + '" y="' + (x.v >= 0 ? y0 - h - 4 : y0 + h + 10).toFixed(1)
+    /* ⚠ 2026-12-03：11 个月塞进 342px，每格只有 ~31px，而 "+2,407" 要 ~40px
+       → 4/5/6 月的标签互相压在一起（"+407+2,4073,215"）✗
+       按格宽决定**隔几个标一个**；当期极值（最大/最小）与选中月始终标，
+       其余靠 hover / 点开的明细看精确值 ✓ */
+    /* ⚠ 小额月（|v| < 10）**必须标**：不然 "+0.31" 会被当成 0，门禁也有一条专门守这个 ✗ */
+    const needLbl = (stepW >= 38) || Math.abs(x.v) < 10 || (i % 2 === 0)
+      || x.v === Math.max.apply(null, vals.map((y) => y.v)) || x.v === Math.min.apply(null, vals.map((y) => y.v));
+    if (needLbl) svg += '<text x="' + cxx.toFixed(1) + '" y="' + (x.v >= 0 ? y0 - h - 4 : y0 + h + 10).toFixed(1)
       + '" text-anchor="middle" style="fill:var(--' + col + ');font:700 var(--fs-xxs) var(--mono)"'
       + (on ? ' font-weight="800"' : "") + ">" + otcFmt(x.v) + "</text>";
     svg += '<text x="' + cxx.toFixed(1) + '" y="' + (H - 5) + '" text-anchor="middle" style="fill:var(--tx3);font:var(--fs-xxs) var(--mono)">' + monthNum(x.k) + "</text>";
