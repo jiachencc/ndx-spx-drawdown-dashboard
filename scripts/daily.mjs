@@ -53,7 +53,11 @@ const STEPS = [
   /* ⚠ 2026-11-26 加：场外 6 只的当日净值/市值（OTC.funds）——
      在这之前全靠用户每晚截图、我手抄，慢且易错（11-25 就把 021000 的 closeDate 抄错一天）✗
      ⚠ 它会改 positions-data.js（不只是 data.js）→ workflow 的 Commit 步必须同时 add 那个文件 */
-  { key: "otcnav", label: "场外净值（OTC.funds）", file: "scripts/refresh-otc-nav.mjs", args: ["--write"] },
+  /* ⚠ 2026-12-03 默认**不跑**（skip）——
+     它按净值 × 份额重算 OTC.funds 的 value/day，却不推进 OTC.updated → 每天触发
+     「场外读数早于快照」硬失败；且与「App 读数是地面真值」的 SOP 冲突（在途 400 会被算成 404.85）✗
+     保留定义只为 `--only otcnav` 时仍能手工跑（排查用）；恢复默认跑之前必须先补 OTC.updated ✓ */
+  { key: "otcnav", label: "场外净值（OTC.funds）", file: "scripts/refresh-otc-nav.mjs", args: ["--write"], skip: true },
 ];
 
 /* 前置检查（只提示、不拦）：① 今天的流水录了没 ② 溢价块会不会因净值未公布而跳过 */
@@ -86,6 +90,9 @@ preflight();
 const bad = [];
 for (const s of STEPS) {
   if (only && !only.has(s.key)) continue;
+  /* skip: true 的步骤**只有被 --only 点名才跑**（2026-12-03 加，otcnav 用）：
+     否则「全量 daily」会把它一起跑掉，又回到「场外读数早于快照」的硬失败 ✓ */
+  if (s.skip && !(only && only.has(s.key))) { console.log("  · " + s.label + " —— 已停用（skip），需要时用 --only=" + s.key + " 手工跑"); continue; }
   const t = Date.now();
   process.stdout.write("  " + s.label + " … ");
   try {
