@@ -74,7 +74,11 @@ const p7 = colTot["2026-07"];
 const p89 = sum(FIN_MONTHS.slice(7).map((m) => colTot[m]));
 check("阶段 1–6 月 = " + money(FIN_CLAIMS.phases["1–6 月"]), near(p16, FIN_CLAIMS.phases["1–6 月"]), "实算 " + money(p16));
 check("阶段 7 月 = " + money(FIN_CLAIMS.phases["7 月"]), near(p7, FIN_CLAIMS.phases["7 月"]), "实算 " + money(p7));
-check("阶段 8–10 月 = " + money(FIN_CLAIMS.phases["8–10 月"]), near(p89, FIN_CLAIMS.phases["8–10 月"]), "实算 " + money(p89));
+/* ⚠ 2026-12-03：标签按最后一月动态生成 —— 原来硬编码「8–10 月」，11 月收官后
+   p89 已含 11 月（实算 −13,932.66）而键还叫「8–10 月」→ 查不到、报 −NaN ✗
+   （注释写着「slice(7) 自动跟着走」，其实只有数值跟着走、标签写死了）*/
+  const ph3 = "8–" + (+FIN_MONTHS[FIN_MONTHS.length - 1].slice(5)) + " 月";
+  check("阶段 " + ph3 + " = " + money(FIN_CLAIMS.phases[ph3]), near(p89, FIN_CLAIMS.phases[ph3]), "实算 " + money(p89));
 check("全年 = Σ阶段 = " + money(FIN_CLAIMS.total), near(p16 + p7 + p89, FIN_CLAIMS.total) && near(sum(Object.values(colTot)), FIN_CLAIMS.total),
   "Σ阶段 " + money(p16 + p7 + p89) + "｜Σ列 " + money(sum(Object.values(colTot))));
 

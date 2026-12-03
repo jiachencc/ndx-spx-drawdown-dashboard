@@ -2215,9 +2215,17 @@ check("页面无 JS 报错", errors.length === 0, errors.slice(0, 3).join(" | ")
     const mtdWant = fd2.FIN_MTD
       ? fds.filter((a) => typeof (fd2.FIN_MTD.pl || {})[a.id] === "number").reduce((a, x) => a + fd2.FIN_MTD.pl[x.id], 0) : null;
     const mtdGot = mtdBox ? Number(mtdBox.getAttribute("data-mtd-sum")) : NaN;
-    check("场外卡：10 月「进行中」≡ FIN_MTD 的 fund 渠道之和，且**不计入**全年（" + (mtdWant === null ? "无 FIN_MTD" : (mtdWant >= 0 ? "+" : "−") + Math.abs(mtdWant).toFixed(2)) + "）",
-      mtdWant !== null && Number.isFinite(mtdGot) && Math.abs(mtdGot - mtdWant) < 0.005 && Math.abs(gotTot - wantTotal) < 0.005,
-      mtdBox ? "data-mtd-sum=" + mtdGot + " · 复算 " + mtdWant.toFixed(2) : "卡里没有 [data-mtd-sum] ✗");
+    /* ⚠ 2026-12-03：新月刚开头时「进行中」一个读数都没有 → 页面**不渲染**合计块。
+       此时断言改成「不该有 data-mtd-sum」，而不是要求它存在（否则每月头几天必红 ✗） */
+    const mtdHasAny = !!(fd2.FIN_MTD && fds.some((a2) => typeof (fd2.FIN_MTD.pl || {})[a2.id] === "number"));
+    check("场外卡：" + (fd2.FIN_MTD ? fd2.FIN_MTD.month.slice(5) : "—") + " 月「进行中」≡ FIN_MTD 的 fund 渠道之和，且**不计入**全年（"
+      + (mtdHasAny ? (mtdWant >= 0 ? "+" : "−") + Math.abs(mtdWant).toFixed(2) : "本月暂无读数") + "）",
+      mtdHasAny
+        ? (Number.isFinite(mtdGot) && Math.abs(mtdGot - mtdWant) < 0.005 && Math.abs(gotTot - wantTotal) < 0.005)
+        : !mtdBox,
+      mtdHasAny
+        ? (mtdBox ? "data-mtd-sum=" + mtdGot + " · 复算 " + mtdWant.toFixed(2) : "卡里没有 [data-mtd-sum] ✗")
+        : (mtdBox ? "本月无读数却仍渲染了合计块 ✗" : "本月暂无读数 → 未渲染合计块 ✓"));
     /* ④c 小额标签**不许印成 0**（2026-10-10 用户报：「1、2 月显示是 0，实际是 0.31」✓）——
        根因：页面通用 fmtAmt 是**截断到元** ✓（0.31 → "+0" ✗）→ 本卡改用**量级自适应** otcFmt ✓
        （|v| ≥ 100 到元 ✓；|v| < 100 到分 ✓）。这条断言只认**那一格**：
@@ -2513,9 +2521,12 @@ check("页面无 JS 报错", errors.length === 0, errors.slice(0, 3).join(" | ")
      11 月七个账户全给了读数 → 未提供＝0，断言反而误报 ✗
      真正要守的是「每格要么有读数、要么是「·」，**不许拿 0 冒充**」，不是「必须存在空格」✓ */
   check("财务页：进行中列 = 有读数（数字）＋ 未提供（「·」，不许写成 0 ✗）",
-    mtdTds.length === rows2.length && mtdKnown.length >= 1
-      /* ⚠ 合计行那格是「合计值」，既不算「有读数」也不算「未提供」→ 用「非合计行数」比 ✗ */
-      && mtdKnown.length + mtdNa.length === rows2.length - 1 && mtdNa.every((td) => !/\d/.test(td.textContent)),
+    /* ⚠ 2026-12-03：去掉「必须有 ≥1 个读数」—— 新月头几天整列都是「·」属正常 ✗
+       仍守：每格要么是数字、要么是「·」且不含数字（不拿 0 冒充） */
+    mtdTds.length === rows2.length
+      && mtdKnown.length + mtdNa.length === rows2.length - 1
+      && mtdNa.every((td) => !/\d/.test(td.textContent))
+      && mtdKnown.every((td) => /\d/.test(td.textContent)),
     "格数 " + mtdTds.length + "（应 = 行数 " + rows2.length + "）· 有读数 " + mtdKnown.length + " · 未提供 " + mtdNa.length);
   const bars = [...fd.querySelectorAll("#bars .mbar, #rank .rank-bar")];
   const axis = bars.filter((b) => /left\s*:\s*50%|right\s*:\s*50%/.test(b.getAttribute("style") || ""));
