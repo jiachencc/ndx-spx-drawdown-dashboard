@@ -123,6 +123,15 @@
   <h2 class="sec"><span aria-hidden="true">📈</span> 收益总览 <span class="cnt" id="pl-cnt"></span></h2>
   <div class="card"><div class="kpis" id="kpis"></div></div>
 
+  <!-- ①b 收益质量与风险（2026-12-03 · P0）-->
+  <h2 class="sec"><span aria-hidden="true">🎯</span> 收益质量与风险 <span class="cnt" id="q-cnt"></span></h2>
+  <div class="card"><div class="kpis" id="q-kpis"></div><div class="qnote" id="q-note"></div></div>
+  <div class="card"><div id="risk"></div></div>
+
+  <!-- ①c 集中度（HHI）-->
+  <h2 class="sec"><span aria-hidden="true">🎚</span> 集中度 <span class="cnt" id="hhi-cnt"></span></h2>
+  <div class="card"><div id="hhi"></div><div class="legend" id="hhi-note"></div></div>
+
   <h2 class="sec"><span aria-hidden="true">📊</span> 账户 × 月 收益矩阵 <span class="cnt" id="mx-cnt"></span></h2>
   <div class="card mxwrap"><div class="mx-hint">← 左右滑动看全 12 个月</div><div id="matrix"></div></div>
 
@@ -365,6 +374,105 @@ const C_UP = cssVar("--up") || "#f26d7d", C_DOWN = cssVar("--down") || "#2dd4a7"
       : "修复段：7 月的坑只填回 " + Math.abs(repair).toFixed(0) + "%（还差 " + (100 - Math.abs(repair)).toFixed(0) + "%）", true) +
     cell("最好账户", best.v, best.a.name, true) +
     cell("最差账户", worst.v, worst.a.name + " · " + nPos + " 盈 " + (A.length - nPos) + " 亏", true);
+})();
+
+/* ---- ①b 收益质量与风险（2026-12-03 加 · P0）----
+ * ⚠ 先把口径说清，否则每个数都会被质疑：
+ *   · **这里没有真正的 XIRR / TWR** —— 那需要「每月末总资产」与「外部现金流」两条完整序列；
+ *     现在只有 3 个时点（9-30 / 11-03 / 11-30），FIN_FLOW 也还是空的 ✗
+ *   · 用的是**月度近似收益率** r_m = 当月收益 ÷ **该账户当前余额**（分母固定，消除规模差异），
+ *     它能做「同类比较」和「自身时间序列」，但**不是时间加权**：大额进出的那个月会失真 ✗
+ *   · 所以下面这些数只当**量级参考**，不是精确的风险值 ✓
+ *   等月度余额补齐，这一块会升级成 XIRR / TWR / 月度真实收益率。
+ */
+(function renderQuality() {
+  const balNow = (id) => { const ks = Object.keys((BAL || {})[id] || {}).sort(); return ks.length ? BAL[id][ks[ks.length - 1]] : null; };
+  const rmOf = (id, m) => { const v = rowOf(id)[m], b = balNow(id); return (typeof v === "number" && b) ? v / b : null; };
+  const balSum = sum(A.map((a) => balNow(a.id) || 0));
+
+  /* 组合层面：用「各月合计 ÷ 当前总余额」 */
+  const rAll = MS.map((m) => (balSum ? colTot(m) / balSum : null)).filter((v) => v !== null);
+  const mu = sum(rAll) / (rAll.length || 1);
+  const sd = Math.sqrt(sum(rAll.map((r) => (r - mu) ** 2)) / Math.max(1, rAll.length - 1));
+  const negMonths = MS.filter((m) => colTot(m) < 0).length;
+  const cell = (label, v, sub, cls2) => '<div class="kpi"><div class="k-label">' + label + '</div><div class="k-val ' + (cls2 || "") + '">'
+    + v + '</div><div class="k-sub">' + sub + '</div></div>';
+  document.getElementById("q-kpis").innerHTML =
+      cell("收益率（≈）", (balSum ? (TOTAL / balSum * 100) : 0).toFixed(1) + "%",
+        "＝ 全年收益 " + fmt0(TOTAL) + " ÷ 当前余额 " + y0(balSum) + "（<b>非时间加权</b>）", cls(TOTAL))
+    + cell("年化波动（≈）", (sd * Math.sqrt(12) * 100).toFixed(1) + "%",
+        "各月收益 ÷ 当前余额 的标准差 × √12 · 只作量级参考")
+    + cell("下跌月", negMonths + " / " + MS.length, "当月合计为负的月份数（金额口径）");
+  document.getElementById("q-note").innerHTML = "⚠ 这一块用的是**近似收益率**（分母固定为当前余额），"
+    + "不是 XIRR / TWR —— 后者需要每月末总资产与完整外部现金流，目前数据不足。"
+    + "大额进出（如 11 月 4.6 万转入）会让当月的近似收益率偏低，看趋势可以、别当精确值 ✗";
+
+  /* 逐账户风险画像
+     ⚠ 第一版用「当月收益 ÷ 当前余额」→ 蚂蚁算出年化波动 137.8%（7 月 −10,492 ÷ 现值 9,346＝−112%），
+       因为**余额本身在年内大幅缩水**，用末端余额当分母会放大早期月份的幅度 ✗
+     → 改用**金额口径**：波动 = 各月收益的标准差（元），最差/最好月也给金额；
+       另附「≈ 占年内峰值余额 X%」给一个幅度参考（分母取已知余额的最大值，比末端值稳） */
+  const rows = A.map((a) => {
+    const amts = MS.map((m) => rowOf(a.id)[m]).filter((v) => typeof v === "number");
+    if (amts.length < 3) return null;
+    const mu2 = sum(amts) / amts.length;
+    const sd2 = Math.sqrt(sum(amts.map((x) => (x - mu2) ** 2)) / (amts.length - 1));
+    const peak = Math.max(0, ...Object.values((BAL || {})[a.id] || {}).filter((v) => typeof v === "number"));
+    return { a, n: amts.length, sd: sd2, peak, sdPct: peak ? sd2 / peak * 100 : null,
+      best: Math.max(...amts), worst: Math.min(...amts), neg: amts.filter((x) => x < 0).length };
+  }).filter(Boolean).sort((x, z) => z.sd - x.sd);
+  const maxSd = Math.max(1, ...rows.map((r) => r.sd));
+  document.getElementById("risk").innerHTML = '<div class="risk-hd"><span>账户</span><span>波动 ±元</span>'
+    + '<span>最差月</span><span>最好月</span><span>亏月</span></div>'
+    + rows.map((r) => '<div class="risk-row">'
+      + '<span class="risk-nm" title="' + r.a.name + "：" + r.n + ' 个月有读数">' + r.a.name + "</span>"
+      + '<span class="risk-bar"><b style="width:' + (r.sd / maxSd * 100).toFixed(0) + '%"></b><i>±'
+      + Math.round(r.sd).toLocaleString("en-US") + "</i></span>"
+      + '<span class="risk-v down">' + fmt0(r.worst) + "</span>"
+      + '<span class="risk-v up">' + fmt0(r.best) + "</span>"
+      + '<span class="risk-v muted">' + r.neg + "/" + r.n + "</span></div>").join("");
+  document.getElementById("q-cnt").textContent = "（月度**金额**口径 · " + rows.length
+    + " 个账户 · 波动＝各月收益的标准差；同一账户内可比、跨账户不直接可比）";
+})();
+
+/* ---- ①c 集中度（HHI）----
+ * HHI = Σ(各账户占比²)：1 家独大 → 1.0；7 家均分 → 0.143。
+ * ⚠ 分账户余额只有两个月（2026-09 / 2026-11），所以这里只能做**两点对比**，不是趋势线 ✗
+ */
+(function renderHhi() {
+  const months = (() => {
+    const s2 = new Set();
+    A.forEach((a) => Object.keys((BAL || {})[a.id] || {}).forEach((m) => s2.add(m)));
+    return [...s2].sort();
+  })();
+  const calc = (m) => {
+    const v = A.map((a) => ((BAL || {})[a.id] || {})[m]).map((x) => (typeof x === "number" ? x : 0));
+    const tot = sum(v);
+    if (!tot) return null;
+    const sh = v.map((x) => x / tot);
+    const hhi = sum(sh.map((x) => x * x));
+    const top = Math.max(...sh);
+    const topName = A[sh.indexOf(top)].name;
+    return { tot, hhi, top, topName };
+  };
+  const rows = months.map((m) => ({ m, r: calc(m) })).filter((x) => x.r);
+  document.getElementById("hhi").innerHTML = rows.map((x, i) => {
+    const prev = i > 0 ? rows[i - 1].r : null;
+    const d = prev ? (x.r.hhi - prev.hhi) * 100 : null;
+    return '<div class="hhi-row"><span class="hhi-m">' + x.m.slice(0, 7) + "</span>"
+      + '<span class="hhi-bar"><b style="width:' + (x.r.hhi * 100).toFixed(0) + '%"></b></span>'
+      + '<span class="hhi-v">' + x.r.hhi.toFixed(3) + "</span>"
+      + '<span class="hhi-d ' + (d === null ? "muted" : d > 0 ? "down" : "up") + '">'
+      + (d === null ? "—" : (d > 0 ? "+" : "−") + Math.abs(d).toFixed(1) + "pt") + "</span>"
+      + '<span class="hhi-top">最大账户 ' + x.r.topName + " " + (x.r.top * 100).toFixed(1) + "%</span></div>";
+  }).join("");
+  const last = rows[rows.length - 1].r, first = rows[0].r;
+  document.getElementById("hhi-note").innerHTML = "<b>HHI</b> = Σ(各账户占比²)："
+    + "1.0 ＝ 全押一家，0.14 ＝ 7 家均分。<b>" + (last.hhi > first.hhi ? "本期更集中" : "本期更分散") + "</b>（"
+    + first.hhi.toFixed(3) + " → " + last.hhi.toFixed(3) + "）"
+    + (last.hhi >= 0.5 ? " ⚠ 已进入「单账户主导」区间（≥0.5）" : "")
+    + "。<br>⚠ 分账户余额只有两个月的数据 → 这里是<b>两点对比</b>，不是趋势线；"
+    + "补齐月度余额后可以画成时间序列 ✓";
 })();
 
 /* ---- ② 收益矩阵 ---- */

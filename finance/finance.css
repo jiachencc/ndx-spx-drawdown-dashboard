@@ -314,3 +314,36 @@ ol li b,
   cursor: pointer; vertical-align: 2px; }
 .gate-lock:hover { color: var(--tx); border-color: var(--tx3); }
 .gate-lock[hidden] { display: none; }
+
+/* ===== 收益质量与风险 / 集中度（2026-12-03 · P0）===== */
+.qnote { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line-soft);
+  font-size: var(--fs-xxs); color: var(--tx3); line-height: 1.65; }
+.qnote b { color: var(--tx2); }
+/* 风险画像表：账户 | 波动条 | 最差 | 最好 | 亏损月 */
+.risk-hd, .risk-row { display: grid; grid-template-columns: 104px 1fr 54px 54px 42px;
+  gap: 6px; align-items: center; font-size: var(--fs-xs); }
+.risk-hd { color: var(--tx3); font-size: 10.5px; padding-bottom: 4px; border-bottom: 1px solid var(--line-soft); }
+.risk-hd span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.risk-hd span:not(:first-child) { text-align: right; }
+.risk-row { padding: 6px 0; border-bottom: 1px dashed var(--line-soft); }
+.risk-row:last-child { border-bottom: 0; }
+.risk-nm { color: var(--tx); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.risk-nm i { font-style: normal; color: var(--tx3); font-size: var(--fs-xxs); margin-left: 5px; }
+.risk-bar { position: relative; height: 14px; background: var(--card2); border-radius: 7px; overflow: hidden; }
+.risk-bar b { position: absolute; left: 0; top: 0; bottom: 0; background: color-mix(in srgb, var(--warn) 55%, transparent); border-radius: 7px; }
+.risk-bar i { position: absolute; left: 50%; transform: translateX(-50%); top: 0; line-height: 14px;
+  font-style: normal; font-family: var(--mono); font-size: 10px; color: var(--tx); white-space: nowrap; }
+.risk-v { text-align: right; font-family: var(--mono); font-size: var(--fs-xxs); white-space: nowrap; }
+/* 集中度 */
+.hhi-row { display: grid; grid-template-columns: 58px 1fr 44px 52px; gap: 6px;
+  align-items: center; font-size: var(--fs-xs); padding: 6px 0; border-bottom: 1px dashed var(--line-soft); }
+.hhi-row:last-child { border-bottom: 0; }
+.hhi-m { color: var(--tx2); font-family: var(--mono); font-size: 10.5px; }
+.hhi-bar { position: relative; height: 14px; background: var(--card2); border-radius: 7px; overflow: hidden; }
+.hhi-bar b { position: absolute; left: 0; top: 0; bottom: 0; background: color-mix(in srgb, var(--down) 55%, transparent); border-radius: 7px; }
+.hhi-v { font-family: var(--mono); text-align: right; color: var(--tx); }
+.hhi-d { font-family: var(--mono); font-size: var(--fs-xxs); text-align: right; }
+.hhi-top { grid-column: 1 / -1; color: var(--tx3); font-size: var(--fs-xxs); }
+@media (max-width: 560px) {
+  .risk-hd, .risk-row { grid-template-columns: 84px 1fr 50px 50px 38px; gap: 5px; }
+}
