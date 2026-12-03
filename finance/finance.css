@@ -174,7 +174,7 @@ sup.dv { color: var(--warn); font-weight: 700; font-size: 9px; margin-left: 2px;
 
 /* ---- 账户年度排行 ---- */
 /* 名次列（12px）＋ 4 字账户名 ＋ 类型 chip ≈ 112px → 名字列给 118px，免得 chip 被挤下去 */
-.rank-row { display: grid; grid-template-columns: 108px 1fr 88px 46px; gap: 6px; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--line-soft); font-size: var(--fs-sm); }
+.rank-row { display: grid; grid-template-columns: 132px 1fr 92px 48px; gap: 6px; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--line-soft); font-size: var(--fs-sm); }
 .rank-row:last-child { border-bottom: 0; }
 .rank-track { position: relative; height: 14px; background: var(--card2); border-radius: 7px; overflow: hidden; }
 .rank-bar { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 7px; min-width: 2px; }   /* 下限 2px：不为「量级极小」造出「没有」的错觉；left:0 ＝ 自左向右（同逐月合计 ✓） */
@@ -189,7 +189,9 @@ sup.dv { color: var(--warn); font-weight: 700; font-size: 9px; margin-left: 2px;
   .rank-name .chip { display: none; }      /* 省掉「银行/基金」胶囊，名称已说明 */
   .rank-pct { font-size: 9.5px; }
 }   /* 金额不许折行（折了就等于「两个数」） */
-.rank-name { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.rank-name { display: flex; align-items: center; gap: 4px; min-width: 0;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rank-name .chip { flex: 0 0 auto; }
 .rank-no { font-family: var(--mono); font-size: 10px; color: var(--tx3); min-width: 12px; text-align: right; }   /* 名次（现算，不写死） */
 
 /* ---- 总资产构成（第 2 步 · 2026-10-01）----

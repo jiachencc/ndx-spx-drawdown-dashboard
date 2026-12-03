@@ -16,11 +16,18 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const SRC = "tokens.css";
-const MIRRORS = ["finance/tokens.css", "fed-cycle/tokens.css"];
+/* ⚠ 2026-12-03 加 font.css：子目录页原来用 `../font.css` —— 和 tokens.css 是**同一个坑**
+   （服务根取子目录 / 编辑器内置预览 / 单独发布时取不到 → @font-face 整段缺失 →
+     数字回退系统等宽，用户看到的就是「本地字体不生效、线上正常」✗）
+   → 同样是"根目录真源 ＋ 子目录逐字节副本"，由本脚本同步、check-tokens 断言一致 ✓ */
+const SETS = [
+  { src: "tokens.css", mirrors: ["finance/tokens.css", "fed-cycle/tokens.css"] },
+  { src: "font.css", mirrors: ["finance/font.css", "fed-cycle/font.css"] },
+];
 
-const src = readFileSync(path.join(root, SRC), "utf8");
 let changed = 0;
+for (const { src: SRC, mirrors: MIRRORS } of SETS) {
+const src = readFileSync(path.join(root, SRC), "utf8");
 MIRRORS.forEach((rel) => {
   const abs = path.join(root, rel);
   let cur = null;
@@ -30,4 +37,5 @@ MIRRORS.forEach((rel) => {
   changed++;
   console.log("  ✏ " + rel + " 已同步（" + src.length + " 字节）");
 });
-console.log(changed ? "\n同步完成：" + changed + " 个副本 ← " + SRC + "（单一真源 ✓）" : "\n全部已同步 ✓（真源 " + SRC + "）");
+}
+console.log(changed ? "\n同步完成：" + changed + " 个副本" : "\n全部已同步 ✓");

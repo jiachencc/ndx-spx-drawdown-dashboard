@@ -82,8 +82,23 @@ pages.forEach((p) => {
   check(p.html + " 未重复声明共享令牌（唯一出处 " + TOKENS + " ✓）", dup.length === 0, dup.slice(0, 6).join("；") || "无重复 ✓");
 });
 
+/* ⚠ 2026-12-03 加：font.css 的三份必须**逐字节一致**（理由同 tokens.css ——
+   子目录页不能靠 ../，用户遇到的「本地字体不生效、线上正常」就是这条）
+   ⚠ 同样不许手改副本：改根目录那份，然后跑 node scripts/sync-tokens.mjs ✓ */
+{
+  const root2 = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const read = (rel) => { try { return readFileSync(path.join(root2, rel), "utf8"); } catch (e) { return null; } };
+  const base = read("font.css");
+  const mirrors = ["finance/font.css", "fed-cycle/font.css"];
+  const bad = mirrors.filter((m) => read(m) !== base);
+  check("font.css 三个副本逐字节一致（根 ＋ finance ＋ fed-cycle）",
+    !!base && bad.length === 0,
+    !base ? "根目录 font.css 缺失" : (bad.length ? bad.join(" / ") + " 与根目录不一致 → 跑 scripts/sync-tokens.mjs" : "一致 ✓"));
+}
+
 let failed = 0;
 console.log("═══ 跨页令牌检查（scripts/check-tokens.mjs）═══");
-checks.forEach((c) => { if (!c.ok) failed++; console.log((c.ok ? "  ✓ " : "  ✗ ") + c.name + (c.ok ? "" : "   ← " + c.detail)); });
+checks.forEach((c) => { if (!c.ok) failed++; console.log((c.ok ? "  ✓ " : "  ✗ ") + c.name + (c.ok ? "" : "   ← " + c.detail)); 
+});
 console.log("\n令牌校验：" + (checks.length - failed) + "/" + checks.length + " 通过（" + TOKENS + " 共 " + tokNames.length + " 个令牌 · 四页共用 ✓）");
 process.exit(failed ? 1 : 0);
