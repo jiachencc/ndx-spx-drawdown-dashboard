@@ -7872,8 +7872,8 @@ function holdCardHtml(row, i, ctx) {
      ⚠ 文案与三段里的标签**同名**（「52周高」）—— 原来写「前高」容易被读成历史最高（那是另一把尺，1.795）✗ */
   const ladNote = (Number.isFinite(m.close) && hi > 0)
     ? '<span class="lad-note" title="现价 ' + fmtPx(m.close, 3) + ' ÷ 52 周最高收盘 ' + fmtPx(hi, 3)
-      + ' − 1 ＝ ' + ((m.close / hi - 1) * 100).toFixed(1) + '%；分母就是下方那条的右端（回撤 0%）">现价'
-      + (m.close < hi ? "低于" : "高于") + '52周高 ' + Math.abs((m.close / hi - 1) * 100).toFixed(1) + '%</span>'
+      + ' − 1 ＝ ' + ((m.close / hi - 1) * 100).toFixed(1) + '%；分母就是下方那条的右端（回撤 0%）">现价较 52 周高点'
+      + (m.close < hi ? "回落 " : "高出 ") + Math.abs((m.close / hi - 1) * 100).toFixed(1) + '%</span>'
     : "";
   /* DCA 回撤加仓档 chip（成本口径：现价较成本每跌破一档即提示；POSITIONS.strategy.dipTiers 可覆盖 CONFIG 默认档） */
   const dipTiers = (POSITIONS.strategy && POSITIONS.strategy.dipTiers) || CONFIG.DCA_DIP_TIERS;
@@ -8137,7 +8137,7 @@ function holdCardHtml(row, i, ctx) {
            → 显式带上参照物「低于高点」，并去掉负号（负号在这里只增加负担）✓
            ⚠ 2026-11-27：**现价那句已挪到上方三点读数的说明行**（.lad-note）——
              两点都在说「距 52 周高多远」，同一屏放两处就是重复 ✗ → 摘要只留成本这一句 ✓ */
-        ? '成本' + (p.idxAtCost < hi ? '低于' : '高于') + '52周高 ' + Math.abs((p.idxAtCost / hi - 1) * 100).toFixed(1) + '%'
+        ? '成本较 52 周高点' + (p.idxAtCost < hi ? '低 ' : '高 ') + Math.abs((p.idxAtCost / hi - 1) * 100).toFixed(1) + '%'
         : '') + '</span></summary>'
       + '<div class="bar-wrap">' +
       '<div class="buy-layer">' + buyMarks + sellMarks + '</div>' +
