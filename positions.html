@@ -7632,12 +7632,33 @@ function holdCardHtml(row, i, ctx) {
   const idxName = MARKET_NAMES[p.idx] || p.idx;
   const isIdxScope = p.idx === "ndx" || p.idx === "spx";
   const athLbl = isIdxScope ? "历史高点" : "52周高";
-  const heldDays = asOfUs && firstDate[p.sym] ? Math.max(1, Math.round((Date.parse(asOfUs) - Date.parse(firstDate[p.sym])) / 86400000)) : null;
+  /* ⚠ 用**本段起点**（清仓后重建仓的标的，全程天数会显示成 28 天，而这一笔才 1 天 ✗） */
+  /* ⚠ 直接用「本段起点」函数（不要引用下面用 const 定义的 segFromDate —— 那时它还在 TDZ 里，
+     一 typeof 就抛 ReferenceError，整张卡会渲染不出来 ✗ 2026-12-04 实测踩到） */
+  const segStartOf = (sym) => {
+    const es = (POSITIONS.log || []).filter((e) => e.sym === sym).slice().sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
+    let q = 0, start = null;
+    es.forEach((e) => {
+      const n = +e.qty || 0;
+      if (isSellAct(e)) { q = Math.max(0, q - n); if (q === 0) start = null; }
+      else { if (q === 0) start = e.d; q += n; }
+    });
+    return start;
+  };
+  const heldFrom = segStartOf(p.sym) || firstDate[p.sym] || null;
+  const heldDays = asOfUs && heldFrom ? Math.max(1, Math.round((Date.parse(asOfUs) - Date.parse(heldFrom)) / 86400000)) : null;
   /* ⑤ 2026-10-16 加（用户点单）：只有「持有 N 天」在建仓分很多笔时不足以说明
      「我这笔成本是哪段时间堆出来的」✗ —— 正文补首笔日期，title 里给首笔/末笔与买卖笔数（数据全在 log ✓）。 */
   const symLog = (POSITIONS.log || []).filter((e) => e.sym === p.sym);
   const logDays = symLog.map((e) => e.d).sort();
-  const firstBuyD = firstDate[p.sym] || logDays[0] || null;
+  /* ⚠ 2026-12-04：**清仓后又重新建仓**的标的（588170：11-06 清仓、12-04 买回）——
+     这张卡讲的是"我现在这笔"，全程口径（持有 28 天、首笔 0.7195 → 今、已实现 −2,591）
+     对读者没有意义 ✗（用户原话：「↑68.32% 这样没有什么意义」）。
+     → 回放流水，取**最后一次份数归零之后的首次买入日**作为本段起点；
+       历史那一段见「累计盈亏」的虚线 ＋ 清仓卡 ✓ */
+  const segFromDate = segStartOf(p.sym);
+  const inSeg = (e) => !segFromDate || e.d >= segFromDate;
+  const firstBuyD = segFromDate || firstDate[p.sym] || logDays[0] || null;
   const lastLogD = logDays.length ? logDays[logDays.length - 1] : null;
   const buyN = symLog.filter((e) => !isSellAct(e)).length, sellN = symLog.filter((e) => isSellAct(e)).length;
   const heldTip = "首笔 " + (firstBuyD || "—") + " · 末笔 " + (lastLogD || "—") +
@@ -8014,13 +8035,16 @@ function holdCardHtml(row, i, ctx) {
      2026-09-30 合并：原来没卖出的标的第三格放「摊薄成本变化 −3,380 元 · 成本价 1.6294 → 1.5914」，
      而左边「距成本位」的副标本来就写着成本价 —— 同一个数在同一行出现两次（页面约定：一个数只出现一次）。
      现在把「全程成本价变化」并进「距成本位」副标；第三格只留给真有已实现的标的，否则该行只排两格。 */
-  const sellsOf = (POSITIONS.log || []).filter((e) => e.sym === p.sym && isSellAct(e));
+  const sellsOf = (POSITIONS.log || []).filter((e) => e.sym === p.sym && isSellAct(e) && inSeg(e));
   const realized = sellsOf.reduce((a, e) => a + (Number.isFinite(e.realized) ? e.realized : 0), 0);
   const cashed = realized - sellsOf.reduce((a, e) => { const v = logFee(e); return a + (v === null ? CONFIG.FEE_PER_SIDE : v); }, 0);
   /* 全程复算的摊薄成本价：首笔之后 → 末笔之后（与「逐笔流水」summary 里的那个数是同一套 costTrace） */
-  const traceSeq = (POSITIONS.log || []).filter((e) => e.sym === p.sym).slice().reverse()
+  const traceSeq = (POSITIONS.log || []).filter((e) => e.sym === p.sym && inSeg(e)).slice().reverse()
     .map((e) => costTrace().get(e)).filter((t) => t && t.after !== null);
-  const spanFrom = traceSeq.length >= 2 ? traceSeq[0].after : null;
+  /* ⚠ 2026-12-04：从 `>= 2` 放宽到 `>= 1` —— 本段只买过一笔的标的（如重建仓首日）
+     原来直接不出这句话，而卡片约定「摊薄那格必须带动词」→ 门禁红 ✗
+     只有一笔时「首笔 → 今」相同，会输出「成本未变」✓ 语义也对 ✓ */
+  const spanFrom = traceSeq.length >= 1 ? traceSeq[0].after : null;
   const spanTo = traceSeq.length ? traceSeq[traceSeq.length - 1].after : null;
   const dipDelta = (spanFrom !== null && spanTo !== null) ? spanTo - spanFrom : null;
   let kpiThird = "";
