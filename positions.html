@@ -7607,7 +7607,10 @@ function ddRepairCard(idx) {
     + '<div class="pdd-row"><span class="pdd-u">' + (over ? "已超中位" : "还需") + "</span>"
     + '<b class="pdd-n">' + gapDays + "</b>"
     + '<span class="pdd-u">个交易日</span>'
-    + '<span class="pdd-lb">当前 ' + pctS(og.at) + " · 已过 " + past + " 日</span></div>"
+    /* ⚠ 2026-12-05：这里原来只写「当前 −11.6%」，而分档用的是**本轮最深** −19.8%
+       （`b` 是按 og.dd 选档的）→ 两个数并排会让人以为对不上 ✗
+       改成「本轮最深 −19.8%（现在 −11.6%）」：分档依据与现状都看得见 ✓ */
+    + '<span class="pdd-lb">本轮最深 ' + pctS(dd) + "（现在 " + pctS(og.at) + "）· 已过 " + past + " 日</span></div>"
     + '<div class="pdd-track' + (over ? " done" : "") + '">'
     + '<i class="pdd-band" style="left:' + at(b.p25).toFixed(1) + "%;width:" + Math.max(0, at(b.p75) - at(b.p25)).toFixed(1) + '%"></i>'
     + '<i class="pdd-done" style="width:' + at(past).toFixed(1) + '%"></i>'
