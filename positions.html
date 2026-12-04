@@ -9590,7 +9590,25 @@ function posLogHtml(p, r, pl) {
   /* 于是「历次买入 36 笔」与「逐笔流水 37 笔」差 1，并列时会被当成数据打架 ✗ → summary 里标出建仓笔数 */
   const nInit = entries.filter((e) => /建仓/.test(String(e.act))).length;
   /* 用全站统一编号的回路事件（与持仓卡内的波段回路同一套号；已按新在上排好序） */
-  const rounds = swingData().bySym[p.sym] || [];
+  /* ⚠ 2026-12-04：往返（做T）也按**本段** —— 清仓后重新建仓的标的，原来的「往返 1 次 · 顺T 1 净 −2,586」
+     是**上一段**那笔卖出的配对结果，本段只买了 1 笔、根本没有往返 ✗
+     （用户：「这个还在，有必要去掉吗？」→ 有必要：留着会让人以为这轮做过 T）
+     历史段的往返见清仓卡 ✓ 用卖出日 sd 判断，落在本段起点之前的一律剔除 */
+  /* ⚠ 这段代码在**另一个函数**里（逐笔流水/detail 构建），`segFromDate` 是 holdCardHtml 的局部变量
+     → 直接引用会 ReferenceError（被外层 try/catch 吞掉，整块持仓列表渲染不出来 ✗ 2026-12-04 踩到）
+     所以这里就地回放一遍，算出本段起点 ✓ */
+  const segFromLocal = (function () {
+    let q = 0, start = null, closed = false;
+    (POSITIONS.log || []).filter((e) => e.sym === p.sym).slice().sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0))
+      .forEach((e) => {
+        const n = +e.qty || 0;
+        if (isSellAct(e)) { q = Math.max(0, q - n); if (q === 0) { start = null; closed = true; } }
+        else { if (q === 0) start = e.d; q += n; }
+      });
+    return closed ? start : null;
+  })();
+  const rounds = (swingData().bySym[p.sym] || [])
+    .filter((r) => !segFromLocal || String(r.sd || "") >= segFromLocal);
   const kindOf = (k) => rounds.filter((x) => x.kind === k);
   const S1 = swingStats(kindOf("swing")), S2 = swingStats(kindOf("reverse")), S3 = swingStats(kindOf("trim"));
   const m = DEFAULT[QUOTE_KEY[p.idx] || p.idx] || {};
