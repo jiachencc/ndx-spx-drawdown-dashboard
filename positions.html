@@ -8495,7 +8495,7 @@ function shortNote(s) {
   return '<div class="log-note" title="' + esc(s) + (cut ? "\n\n（上面是备注全文；行内只显示前 " + t.length +
     " 字 —— 其余多为对账 / 核对记录，属数据层证据链 ✓）" : "") + '">' + esc(t) + (cut ? ' <i class="log-more">…</i>' : "") + "</div>";
 }
-function logItemHtml(e, hideSym, pair) {
+function logItemHtml(e, hideSym, pair, costOverride) {
   const a = String(e.act || "");
   const c = /建仓|加仓|买入/.test(a) ? "act-open" : isSellAct(a) ? "act-close" : "act-other";
   const d = e.d ? e.d.slice(5).replace("-", ".") : "--";
@@ -8508,7 +8508,10 @@ function logItemHtml(e, hideSym, pair) {
        （实测 09.18 港美卖 3,000 后 2.9241 → 4.4294 ＝ +51.5%），一个「+51%」会被读成「买贵了」。
        所以卖出行只报「成本价 → B（摊薄）」，另在份数后给**减仓幅度**（本次卖出份 ÷ 操作前份）。
      ⚠ 顺带订正原说明：原文写「卖出后成本价通常下降」是**反的** —— 摊薄口径下卖出必然上升（成本集中到剩余份额）。 */
-  const t = costTrace().get(e);
+  /* ⚠ 2026-12-04：`costOverride` —— 清仓后重新建仓的标的，本段第一笔的「这一笔之后的摊薄成本」
+     不能取 costTrace 的累计值（那还带着上一段的 1.2298 ✗），由调用方按「本笔成交价＋费」算好传进来 ✓ */
+  const tRaw = costTrace().get(e);
+  const t = (Number.isFinite(costOverride) && tRaw) ? Object.assign({}, tRaw, { after: costOverride }) : tRaw;
   const f4 = (v) => (v === null ? "—" : v.toFixed(4));
   /* 溢价 chip：PREM_LOG 由 scripts/fetch-trade-premium.mjs 生成（标的 → 日期 → %） */
   let premChip = "";
@@ -9680,7 +9683,14 @@ function posLogHtml(p, r, pl) {
       html += monthRowHtml(entries.filter((x) => monthOf(x.d) === m), m,
         monthCostDelta(m, p.sym));
     }
-    html += logItemHtml(e, true, pairBadge(i));
+    html += logItemHtml(e, true, pairBadge(i), (function () {
+      /* 本段第一笔：成本价 ＝（成交价×份 ＋ 费）÷ 份 ✓（与「建仓」那行的口径一致） */
+      if (!segFromLocal || e.d !== segFromLocal || isSellAct(e)) return null;
+      const f = (typeof logFee === "function") ? logFee(e) : null;
+      const fee = (f === null || f === undefined) ? CONFIG.FEE_PER_SIDE : f;
+      const q = +e.qty || 0, c = +e.cost || 0;
+      return q > 0 ? (c * q + fee) / q : null;
+    })());
   });
   /* 全程成本价变化原来挂在这一行（「成本价 1.6294 → 1.5822」），2026-09-23 移到 KPI 第三格；
      2026-09-30 又并进「距成本位」的副标（第三格那处与成本价重复）——那个数如今常显在卡面上，
