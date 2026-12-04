@@ -7635,17 +7635,8 @@ function holdCardHtml(row, i, ctx) {
   /* ⚠ 用**本段起点**（清仓后重建仓的标的，全程天数会显示成 28 天，而这一笔才 1 天 ✗） */
   /* ⚠ 直接用「本段起点」函数（不要引用下面用 const 定义的 segFromDate —— 那时它还在 TDZ 里，
      一 typeof 就抛 ReferenceError，整张卡会渲染不出来 ✗ 2026-12-04 实测踩到） */
-  const segStartOf = (sym) => {
-    const es = (POSITIONS.log || []).filter((e) => e.sym === sym).slice().sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
-    let q = 0, start = null;
-    es.forEach((e) => {
-      const n = +e.qty || 0;
-      if (isSellAct(e)) { q = Math.max(0, q - n); if (q === 0) start = null; }
-      else { if (q === 0) start = e.d; q += n; }
-    });
-    return start;
-  };
-  const heldFrom = segStartOf(p.sym) || firstDate[p.sym] || null;
+  /* 分段起点统一走 `segStartOf2()`（见文件上层的 segmentsOf）—— 不再各页各自回放 ✓ */
+  const heldFrom = segStartOf2(p.sym) || firstDate[p.sym] || null;
   const heldDays = asOfUs && heldFrom ? Math.max(1, Math.round((Date.parse(asOfUs) - Date.parse(heldFrom)) / 86400000)) : null;
   /* ⑤ 2026-10-16 加（用户点单）：只有「持有 N 天」在建仓分很多笔时不足以说明
      「我这笔成本是哪段时间堆出来的」✗ —— 正文补首笔日期，title 里给首笔/末笔与买卖笔数（数据全在 log ✓）。 */
@@ -7656,7 +7647,7 @@ function holdCardHtml(row, i, ctx) {
      对读者没有意义 ✗（用户原话：「↑68.32% 这样没有什么意义」）。
      → 回放流水，取**最后一次份数归零之后的首次买入日**作为本段起点；
        历史那一段见「累计盈亏」的虚线 ＋ 清仓卡 ✓ */
-  const segFromDate = segStartOf(p.sym);
+  const segFromDate = segStartOf2(p.sym);
   const inSeg = (e) => !segFromDate || e.d >= segFromDate;
   const firstBuyD = segFromDate || firstDate[p.sym] || logDays[0] || null;
   const lastLogD = logDays.length ? logDays[logDays.length - 1] : null;
@@ -8458,6 +8449,40 @@ function observeLadders() {
  * ⚠ 复算值：与券商 App 显示的摊薄成本可能有 <0.01 的尾差（券商自己的取整/费用口径），
  *   方向与幅度可信，绝对值以 App 为准（页面在折叠区底部写明了这一点）。 */
 let _costTrace = null;
+/* ---- 持仓分段（2026-12-04 收拢）--------------------------------------------------
+ * 一只标的可以有多段持有期：**清仓（份数归零）→ 再买入** 就开新的一段（科创半导体：11-05~11-06、12-04~）。
+ * 页面所有「本段」口径都从这里取，不再各自回放一遍流水 ✓
+ *   「全程」口径 = 把所有段连起来看（累计盈亏图的虚线、清仓卡、CLOSED_ETF）
+ *   「本段」口径 = 只看最后一段（持仓卡、逐笔流水、买入密度）—— 用户要的「新数据」✓
+ * 返回 [{ from, to }]，to = null 表示这一段还在持（最后一段）。
+ */
+const _segsCache = {};
+function segmentsOf(sym) {
+  if (_segsCache[sym]) return _segsCache[sym];
+  const es = (POSITIONS.log || []).filter((e) => e.sym === sym)
+    .slice().sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
+  const out = [];
+  let q = 0, from = null;
+  es.forEach((e) => {
+    const n = +e.qty || 0;
+    if (isSellAct(e)) {
+      q = Math.max(0, q - n);
+      if (q <= 1e-6 && from) { out.push({ from, to: e.d }); from = null; q = 0; }
+    } else {
+      if (!from) from = e.d;
+      q += n;
+    }
+  });
+  if (from) out.push({ from, to: null });
+  return (_segsCache[sym] = out);
+}
+/** 当前这一段（在持）的起点；没有「清仓后再建仓」时返回 null（＝全程口径，行为不变） */
+function segStartOf2(sym) {
+  const sg = segmentsOf(sym);
+  const cur = sg[sg.length - 1];
+  return (cur && sg.length > 1) ? cur.from : null;
+}
+
 function costTrace() {
   if (_costTrace) return _costTrace;
   const map = new Map(), st = {};
@@ -8470,7 +8495,17 @@ function costTrace() {
        （2026-10-12 收拢时曾在只改两行的情况下删掉 rec → 页面 ReferenceError：拆闭包 / 收拢前
          必须把该变量的**全部**使用点 grep 干净 —— 与本轮 ② 的 benchKeys 是同一个坑） */
     const rec = logFee(e), fee = feeOf(e);
-    if (isSellAct(e)) { s.qty -= (e.qty || 0); s.basis -= gross - fee; }
+    if (isSellAct(e)) {
+      s.qty -= (e.qty || 0);
+      s.basis -= gross - fee;
+      /* ⚠ 2026-12-04（分段根本修复）：**份数归零时把成本基数也清零** ——
+         摊薄口径下卖出是一次亏损**兑现**，残留的 basis（亏损部分）不该滚进下一段 ✗
+         实测：科创 11-06 清仓亏 2,591，残留 basis 2,591 ＋ 12-04 买入 4,788
+         → 下一段起始成本被算成 1.2298（应为 0.7988）✗
+         清零之后，「清仓后重新建仓」的每一段都从自己的买入价重新起算 ✓
+         一次性清掉下游 5 处 override（持有天数 / 首笔价 / 流水成本价 / 摊薄多花 / 买入密度） */
+      if (s.qty <= 1e-6) { s.qty = 0; s.basis = 0; }
+    }
     else { s.qty += (e.qty || 0); s.basis += gross + fee; }
     map.set(e, { before, after: s.qty > 0 ? s.basis / s.qty : null, qtyBefore: qtyBefore, qtyAfter: s.qty, est: rec === null });
   });
@@ -9600,16 +9635,7 @@ function posLogHtml(p, r, pl) {
   /* ⚠ 这段代码在**另一个函数**里（逐笔流水/detail 构建），`segFromDate` 是 holdCardHtml 的局部变量
      → 直接引用会 ReferenceError（被外层 try/catch 吞掉，整块持仓列表渲染不出来 ✗ 2026-12-04 踩到）
      所以这里就地回放一遍，算出本段起点 ✓ */
-  const segFromLocal = (function () {
-    let q = 0, start = null, closed = false;
-    (POSITIONS.log || []).filter((e) => e.sym === p.sym).slice().sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0))
-      .forEach((e) => {
-        const n = +e.qty || 0;
-        if (isSellAct(e)) { q = Math.max(0, q - n); if (q === 0) { start = null; closed = true; } }
-        else { if (q === 0) start = e.d; q += n; }
-      });
-    return closed ? start : null;
-  })();
+  const segFromLocal = segStartOf2(p.sym);   /* 统一实现，见 segmentsOf ✓ */
   const rounds = (swingData().bySym[p.sym] || [])
     .filter((r) => !segFromLocal || String(r.sd || "") >= segFromLocal);
   const kindOf = (k) => rounds.filter((x) => x.kind === k);
@@ -9683,14 +9709,7 @@ function posLogHtml(p, r, pl) {
       html += monthRowHtml(entries.filter((x) => monthOf(x.d) === m), m,
         monthCostDelta(m, p.sym));
     }
-    html += logItemHtml(e, true, pairBadge(i), (function () {
-      /* 本段第一笔：成本价 ＝（成交价×份 ＋ 费）÷ 份 ✓（与「建仓」那行的口径一致） */
-      if (!segFromLocal || e.d !== segFromLocal || isSellAct(e)) return null;
-      const f = (typeof logFee === "function") ? logFee(e) : null;
-      const fee = (f === null || f === undefined) ? CONFIG.FEE_PER_SIDE : f;
-      const q = +e.qty || 0, c = +e.cost || 0;
-      return q > 0 ? (c * q + fee) / q : null;
-    })());
+    html += logItemHtml(e, true, pairBadge(i));
   });
   /* 全程成本价变化原来挂在这一行（「成本价 1.6294 → 1.5822」），2026-09-23 移到 KPI 第三格；
      2026-09-30 又并进「距成本位」的副标（第三格那处与成本价重复）——那个数如今常显在卡面上，
