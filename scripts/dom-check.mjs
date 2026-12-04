@@ -2671,7 +2671,9 @@ check("页面无 JS 报错", errors.length === 0, errors.slice(0, 3).join(" | ")
          为的是与「加仓分布」的分档同尺 → 复算也要跟着用 hi52，否则两边差 1.5% 会误报 ✗ */
       if (Number.isFinite(t.pos52Lo) && Number.isFinite(t.hi52) && Number.isFinite(h.cost)) {
         const wantCost = Math.round(((h.cost - t.pos52Lo) / (t.hi52 - t.pos52Lo)) * 100);
-        const okCost = [wantCost - 1, wantCost, wantCost + 1].some((v) => cardTxt.indexOf("成本位" + v + "%") >= 0);
+        /* ⚠ 2026-12-04：胶囊文案从「成本位 66%」改成「成本在 52 周区间 66%」（自解释），断言同步 ✓ */
+        const okCost = [wantCost - 1, wantCost, wantCost + 1]
+          .some((v) => cardTxt.indexOf("成本在52周区间" + v + "%") >= 0 || cardTxt.indexOf("成本位" + v + "%") >= 0);
         if (!okCost) bad.push(h.code + " 胶囊成本位 ≠ 同尺复算 " + wantCost + "%");
         if (t.px > h.cost && t.pos52 < wantCost - 1) bad.push(h.code + " 现价高于成本但分位更低（口径不一致）");
       }

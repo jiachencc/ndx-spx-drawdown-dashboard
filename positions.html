@@ -8114,11 +8114,15 @@ function holdCardHtml(row, i, ctx) {
        ＋ 成本位胶囊。胶囊原来和三档挤在同一行，三段占满宽度后必须另起一行 ✓ */
     '<div class="lad-line lad3">' + ladThree + '</div>' +
     '<div class="lad-sub">' + ladNote +
-      '<span class="lad-chips"><span class="pos-tier ' + tier[0] + '" title="你的成本位（下方条上的青色点）在 52 周区间中的位置；三档按四舍五入后的整数分位判定：<35% 低 / 35–65% 中 / >65% 高">' +
+      '<span class="lad-chips"><span class="pos-tier ' + tier[0] + '" title="成本位 66% ＝ 你的平均买入成本，落在过去 52 周价格区间由低到高的 66% 处（下方条上那个青色点）。'
+      + '拿本卡的三个数一比就明白：区间最低 ' + fmtPx(lo, 3) + ' → 最高 ' + fmtPx(hi, 3)
+      + '，你的成本 ' + fmtPx(p.idxAtCost, 4) + '。'
+      + '所以「成本较 52 周高点低 10.0%」和「成本位 66%」并不矛盾 —— 前者拿高点当分母、后者拿整条区间当分母（区间底很低，所以只差 10% 也算 66% 分位）✓'
+      + '三档按整数分位判定：<35% 偏低 / 35–65% 中位 / >65% 偏高；越高说明买得越不便宜 ✗">' +
         /* ⚠ 2026-11-02 改文案：这里量的是**成本价**（pctOf(p.idxAtCost)），不是现价 ——
            原来写「52周分位 67%」与下方「趋势」行的「现价 72 分位」并排，读者会当成同一个数 ✗
            （两者确实不同：成本 1.6153 vs 现价 1.643，同一把尺上 67% vs 72%）*/
-        '<span aria-hidden="true">' + tier[2] + '</span> 成本位 ' + pct.toFixed(0) + '% · ' + tier[1] + '</span></span>' +
+        '<span aria-hidden="true">' + tier[2] + '</span> 成本在 52 周区间 ' + pct.toFixed(0) + '% · ' + tier[1].replace("区间", "") + '</span></span>' +
     '</div>' +
     /* 同档历史修多久（2026-11-27）：与该只对应指数的 DD_HIST 同源，折叠摘要里直接给「还需约 N 日」*/
     ddRepairCard(p.idx) +
