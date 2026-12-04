@@ -7832,7 +7832,11 @@ function holdCardHtml(row, i, ctx) {
   const sells = (POSITIONS.log || []).filter((e) => symIdx[e.sym] === p.idx && e.cost !== undefined && isSell(e));
   const maxAmtS = Math.max.apply(null, sells.map(amtOf).concat([1]));
   /* 卖出侧同步成竖线（同一层里两种形状会打架）✓ */
-  const sellMarks = sells.map((e) =>
+  /* ⚠ 2026-12-04：卖出标记也按**本段** —— 清仓后重新建仓的标的，轴上原来还挂着上一段
+     11-06 那笔 55,300 份的卖出红点（用户：「买入的部分还在 x 轴上……有歧义」）✗
+     本段没有卖出 → 不画；历史段的卖出见清仓卡 ✓ */
+  const sellsSeg = (POSITIONS.log || []).filter((e) => e.sym === p.sym && isSellAct(e) && inSeg(e));
+  const sellMarks = sellsSeg.map((e) =>
     '<button type="button" class="sell-mark" style="left:' + Math.max(0, Math.min(100, pctOf(e.cost))).toFixed(1) + '%"' +
       ' data-d="' + e.d + '" data-c="' + e.cost + '" data-q="' + Math.abs(e.qty) + '"' +
       ' title="' + e.d + ' 卖出 ' + fmtQty(Math.abs(e.qty)) + ' 份 @ ' + e.cost + ' 元"' +
@@ -8182,7 +8186,9 @@ function holdCardHtml(row, i, ctx) {
            绿点已经变成上方那条**山峰图**（柱高＝该价位段的买入金额），
            还写「历次买入」会让人去找不存在的点 ✗ */
         (buys.length ? '<span title="上方的山峰图＝买入金额密度：山峰越高＝该价位段买得越多（' + buys.length + ' 笔合计）。含已减仓部分；逐笔明细在下方「成本 × 时间」里可点"><i style="background:var(--green);border-radius:50% 50% 0 0;height:5px;width:8px"></i>买入密度</span>' : "") +
-        (sells.length ? '<span title="历史卖出成交价的位置"><i style="border:1.5px solid var(--red);border-radius:50%;background:none;box-sizing:border-box"></i>卖出</span>' : "") +
+        /* ⚠ 2026-12-04：改成 `sellsSeg` —— 清仓后重新建仓的标的，本段没有卖出，
+           但 `sells` 是同指数全部标的的卖出（含上一段），会画出「卖出」图例却没有红点 ✗ */
+        (sellsSeg.length ? '<span title="本段卖出成交价的位置"><i style="border:1.5px solid var(--red);border-radius:50%;background:none;box-sizing:border-box"></i>卖出</span>' : "") +
       "</div>" +
     '</div></details>' +
     /* 「成本 × 时间」详细视图 —— 紧贴位置图**之后**（2026-11-04 第二版）✓

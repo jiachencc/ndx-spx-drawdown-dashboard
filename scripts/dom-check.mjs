@@ -372,7 +372,11 @@ check("汇总卡当日副标只留快照日期（不再重述来源与推导 ✗
         shapeBad.push(sym + "（成本 " + aw + "×" + ah + " 圆角 " + a.borderRadius + " · 现价 " + bw + "×" + bh + "）");
     }
     const lgN = card.querySelectorAll(".bar-legend > span").length;
-    const wantLg = 1 + (buys.length ? 1 : 0) + (sells.length ? 1 : 0);
+    /* ⚠ 2026-12-04：卖出图例按**页面上实际画出的红点**判断 ——
+       清仓后重新建仓的标的（科创半导体），本段没有卖出，页面上不出卖出图例 ✓
+       而 `sells` 是同指数全部历史卖出（含上一段），拿它当期望会永远差一项 ✗ */
+    const sellMarksN = card.querySelectorAll(".sell-mark").length;
+    const wantLg = 1 + (buys.length ? 1 : 0) + (sellMarksN ? 1 : 0);
     if (lgN !== wantLg) legendBad.push(sym + " 图例 " + lgN + " 项（应 " + wantLg + "：区间" + (buys.length ? "＋买入" : "") + (sells.length ? "＋卖出" : "") + "）");
   });
   check("场内位置条：绿点直径极差 ≥ " + MIN_DOT_SPAN + "px（金额编码真的有分辨率）", thin.length === 0, thin.join("；") || "各卡极差都够 ✓");
