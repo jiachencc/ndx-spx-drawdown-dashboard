@@ -660,9 +660,13 @@ check("配置图现金 = 最新快照 " + money(snapCash), near(allocText, snapC
   /* 段数/笔数按**数据块**数：场外两块（支付宝 CLOSED ＋ 广发 CLOSED_GF，2026-10-21 加）＋ 场内一块 ✓ */
   const wantSec = ((CLOSED_D && CLOSED_D.items) ? 1 : 0) + ((CL_GF && CL_GF.items) ? 1 : 0)
     + ((CLOSED_ETF_D && CLOSED_ETF_D.items) ? 1 : 0);
+  /* ⚠ 2026-12-04：场内那一段改成按**推导条数**（etfClosed.length）算 ——
+     588170 清仓后又重新建仓，券商「已清仓」页仍列它（CLOSED_ETF.items 3 只），
+     但清仓卡按「期末份数归零＝已了结」只列 2 只；用 CLOSED_ETF.items.length 会永远差 1 笔 ✗
+     （它的历史清仓由「累计盈亏」虚线 ＋ 延续线呈现 ✓，见 HOLD_HIST 的两段输出） */
   const wantN = ((CLOSED_D && CLOSED_D.items) ? CLOSED_D.items.length : 0)
     + ((CL_GF && CL_GF.items) ? CL_GF.items.length : 0)
-    + ((CLOSED_ETF_D && CLOSED_ETF_D.items) ? CLOSED_ETF_D.items.length : 0);
+    + (Array.isArray(etfClosed) ? etfClosed.length : 0);
   check("清仓卡：明细按平台分段 —— 段头 " + wantSec + " 个 · 笔数合计 " + wantN + " · 各段合计之和 ≡ 场内 ＋ 场外",
     secs.length === wantSec && secN === wantN && Math.abs(secSum - (sOtc + sEtf)) <= 0.01,
     secs.map((s) => s.getAttribute("data-sec") + " " + s.getAttribute("data-sec-sum") + "（" + s.getAttribute("data-sec-n") + " 笔）").join(" · ")
@@ -915,11 +919,16 @@ check("走势卡读数含最新累计收益 " + money(latest.pl - closedGap), in
   const rows = (typeof fn === "function") ? fn() : [];
   const bad = [];
   rows.forEach((r) => {
-    const row = items.map((it) => [...it.querySelectorAll(".snap-line.item")].find((x) => x.textContent.indexOf(r.sym) >= 0))
-      .filter(Boolean)[0] || null;
-    const cv = row ? row.querySelector(".cv") : null;
-    if (!cv || !near(cv.textContent, r.pnl, 1))
+    /* ⚠ 2026-12-04：588170 **清仓后又重新建仓** → 它在最新一期也有一行（当前持仓，cv = −41），
+       而清仓行在 11-06 那一期。原来取 `.filter(Boolean)[0]`（＝最新一期）会配到持仓行 → 误报 ✗
+       → 在所有出现该标的的行里，只要**有一行**等于清仓盈亏就算对上（两张卡仍不许各说各话 ✓） */
+    const cands = items.map((it) => [...it.querySelectorAll(".snap-line.item")].find((x) => x.textContent.indexOf(r.sym) >= 0))
+      .filter(Boolean);
+    const ok = cands.some((row) => { const cv = row.querySelector(".cv"); return cv && near(cv.textContent, r.pnl, 1); });
+    if (!ok) {
+      const cv = cands.length ? cands[0].querySelector(".cv") : null;
       bad.push(r.sym + "：" + (cv ? cv.textContent.replace(/\s+/g, "") : "(各期卡片里都没有这一行 ✗)") + " ≠ " + r.pnl.toFixed(2));
+    }
   });
   check("快照对比「清仓行 · 总盈亏」= 清仓历史同只（" + rows.length + " 只：" + rows.map((r) => r.sym).join("/") + "）",
     rows.length > 0 && bad.length === 0, bad.length ? "对不上：" + bad.join("、") : "逐只核对通过 ✓");
@@ -2356,8 +2365,15 @@ check("页面无 JS 报错", errors.length === 0, errors.slice(0, 3).join(" | ")
     const snapSum = otcCodes.reduce((a, c2) => a + Number((lastSnap.items[c2] || {}).pl || 0), 0);
     const mTxt = rnd(wantTotal), sTxt = rnd(snapSum);
     const miss2 = [];
-    if (visTxt.indexOf("1,964") >= 0) miss2.push("还提到旧数 1,964 ✗");
-    if (visTxt.indexOf("2,149") >= 0) miss2.push("还提到旧数 2,149 ✗");
+    /* ⚠ 2026-12-04：这两条只查**可见文本** ✓ —— visTxt 是 innerHTML（含 title/属性），
+       任何属性里残留一个旧数就会误报；而"页面上还有旧数"这件事，本来就该按看得见的字面算 ✗ */
+    const visOnly = (() => {
+      const c = win.document.body.cloneNode(true);
+      c.querySelectorAll("script, style").forEach((n) => n.remove());
+      return String(c.textContent || "").replace(/\s+/g, "");
+    })();
+    if (visOnly.indexOf("1,964") >= 0) miss2.push("还提到旧数 1,964 ✗");
+    if (visOnly.indexOf("2,149") >= 0) miss2.push("还提到旧数 2,149 ✗");
     if (visTxt.indexOf(mTxt) < 0) miss2.push("没找到现算的月度账单 " + mTxt + " ✗（话在图例 title 里 ✓）");
     if (visTxt.indexOf(sTxt) < 0) miss2.push("没找到现算的快照持仓 " + sTxt + " ✗");
     check("场外口径文案：两个数都**现算**（月度账单 " + mTxt + " ／ 快照持仓 " + sTxt + "；写死的 −1,964 / −2,149 已清掉 ✓）",
@@ -2628,7 +2644,10 @@ check("页面无 JS 报错", errors.length === 0, errors.slice(0, 3).join(" | ")
     const T = DC.T.items || {}, held = (DC.P.hold || []).filter((x) => x.code);
     const bad = [];
     held.forEach((h) => {
-      const el = rows.find((r) => r.getAttribute("data-code") === h.code);
+      /* ⚠ 2026-12-04：588170 **先清仓、后又重新建仓** → 页面上有两条 data-code 相同的行
+         （已清仓卡 ＋ 持仓卡），find() 会命中清仓那条 → 它没有成本位/趋势属性，误报 ✗
+         → 只认同「有 data-ma200 属性」的那行（＝持仓卡的趋势行） */
+      const el = rows.find((r) => r.getAttribute("data-code") === h.code && r.hasAttribute("data-ma200"));
       if (!el) { bad.push(h.code + " 没有趋势行"); return; }
       const t = T[h.code];
       if (!t) { bad.push(h.code + " 不在 TREND 里"); return; }

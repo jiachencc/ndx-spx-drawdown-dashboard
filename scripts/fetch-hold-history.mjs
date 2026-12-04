@@ -61,13 +61,27 @@ for (const m of MAP) {
   try { px = await bars(m.code); }
   catch (e) { console.log("  ⚠ " + m.name + " 价格抓取失败：" + e.message + "（保留旧值）"); continue; }
 
+  const lastBar = px.at(-1);   /* 提前取：下面输出「已结束的段」时要用它算「若持有至今」 */
   let qty = 0, cost = 0, realized = 0, invested = 0, ti = 0;   // invested = 累计买入金额（清仓时算实现收益率的分母）
   let closedDate = null, qtyAtClose = 0, closePx = null, avgAtClose = null, lastSellRealized = null;
   const pts = [];
+  /* 已结束的「持仓段」—— 只在**清仓后又重新建仓**时才会 >1 段（588170：11-06 清仓、12-04 买回）。
+     ⚠ 一段标的可能既有历史清仓（要画虚线 ＋ 延续线）、又在持仓（要画实线）→ 两条都要出 ✓ */
+  const segs = [];
   for (const bar of px) {
     while (ti < trades.length && trades[ti].d <= bar.d) {
       const t = trades[ti], q = +t.qty || 0, c = +t.cost || 0;
-      if (/买|建仓/.test(String(t.act || ""))) { cost += q * c; qty += q; invested += q * c; }
+      if (/买|建仓/.test(String(t.act || ""))) {
+        /* ⚠ 2026-12-04：**清仓后又重新建仓**（588170：11-06 清仓、12-04 买回 6,000 份）——
+           原逻辑一条标的只有一段持有期，回放到首次清仓就 break，后面的重建仓日永远看不到 ✗
+           → 重建仓（上一段份数已归零）时把曲线**从这一段重新开始**：清空 pts、清掉 closedDate，
+             已实现收益仍留在 realized 里（清仓卡 / 虚线照旧有历史 ✓） */
+        if (qty <= 1e-6 && pts.length) {
+          segs.push({ pts: pts.slice(), closedDate, qtyAtClose, closePx, avgAtClose, realized });
+          pts.length = 0; closedDate = null; qtyAtClose = 0; closePx = null; avgAtClose = null;
+        }
+        cost += q * c; qty += q; invested += q * c;
+      }
       else if (qty > 0) {
         const avg = cost / qty, sell = Math.min(q, qty);
         if (Number.isFinite(+t.realized)) { realized += +t.realized; lastSellRealized = +t.realized; }
@@ -82,13 +96,14 @@ for (const m of MAP) {
        读者以为「收益消失了」，也接不上后面的「假设没卖」延续段。
        改为记录清仓当日的**浮盈**（份额已归零，用清仓份额 × 原摊薄成本算），曲线在此终止。 */
     else if (closedDate && pts.length) {
+      /* ⚠ 2026-12-04：原来这里 `break` —— 一只标的只回放到首次清仓就终止，
+         于是「清仓后又重新建仓」的标的在页面上永远是「已清仓」态 ✗
+         → 只在那一天记一个收尾点，不 break，让后续重建仓还能继续 ✓（永久清仓的标的后面没有买入，不会再有点） */
       if (bar.d === closedDate) pts.push([bar.d, Math.round((bar.c - avgAtClose) * qtyAtClose), 0, +avgAtClose.toFixed(4), Math.round(avgAtClose * qtyAtClose)]);
-      break;
     }
   }
   if (!pts.length) { console.log("  跳过 " + m.name + "：重建后没有持仓日"); continue; }
 
-  const lastBar = px.at(-1);
   const lastPt = pts.at(-1);
   const closed = qty <= 0 && closedDate !== null;
   /* 已实现的口径（2026-10-18 修正）：
@@ -107,6 +122,26 @@ for (const m of MAP) {
       phantom.push([bar.d, Math.round((bar.c - avgAtClose) * qtyAtClose), Math.round(qtyAtClose), +avgAtClose.toFixed(4), Math.round(avgAtClose * qtyAtClose)]);
     }
   }
+  /* ① 先把「已结束的段」逐段输出成 closed 条目（含延续线）—— 这样 588170 的 11-06 清仓
+     仍然在图上有一条虚线 ＋ 一条「若持有至今」，与 CLOSED_ETF（App 原读数，3 只）对齐 ✓ */
+  segs.forEach((sg) => {
+    const lastP = sg.pts.at(-1);
+    const ph = [];
+    if (sg.avgAtClose !== null && sg.qtyAtClose > 0) {
+      for (const bar of px) {
+        if (bar.d <= sg.closedDate) continue;
+        ph.push([bar.d, Math.round((bar.c - sg.avgAtClose) * sg.qtyAtClose), Math.round(sg.qtyAtClose), +sg.avgAtClose.toFixed(4), Math.round(sg.avgAtClose * sg.qtyAtClose)]);
+      }
+    }
+    items.push({
+      code: m.code, name: m.name, idx: m.idx,
+      first: sg.pts[0][0], last: lastP[0],
+      closed: true, closedDate: sg.closedDate, realized: Math.round(sg.realized), invested: Math.round(invested),
+      ifHeld: sg.closePx !== null ? Math.round(sg.qtyAtClose * (lastBar.c - sg.closePx)) : null,
+      qty: lastP[2], avg: lastP[3], pl: lastP[1], pts: sg.pts, phantom: ph,
+    });
+  });
+  /* ② 再输出「当前这段」（在持 → closed:false → 实线） */
   items.push({
     code: m.code, name: m.name, idx: m.idx,
     first: pts[0][0], last: lastPt[0],
