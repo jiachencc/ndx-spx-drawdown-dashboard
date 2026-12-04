@@ -3328,3 +3328,16 @@ details.bar-fold[open] > summary { margin-bottom: 2px; }
 .gate-b:active { transform: scale(.99); }
 .gate-e { min-height: 17px; margin-top: 8px; font-size: 11.5px; color: var(--red); }
 #lock-btn[hidden] { display: none; }
+
+/* ===== 「各标的累计盈亏」图例（2026-12-04 重排）=====
+   7 个可点 chip 原来一行 flex 换行 → 4 行还参差不齐 ✗
+   现在：分「在持 / 已清仓」两组，组内两列网格、数值右对齐，字号 11px ✓ */
+#hh-legend { display: block; text-align: left; }
+.hh-grp { margin: 2px 0 7px; }
+ .hh-gt { display: block; font-size: 10px; color: var(--tx3); margin-bottom: 3px; letter-spacing: .3px; white-space: nowrap; }
+.hh-gt b { color: var(--tx2); font-weight: 700; }
+
+.hh-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(142px, 1fr)); gap: 3px 10px; font-size: 11px; }
+.hh-grid > span { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.hh-grid .hh-nm { font-style: normal; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hh-grid b { margin-left: auto; font-size: 11px; }

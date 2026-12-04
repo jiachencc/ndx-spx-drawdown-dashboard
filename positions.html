@@ -3384,17 +3384,32 @@ function renderHoldHist() {
   box._geo = { W, H: H2, mL, mR, mT, mB, n: dates.length, dates };
 
   /* 图例：点击切换显隐 */
-  $("hh-legend").innerHTML = items.map((it, i) => {
+  /* ⚠ 2026-12-04（用户：「各标的累计盈亏 的 纳指ETF广发 这些可点击的选项，优化一下，太多了」）——
+     7 个 chip（4 在持 ＋ 3 已清仓）原来一行 flex 换行，名字长、数值跟在后面 → 挤成 4 行还很乱 ✗
+     → 分两组、组内**两列网格**、字号降到 11px、数值右对齐贴边；光标与透明度保持不变 ✓ */
+  $("hh-legend").innerHTML = (() => {
+    const chip = (it, i) => {
     const col = HH_COLORS[i % HH_COLORS.length], off = hhHidden.has(it.code);
     /* 图例跟随口径（2026-10-18）：收益率模式下清仓项用「已实现 ÷ 累计买入」，
        在持项用当前浮盈率 —— 否则图里是百分比、图例是金额，又要心算对照 */
+    /* ⚠ 2026-12-04：「已实现」三个字从每个清仓 chip 移到**组标题** ——
+       每个都写一遍会把名称挤成省略号（实测「港美互联网…」「中韩半导体E…」）✗ */
     const tail = it.closed
-      ? "已实现 " + (hhMode === "rate" ? ((it.realized / (it.invested || 1)) * 100).toFixed(1) + "%" : hhFmt(it.realized))
+      ? (hhMode === "rate" ? ((it.realized / (it.invested || 1)) * 100).toFixed(1) + "%" : hhFmt(it.realized))
       : hhV(hhNum(it.pts.at(-1)));
-    return '<span data-code="' + esc(it.code) + '" role="button" tabindex="0" style="cursor:pointer;opacity:' + (off ? 0.35 : 1) + '">'
-      + '<i style="border-top:2px ' + (it.closed ? "dashed" : "solid") + " " + col + '"></i>' + esc(it.name)
-      + ' <b style="font-family:var(--mono);color:' + col + '">' + tail + "</b></span>";
-  }).join("");
+      return '<span data-code="' + esc(it.code) + '" role="button" tabindex="0" style="cursor:pointer;opacity:' + (off ? 0.35 : 1) + '">'
+        + '<i style="border-top:2px ' + (it.closed ? "dashed" : "solid") + " " + col + '"></i>'
+        + '<em class="hh-nm" title="' + esc(it.name) + '">' + esc(String(it.name).replace(/ETF/g, "")) + '</em>'
+        + '<b style="font-family:var(--mono);color:' + col + '">' + tail + "</b></span>";
+    };
+    const grp = (label, list, note) => list.length
+      ? '<div class="hh-grp"><span class="hh-gt">' + label + " <b>" + list.length + "</b>"
+        + (note ? " · " + note : "") + '</span><div class="hh-grid">'
+        + list.map((it) => chip(it, items.indexOf(it))).join("") + "</div></div>"
+      : "";
+    return grp("在持", items.filter((x) => !x.closed))
+      + grp("已清仓", items.filter((x) => x.closed), "金额＝已实现");
+  })();
 
   $("hh-sum").innerHTML = "在持 <b>" + items.filter((x) => !x.closed).length + "</b> 只 · 已清仓 <b>" + items.filter((x) => x.closed).length +
     "</b> 只 · 实线＝真实浮盈；点线＝假设没卖（原份额 × 原成本）· <b>*</b> 已清仓";
