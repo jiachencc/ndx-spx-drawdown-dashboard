@@ -3337,10 +3337,16 @@ details.bar-fold[open] > summary { margin-bottom: 2px; }
  .hh-gt { display: block; font-size: 10px; color: var(--tx3); margin-bottom: 3px; letter-spacing: .3px; white-space: nowrap; }
 .hh-gt b { color: var(--tx2); font-weight: 700; }
 
-.hh-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(142px, 1fr)); gap: 3px 10px; font-size: 11px; }
+/* ⚠ 2026-12-04：列宽加**上限**（1fr → 210px）—— 桌面 1440 下原来 4 列铺满整行，
+   名称在左、数值被 margin-left:auto 推到列右缘，中间空一大截（用户：「名称和数字有点远」）✗
+   限宽后每格 ≤210px，名称与数值自然靠近；`justify-content:start` 让多余宽度留在右侧 ✓ */
+/* ⚠ 2026-12-04（第二次）：网格列宽再限也会把数值推到列右缘（210px 列里 113px 空隙）——
+   用户要的是「名称和数字靠近」，所以改成**按内容宽的流式排布**：
+   每个 chip 自己多宽就多宽、数值紧跟名称 10px，靠 flex 换行 ✓ */
+.hh-grid { display: flex; flex-wrap: wrap; gap: 4px 22px; font-size: 11px; }
 .hh-grid > span { display: flex; align-items: center; gap: 5px; min-width: 0; }
 .hh-grid .hh-nm { font-style: normal; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hh-grid b { margin-left: auto; font-size: 11px; }
+.hh-grid b { margin-left: 10px; font-size: 11px; }
 
 /* 图例色标：圆点（2026-12-04，用户「横线不好看」）
    实心＝在持、空心＝已清仓，与图上实线/虚线同义 ✓ */
