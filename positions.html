@@ -7735,7 +7735,11 @@ function holdCardHtml(row, i, ctx) {
           最老的点（5px、四成透明度）在 390px 屏上等同噪点 ✗；改后三档都是**不透明色**（30% / 60% / 100% 的绿），
           「越新越重」的读法保留、可见性不再牺牲 ✓。 */
   const isSell = (e) => /卖出|减仓|清仓/.test(String(e.act || ""));
-  const buys = (POSITIONS.log || []).filter((e) => symIdx[e.sym] === p.idx && e.cost !== undefined && !isSell(e));
+  /* ⚠ 2026-12-04：本标的若是「清仓后重新建仓」，买入密度只统计**本段**的买入 ——
+     否则山峰还显示上一段的 4.5 万 / 3 笔（用户：「52轴区间没改」）✗
+     同一指数下的其它标的（若有）不受影响 ✓ */
+  const buys = (POSITIONS.log || []).filter((e) => symIdx[e.sym] === p.idx && e.cost !== undefined && !isSell(e)
+    && (e.sym !== p.sym || !segFromDate || e.d >= segFromDate));
   const amtOf = (e) => Math.abs(e.qty) * (e.cost || 0);
   const maxAmt = Math.max.apply(null, buys.map(amtOf).concat([1]));
   const binCnt = {};
@@ -7913,7 +7917,7 @@ function holdCardHtml(row, i, ctx) {
      为什么标在中央而不是线上：线是「边界」，金额是「这一段的属性」；
        标在线上会让人以为「这个金额属于那个价位」✗
      为什么只标金额不标档位名：档位由两侧的线已经说明了，再写一遍会挤爆（每段只有 ~60px）✓ */
-  const dist = (typeof addDistOf === "function") ? addDistOf(p.code) : null;
+  const dist = (typeof addDistOf === "function") ? addDistOf(p.code, undefined, segFromDate) : null;
   const FR = ["≥ −5%", "−5 ~ −10%", "−10 ~ −15%", "−15 ~ −20%", "≤ −20%"];
   /* 5 个区间的边界（回撤 %）：从「> 0 端」往「深端」排 —— 条的左端 = 52 周低点、右端 = 0% */
   const ddLo = (lo / hi - 1) * 100;
@@ -8044,8 +8048,18 @@ function holdCardHtml(row, i, ctx) {
   /* ⚠ 2026-12-04：从 `>= 2` 放宽到 `>= 1` —— 本段只买过一笔的标的（如重建仓首日）
      原来直接不出这句话，而卡片约定「摊薄那格必须带动词」→ 门禁红 ✗
      只有一笔时「首笔 → 今」相同，会输出「成本未变」✓ 语义也对 ✓ */
-  const spanFrom = traceSeq.length >= 1 ? traceSeq[0].after : null;
-  const spanTo = traceSeq.length ? traceSeq[traceSeq.length - 1].after : null;
+  /* ⚠ 2026-12-04：本段口径下，「首笔」应是**这一段第一笔的成交价**——
+     用 costTrace().after 会带上上一段累计的摊薄成本（科创显示「首笔 1.2298 → 今 1.2298」✗ 而实际首笔 0.798） */
+  const segFirstCost = (function () {
+    if (!segFromDate) return null;
+    const e = (POSITIONS.log || []).filter((x) => x.sym === p.sym && !isSellAct(x) && x.d >= segFromDate)
+      .sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0))[0];
+    return e ? +e.cost : null;
+  })();
+  const spanFrom = (segFirstCost !== null && Number.isFinite(segFirstCost))
+    ? segFirstCost : (traceSeq.length >= 1 ? traceSeq[0].after : null);
+  /* ⚠ 本段口径：「今」直接用**当前摊薄成本** p.cost（traceSeq.after 同样会带上上一段的基数） */
+  const spanTo = segFromDate ? p.cost : (traceSeq.length ? traceSeq[traceSeq.length - 1].after : null);
   const dipDelta = (spanFrom !== null && spanTo !== null) ? spanTo - spanFrom : null;
   let kpiThird = "";
   if (sellsOf.length) {
@@ -10440,7 +10454,7 @@ function addDistBasis() {
        不能写成 `=== "now" ? "now" : "then"`（那样未设置时会落回 then ✗） */
   return (typeof window !== "undefined" && window.__addDistBasis === "then") ? "then" : "now";
 }
-function addDistOf(code, basisArg) {
+function addDistOf(code, basisArg, fromDate) {
   const ORD = ["≥ −5%", "−5 ~ −10%", "−10 ~ −15%", "−15 ~ −20%", "≤ −20%"];
   /* basisArg 用于「两套口径对比」：不传就走全局（用户当前选的那个） */
   const basis = (basisArg === "now" || basisArg === "then") ? basisArg : addDistBasis();
@@ -10455,7 +10469,11 @@ function addDistOf(code, basisArg) {
   const h = HOLD.find((x) => x.code === code);
   if (!h || keys.length < 2) return { rows: out, miss: 0, n: 0, amt: 0 };
   let miss = 0;
-  LOG.filter((e) => e.sym === h.sym && !/卖/.test(String(e.act))).forEach((e) => {
+  /* ⚠ 2026-12-04：`fromDate` 只统计该日期之后的买入 ——
+     清仓后重新建仓的标的（科创半导体）在持仓卡的「52周区间 · 买入密度」里只该显示**本段**，
+     否则那一档还挂着上一段的 4.5 万 / 3 笔（用户：「52轴区间没改」）✗
+     不传则维持全程（「加仓分布」卡仍按全程统计 ✓） */
+  LOG.filter((e) => e.sym === h.sym && !/卖/.test(String(e.act)) && (!fromDate || e.d >= fromDate)).forEach((e) => {
     const idx = keys.indexOf(String(e.d).slice(0, 7));
     if (idx < 0) { miss++; return; }
     const win = keys.slice(Math.max(0, idx - 11), idx + 1);
