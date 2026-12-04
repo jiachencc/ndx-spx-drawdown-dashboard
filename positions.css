@@ -3341,3 +3341,9 @@ details.bar-fold[open] > summary { margin-bottom: 2px; }
 .hh-grid > span { display: flex; align-items: center; gap: 5px; min-width: 0; }
 .hh-grid .hh-nm { font-style: normal; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hh-grid b { margin-left: auto; font-size: 11px; }
+
+/* 图例色标：圆点（2026-12-04，用户「横线不好看」）
+   实心＝在持、空心＝已清仓，与图上实线/虚线同义 ✓ */
+.hh-grid .hh-dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto;
+  display: inline-block; box-sizing: border-box; }
+.hh-grid .hh-dot.hollow { background: transparent; border: 2px solid; }

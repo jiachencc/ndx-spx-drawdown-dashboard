@@ -3398,7 +3398,11 @@ function renderHoldHist() {
       ? (hhMode === "rate" ? ((it.realized / (it.invested || 1)) * 100).toFixed(1) + "%" : hhFmt(it.realized))
       : hhV(hhNum(it.pts.at(-1)));
       return '<span data-code="' + esc(it.code) + '" role="button" tabindex="0" style="cursor:pointer;opacity:' + (off ? 0.35 : 1) + '">'
-        + '<i style="border-top:2px ' + (it.closed ? "dashed" : "solid") + " " + col + '"></i>'
+        /* ⚠ 2026-12-04：小横线 → **圆点**（用户：「横线不好看」）——
+           实心点＝在持、空心点＝已清仓（与图上实线/虚线的语义一致）；
+           用 span 而不是 i，避开 `.trend-legend i` 那套横线样式 ✓ */
+        + '<span class="hh-dot' + (it.closed ? " hollow" : "") + '" style="'
+        + (it.closed ? "border-color:" + col : "background:" + col) + '"></span>'
         + '<em class="hh-nm" title="' + esc(it.name) + '">' + esc(String(it.name).replace(/ETF/g, "")) + '</em>'
         + '<b style="font-family:var(--mono);color:' + col + '">' + tail + "</b></span>";
     };
