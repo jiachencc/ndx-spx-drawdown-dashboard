@@ -7918,12 +7918,29 @@ function holdCardHtml(row, i, ctx) {
   const ddLo = (lo / hi - 1) * 100;
   const edges = [ddLo].concat([-20, -15, -10, -5].filter((d) => d > ddLo)).concat([0]);
   const xOfDd = (dd) => Math.max(0, Math.min(100, ((dd - ddLo) / (0 - ddLo)) * 100));
+  /* ⚠ 2026-12-04（用户：「52周区间 X轴指标到 −20%？可以都多加几个段，方便看」）——
+     −20% 以下那 2/3 的条原来是空白（科创的区间低点 −68%，只有 4 条线全挤在右侧）✗
+     → 在 −20% 更深处每隔 10% 补一条**参考刻度**（更细、更淡、不参与分档）：
+       分档仍是加仓阶梯的 5 档（那是策略定义，不能随便加），刻度只是让左侧可读 ✓ */
+  const extraTicks = (() => {
+    const out = [];
+    for (let dd = -30; dd > ddLo + 6; dd -= 10) out.push(dd);
+    return out;
+  })();
   const lvLines = edges.slice(1, -1).map((dd) => {
     const lf = xOfDd(dd);
     if (!(lf > 4 && lf < 96)) return "";
     const pv = hi * (1 + dd / 100);
     return '<span class="bar-lv" style="left:' + lf.toFixed(1) + '%" title="相对 52 周最高 '
       + hi + ' 回撤 ' + dd + '%（价格 ' + pv.toFixed(3) + '）">'
+      + '<i>' + String(dd).replace("-", "−") + '%</i></span>';
+  }).join("");
+  const tickLines = extraTicks.map((dd) => {
+    const lf = xOfDd(dd);
+    if (!(lf > 3 && lf < 97)) return "";
+    const pv = hi * (1 + dd / 100);
+    return '<span class="bar-lv bar-lv-tick" style="left:' + lf.toFixed(1) + '%" title="参考刻度：相对 52 周最高 '
+      + hi + ' 回撤 ' + dd + '%（价格 ' + pv.toFixed(3) + '）—— 只是坐标参考，不是加仓档位">'
       + '<i>' + String(dd).replace("-", "−") + '%</i></span>';
   }).join("");
   /* 每段的中央位置：edges[i] ~ edges[i+1]，取中点 */
@@ -8156,7 +8173,7 @@ function holdCardHtml(row, i, ctx) {
          档位线用虚线 + 条内小字（8px、半透明），既不抢山峰、又让「这笔买在 −12%」可直接读 ✓
          ⚠ 落在可视区外的档位（该只跌得没那么深时）不画，避免贴着边缘误导 */
       '<div class="bar-track pops">' +
-        lvLines + seg +
+        lvLines + tickLines + seg +
         /* ⚠ 2026-11-24 删掉 .bar-end（用户：「最右边的黄的是最高值，x轴已经能代表了对吧」）——
            完全对：它标的是「52 周最高价」，而条的右端本身就是那个位置，
            下方标签也写着 `1.769 · 0%`，这个黄色竖条是第三遍重复 ✗

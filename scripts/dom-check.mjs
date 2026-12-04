@@ -359,7 +359,9 @@ check("汇总卡当日副标只留快照日期（不再重述来源与推导 ✗
     }
     /* ⚠ 2026-11-24：轴从「52 周分位」改成「相对 52 周高的回撤」→ 3 条分位刻度换成 4 条加仓档位线
        （−5/−10/−15/−20）。落到可视区外的档位不画（该只跌得没那么深时），故只校验「≥1 条且 ≤4 条」✓ */
-    const lvN = card.querySelectorAll(".bar-lv").length;
+    /* ⚠ 2026-12-04：只数**加仓档位线**（.bar-lv 但不带 .bar-lv-tick）——
+       区间很深的标的（科创 −68%）现在会补几条参考刻度，它们是坐标、不是档位 ✗ */
+    const lvN = card.querySelectorAll(".bar-lv:not(.bar-lv-tick)").length;
     if (lvN < 1 || lvN > 4) tickBad.push(sym + " " + lvN + " 条档位线（应 1~4）");
     /* ⚠ 形状用 **getComputedStyle** 读，不能用 getBoundingClientRect —— 本文件跑在 jsdom 里，
        没有布局引擎，rect 恒为 0×0 ✗（2026-10-16 首次写这条时正是这样误报了三张卡）。
@@ -380,7 +382,8 @@ check("汇总卡当日副标只留快照日期（不再重述来源与推导 ✗
     if (lgN !== wantLg) legendBad.push(sym + " 图例 " + lgN + " 项（应 " + wantLg + "：区间" + (buys.length ? "＋买入" : "") + (sells.length ? "＋卖出" : "") + "）");
   });
   check("场内位置条：绿点直径极差 ≥ " + MIN_DOT_SPAN + "px（金额编码真的有分辨率）", thin.length === 0, thin.join("；") || "各卡极差都够 ✓");
-  check("场内位置条：每张卡 1~4 条加仓档位线（−5/−10/−15/−20，回撤轴）", tickBad.length === 0, tickBad.join("；") || "全部 ✓");
+  check("场内位置条：每张卡 1~4 条**加仓档位线**（−5/−10/−15/−20，回撤轴；参考刻度不算）",
+    tickBad.length === 0, tickBad.join("；") || "全部 ✓");
   check("场内位置条：成本＝圆 · 现价＝竖线（形状可区分，不只靠颜色）", shapeBad.length === 0, shapeBad.join("；") || "形状区分 ✓");
   check("场内位置条：图例按需渲染（无卖出点则不出现「卖出」）", legendBad.length === 0, legendBad.join("；") || "图例项 ≡ 数据 ✓");
 }

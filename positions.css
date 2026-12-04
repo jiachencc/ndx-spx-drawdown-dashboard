@@ -3181,6 +3181,10 @@
    ══════════════════════════════════════════════════════════════════════════ */
 .bar-lv { position: absolute; top: 0; bottom: 0; width: 0; z-index: 1;
   border-left: 1px dashed rgba(147,163,187,.5); pointer-events: none; }
+/* 参考刻度（2026-12-04）：比加仓档位线更细、更淡 —— 只解决「−20% 以下一片空白」的可读性，
+   不参与分档（分档仍是加仓阶梯的 5 档）✓ */
+.bar-lv-tick { border-left-style: dotted; border-left-color: rgba(147,163,187,.28); }
+.bar-lv-tick > i { opacity: .5; font-size: 9px; }
 /* ⚠ 档位标签放到**条下方**（2026-11-24）：放条内时，纳指的 −10% 档正好落在现价与成本之间，
    被成本圆 / 现价竖线盖住 ✗ —— 挪到条下方那一行（与两端价同一行、但位置错开不冲突）✓ */
 .bar-lv > i { position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
