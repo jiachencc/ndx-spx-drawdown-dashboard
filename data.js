@@ -8,7 +8,7 @@
 /* ================= 数据模型 ================= */
 const DEFAULT = {
   date: "2026-12-04",
-  intraday: false, // AUTO：美股 2026-12-04 收盘（2026-12-05T17:54Z 抓取）
+  intraday: false, // AUTO：美股 2026-12-04 收盘（2026-12-05T20:23Z 抓取）
   ndx:   { close: 26895.39, ath: 31361.37, athDate: "2026-10-06", days: 42, chg: -2.59, ma50: 28702.89, ma200: 28161.83, rsi: 43.6, low52: 22841.42, high52: 31361.37, prevYr: 25249.849609375, ddYtd: -19.8 },
   spx:   { close: 7297.07, ath: 7844.52, athDate: "2026-10-06", days: 42, chg: -1.47, ma50: 7560.99, ma200: 7367.26, rsi: 40.3, low52: 6316.91, high52: 7844.52, prevYr: 6845.5, ddYtd: -11.6 },
   /* ⚠ 2026-09-29 合并说明：vix / tnx 取的是 **CI（05:47 定时任务）用 Yahoo 抓到的 09-28 值**，
@@ -77,7 +77,7 @@ const DEFAULT = {
   epsGrowth: 8, // MANUAL：盈利增速预期，无免费源，人工维护
   /* ⚠ 2026-11-13 合并：`us` 取**远端 11-12**（CI 昨晚抓到了美股 11-12 收盘，比本机的 11-11 新 ✓）；
      `local` 取本机时刻（这次按截图录入了场内三笔与对账单） */
-  asOf: { us: "2026-12-04", et: "16:00 EST", local: "2026-12-06 01:54:47" },   // 11-27 是感恩节次日**半天市**（13:00 EST 收盘），不是 16:00 ✓
+  asOf: { us: "2026-12-04", et: "16:00 EST", local: "2026-12-06 04:23:07" },   // 11-27 是感恩节次日**半天市**（13:00 EST 收盘），不是 16:00 ✓
   macroAsOf: null, // AUTO：宏观随当日收盘已同步
   thresholds: { t1: -5, t2: -15, t3: -25, t4: -35 }
 };
@@ -15700,115 +15700,113 @@ const SOURCE_META = {
   "ndx": {
     "asOf": "2026-12-04",
     "source": "Yahoo ^NDX",
-    "fetchedAt": "2026-12-05T17:54:47.026Z",
+    "fetchedAt": "2026-12-05T20:23:07.453Z",
     "status": "ok",
     "methodology": "10y available high; 52w intraday range; simple-window RSI14"
   },
   "spx": {
     "asOf": "2026-12-04",
     "source": "Yahoo ^GSPC",
-    "fetchedAt": "2026-12-05T17:54:47.026Z",
+    "fetchedAt": "2026-12-05T20:23:07.453Z",
     "status": "ok",
     "methodology": "10y available high; 52w intraday range; simple-window RSI14"
   },
   "monthly": {
     "asOf": "2026-12-04",
     "source": "NDX/SPX close-to-close aggregation",
-    "fetchedAt": "2026-12-05T17:54:47.026Z",
+    "fetchedAt": "2026-12-05T20:23:07.453Z",
     "status": "ok"
   },
   "vix": {
     "asOf": "2026-12-04",
     "source": "CBOE VIX_History.csv (official)",
-    "fetchedAt": "2026-12-05T17:54:47.026Z",
+    "fetchedAt": "2026-12-05T20:23:07.453Z",
     "status": "ok"
   },
   "tnx": {
     "asOf": "2026-12-04",
     "source": "Yahoo ^TNX",
-    "fetchedAt": "2026-12-05T17:54:47.026Z",
+    "fetchedAt": "2026-12-05T20:23:07.453Z",
     "status": "ok"
   },
   "fx": {
     "asOf": "2026-12-04",
     "source": "Frankfurter",
-    "fetchedAt": "2026-12-05T17:54:47.026Z",
+    "fetchedAt": "2026-12-05T20:23:07.453Z",
     "status": "ok"
   },
   "tnx2": {
     "asOf": "2026-12-03",
     "source": "US Treasury par yield curve (US government work)",
-    "fetchedAt": "2026-12-05T17:54:47.026Z",
+    "fetchedAt": "2026-12-05T20:23:07.453Z",
     "status": "ok"
   },
   "peFwd": {
     "asOf": "2026-12-04",
     "source": "History of Market sp500 (forwardOwn 序列)",
-    "fetchedAt": "2026-12-05T17:54:47.026Z",
+    "fetchedAt": "2026-12-05T20:23:07.453Z",
     "status": "ok"
   },
   "peTtm": {
     "asOf": "2026-12-05",
     "source": "History of Market sp500 (trailing 序列)",
-    "fetchedAt": "2026-12-05T17:54:47.026Z",
+    "fetchedAt": "2026-12-05T20:23:07.453Z",
     "status": "ok"
   },
   "pePct": {
     "asOf": "2026-12-04",
     "source": "History of Market sp500",
-    "fetchedAt": "2026-12-05T17:54:47.026Z",
+    "fetchedAt": "2026-12-05T20:23:07.453Z",
     "status": "ok"
   },
   "ndxPeFwd": {
     "asOf": "2026-12-04",
     "source": "History of Market ndx (forwardOwn 序列)",
-    "fetchedAt": "2026-12-05T17:54:47.026Z",
+    "fetchedAt": "2026-12-05T20:23:07.453Z",
     "status": "ok"
   },
   "ndxPePct": {
     "asOf": "2026-12-04",
     "source": "History of Market ndx",
-    "fetchedAt": "2026-12-05T17:54:47.026Z",
+    "fetchedAt": "2026-12-05T20:23:07.453Z",
     "status": "ok"
   },
   "cape": {
     "asOf": "2026-12-04",
     "source": "History of Market sp500 (CAPE series, CC BY 4.0)",
-    "fetchedAt": "2026-12-05T17:54:47.026Z",
+    "fetchedAt": "2026-12-05T20:23:07.453Z",
     "status": "ok"
   },
   "putcall": {
     "asOf": "2026-12-04",
     "source": "CBOE total put/call",
-    "fetchedAt": "2026-12-05T17:54:47.026Z",
+    "fetchedAt": "2026-12-05T20:23:07.453Z",
     "status": "ok"
   },
   "etfNdx": {
     "asOf": "2026-12-04",
     "source": "Tencent sz159941 qfq (latest price)",
-    "fetchedAt": "2026-12-05T17:54:47.026Z",
+    "fetchedAt": "2026-12-05T20:23:07.453Z",
     "status": "ok"
   },
   "premium:159941": {
     "asOf": "2026-12-03",
     "source": "Eastmoney NAV + Tencent price",
-    "fetchedAt": "2026-12-04T20:43:47.351Z",
-    "status": "retained",
+    "fetchedAt": "2026-12-05T20:23:07.453Z",
+    "status": "ok",
     "priceDate": "2026-12-04",
-    "basis": "asynchronous price/NAV ratio, not contemporaneous premium",
-    "attemptedAt": "2026-12-05T17:54:47.026Z",
-    "error": "fetch failed"
+    "basis": "asynchronous price/NAV ratio, not contemporaneous premium"
   },
   "hkus": {
     "asOf": "2026-12-04",
     "source": "Tencent sz160644 qfq (latest price)",
-    "fetchedAt": "2026-12-05T17:54:47.026Z",
+    "fetchedAt": "2026-12-05T20:23:07.453Z",
     "status": "ok"
   },
   "premium:160644": {
     "asOf": "2026-12-03",
     "source": "Eastmoney NAV + Tencent price",
-    "fetchedAt": "2026-12-05T17:54:47.026Z",
+    "fetchedAt": "2026-12-05T20:23:07.453Z",
     "status": "ok",
     "priceDate": "2026-12-04",
     "basis": "asynchronous price/NAV ratio, not contemporaneous premium"
@@ -15816,13 +15814,13 @@ const SOURCE_META = {
   "kr": {
     "asOf": "2026-12-04",
     "source": "Tencent sh513310 qfq (latest price)",
-    "fetchedAt": "2026-12-05T17:54:47.026Z",
+    "fetchedAt": "2026-12-05T20:23:07.453Z",
     "status": "ok"
   },
   "premium:513310": {
     "asOf": "2026-12-04",
     "source": "Eastmoney NAV + Tencent price",
-    "fetchedAt": "2026-12-05T17:54:47.026Z",
+    "fetchedAt": "2026-12-05T20:23:07.453Z",
     "status": "ok",
     "priceDate": "2026-12-04",
     "basis": "asynchronous price/NAV ratio, not contemporaneous premium"
@@ -15830,13 +15828,13 @@ const SOURCE_META = {
   "etfSpx": {
     "asOf": "2026-12-04",
     "source": "Tencent sh513650 qfq (latest price)",
-    "fetchedAt": "2026-12-05T17:54:47.026Z",
+    "fetchedAt": "2026-12-05T20:23:07.453Z",
     "status": "ok"
   },
   "premium:513650": {
     "asOf": "2026-12-03",
     "source": "Eastmoney NAV + Tencent price",
-    "fetchedAt": "2026-12-05T17:54:47.026Z",
+    "fetchedAt": "2026-12-05T20:23:07.453Z",
     "status": "ok",
     "priceDate": "2026-12-04",
     "basis": "asynchronous price/NAV ratio, not contemporaneous premium"
@@ -15844,13 +15842,13 @@ const SOURCE_META = {
   "n225": {
     "asOf": "2026-12-04",
     "source": "Tencent sh513880 qfq (latest price)",
-    "fetchedAt": "2026-12-05T17:54:47.026Z",
+    "fetchedAt": "2026-12-05T20:23:07.453Z",
     "status": "ok"
   },
   "premium:513880": {
     "asOf": "2026-12-04",
     "source": "Eastmoney NAV + Tencent price",
-    "fetchedAt": "2026-12-05T17:54:47.026Z",
+    "fetchedAt": "2026-12-05T20:23:07.453Z",
     "status": "ok",
     "priceDate": "2026-12-04",
     "basis": "asynchronous price/NAV ratio, not contemporaneous premium"
@@ -15858,7 +15856,7 @@ const SOURCE_META = {
   "crosscheck": {
     "asOf": "2026-12-04",
     "source": "Sina gb_$ndx / gb_$inx + CBOE SPX_History.csv",
-    "fetchedAt": "2026-12-05T17:54:47.026Z",
+    "fetchedAt": "2026-12-05T20:23:07.453Z",
     "status": "ok",
     "deltaPct": 0,
     "compared": "NDX(Sina) 0.00%, SPX(Sina) 0.00%, SPX(CBOE) 0.00%"
@@ -15871,10 +15869,8 @@ const SOURCE_META = {
   "nikkei": {
     "asOf": "2026-12-04",
     "source": "Eastmoney 100.N225",
-    "fetchedAt": "2026-12-05T03:08:15.015Z",
-    "status": "retained",
-    "attemptedAt": "2026-12-05T17:54:47.026Z",
-    "error": "fetch failed"
+    "fetchedAt": "2026-12-05T20:23:07.453Z",
+    "status": "ok"
   }
 };
 /* AUTO_META_END */

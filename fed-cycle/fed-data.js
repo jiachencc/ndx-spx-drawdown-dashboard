@@ -1,6 +1,6 @@
 /* 由 scripts/build.mjs 生成，请勿手改。数据源与口径见 scripts/fetch.mjs 与页面「数据与口径」面板。 */
 const META = {
- "builtAt": "2026-12-05 17:55:19",
+ "builtAt": "2026-12-05 20:23:35",
  "source": {
   "spx": {
    "name": "History of Market",
