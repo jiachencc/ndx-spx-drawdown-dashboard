@@ -9893,21 +9893,31 @@ function posLogHtml(p, r, pl) {
            · 数值塞进**当前那一段**里（「中性 45」「中位 63%」），一眼一对 ✓
          ⚠ 均线段内不放数值：那一段的"值"是价格，写进去会被读成区间边界 ✗
            价格与两条均线仍在小字里 ✓ */
-      const segOf = (cur, list, val) => '<span class="tr-seg">' + list.map((x, k2) =>
+      /* ⚠ 2026-12-05 第五版（用户：「MA50 … · 现价 …」与「区间 1.244~1.769」也可以到段落中间）——
+         两行小字全部并进段内，卡片少 2 行、不用上下对读 ✓
+         每段带的数字含义固定：**两端段＝该档的边界值，当前段＝当前值** */
+      const fmtN = (v) => Number.isFinite(v) ? String(v) : "—";
+      const segOf = (cur, list, vals) => '<span class="tr-seg">' + list.map((x, k2) =>
         '<i' + (k2 === cur ? ' class="on"' : "") + '>' + x
-        + (k2 === cur && val ? '<b>' + val + "</b>" : "") + "</i>").join("") + "</span>";
+        + (vals[k2] ? '<b>' + vals[k2] + "</b>" : "") + "</i>").join("") + "</span>";
       const maZone = (t.aboveMa50 && t.aboveMa200) ? 2 : (!t.aboveMa50 && !t.aboveMa200) ? 0 : 1;
       const rsiZone = t.rsi14 === null ? 1 : (t.rsi14 <= 35 ? 0 : t.rsi14 >= 70 ? 2 : 1);
       const posZone = t.pos52 < CONFIG.TIER_LOW ? 0 : t.pos52 > CONFIG.TIER_HIGH ? 2 : 1;
       const trendHtml = '<div class="tr-row">'
-        + '<span class="tr-c"><em>均线</em>' + segOf(maZone, ["MA200 下", "两条之间", "MA50 上"], null)
-          + '<s class="tr-sub">MA50 ' + (Number.isFinite(t.ma50) ? t.ma50 : "—")
-            + " · MA200 " + (Number.isFinite(t.ma200) ? t.ma200 : "—")
-            + " · 现价 " + t.px + "</s></span>"
-        + '<span class="tr-c"><em>RSI</em>' + segOf(rsiZone, ["超卖 ≤35", "中性", "超买 ≥70"], t.rsi14 === null ? "—" : t.rsi14)
+        + '<span class="tr-c"><em>均线</em>'
+          + segOf(maZone, ["MA200 下", "两条之间", "MA50 上"],
+              [fmtN(t.ma200), maZone === 1 ? fmtN(t.px) : "", fmtN(t.ma50)])
           + "</span>"
-        + '<span class="tr-c"><em>52周</em>' + segOf(posZone, ["低位", "中位", "高位"], t.pos52 + "%")
-          + '<s class="tr-sub">区间 ' + t.pos52Lo + " ~ " + t.pos52Hi + "</s></span>"
+        + '<span class="tr-c"><em>RSI</em>'
+          + segOf(rsiZone, ["超卖 ≤35", "中性", "超买 ≥70"],
+              [rsiZone === 0 ? fmtN(t.rsi14) : "", rsiZone === 1 ? fmtN(t.rsi14) : "", rsiZone === 2 ? fmtN(t.rsi14) : ""])
+          + "</span>"
+        + '<span class="tr-c"><em>52周</em>'
+          + segOf(posZone, ["低位", "中位", "高位"],
+              [fmtN(t.pos52Lo) + (posZone === 0 ? " · " + t.pos52 + "%" : ""),
+               posZone === 1 ? t.pos52 + "%" : "",
+               fmtN(t.pos52Hi) + (posZone === 2 ? " · " + t.pos52 + "%" : "")])
+          + "</span>"
         + "</div>";
       const txt = "趋势  MA200 " + (t.aboveMa200 ? "上方" : "下方")
         + " · MA50 " + (t.aboveMa50 ? "上方" : "下方")
