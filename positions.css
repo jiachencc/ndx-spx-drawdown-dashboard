@@ -3376,11 +3376,14 @@ details.bar-fold[open] > summary { margin-bottom: 2px; }
    原来一行四段文字要心算「在均线上方还是下方、RSI 算高还是低」✗ → 图形直接读 ✓
    文字保留为 sr-only 副本（屏幕阅读器 + 既有断言用） */
 .pos-trend { display: block; }
-.tr-row { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-size: 10.5px; }
-.tr-c { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+/* ⚠ 2026-12-05 第二版（用户：「平时在手机看，看不到提示」）：
+   手机没有悬停 → 三个小图改成**竖排三行、条拉满宽度、数值常显**，
+   并把原来只藏在 title 里的 MA 值 / RSI 区间说明写进正文 ✓ */
+.tr-row { display: flex; flex-direction: column; gap: 5px; font-size: 10.5px; }
+.tr-c { display: flex; align-items: center; gap: 6px; min-width: 0; width: 100%; flex-wrap: wrap; }
 .tr-c > em { font-style: normal; color: var(--tx3); font-size: 10px; }
 .tr-c > b { font-family: var(--mono); font-weight: 400; color: var(--tx2); white-space: nowrap; font-size: 10.5px; }
-.tr-bar { position: relative; display: inline-block; width: 58px; height: 6px; border-radius: 3px;
+.tr-bar { position: relative; display: block; flex: 1 1 auto; min-width: 60px; height: 8px; border-radius: 4px;
   background: color-mix(in srgb, var(--tx) 10%, transparent); }
 .tr-tick { position: absolute; top: -2px; bottom: -2px; width: 1.5px; border-radius: 1px; }
 .tr-tick.m200 { background: var(--yellow); }
@@ -3390,3 +3393,8 @@ details.bar-fold[open] > summary { margin-bottom: 2px; }
   border-radius: 50%; background: var(--tx); box-shadow: 0 0 0 1px var(--surface-1, #111); }
 .tr-now.rsi { background: var(--cyan); }
 .tr-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* 第二行小字（MA 实际值 / RSI 区间说明）—— 手机不悬停也能读全 */
+.tr-c > .tr-sub { flex: 1 1 100%; font-style: normal; font-size: 9.5px; color: var(--tx3);
+  font-family: var(--mono); letter-spacing: 0; text-align: left; text-decoration: none;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -9888,12 +9888,15 @@ function posLogHtml(p, r, pl) {
             + '<i class="tr-now" style="left:' + maX(t.px).toFixed(1) + '%" title="现价 ' + t.px + '"></i>'
           + "</span>"
           /* ⚠ 用「上/下」不用 ↑↓ —— 箭头会被读成"涨跌"，而这里说的是"价在均线上方/下方" ✗ */
-          + '<b>' + (t.aboveMa200 ? "200上" : "200下") + " " + (t.aboveMa50 ? "50上" : "50下") + "</b></span>"
+          + '<b>' + (t.aboveMa200 ? "200上" : "200下") + " " + (t.aboveMa50 ? "50上" : "50下") + "</b>"
+          + '<s class="tr-sub">MA50 ' + (Number.isFinite(t.ma50) ? t.ma50 : "—")
+            + " · MA200 " + (Number.isFinite(t.ma200) ? t.ma200 : "—")
+            + " · 现价 " + t.px + "</s></span>"
         + '<span class="tr-c tr-c-rsi"><em>RSI</em>'
           + '<span class="tr-bar" title="RSI14：50 中性 · ≤35 超卖 · ≥70 超买（简单窗口）">'
             + '<i class="tr-zone" style="left:35%;width:35%"></i>'
             + '<i class="tr-now rsi" style="left:' + rsiX(t.rsi14).toFixed(1) + '%"></i></span>'
-          + "<b>" + rsiTxt + "</b></span>"
+          + "<b>" + rsiTxt + '</b><s class="tr-sub">30 以下超卖 · 70 以上超买</s></span>'
         + '<span class="tr-c tr-c-pos"><em>52周</em>'
           + '<span class="tr-bar" title="现价在 52 周区间 ' + t.pos52Lo + "~" + t.pos52Hi + ' 里的位置（与水位梯同尺）">'
             + '<i class="tr-now" style="left:' + Math.max(0, Math.min(100, t.pos52)) + '%"></i></span>'
