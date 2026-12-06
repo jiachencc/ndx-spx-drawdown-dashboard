@@ -9887,21 +9887,26 @@ function posLogHtml(p, r, pl) {
       /* ⚠ 2026-12-05（用户：「趋势我更倾向于加仓阶梯的呈现方式，能一样看出到哪个区间了」）——
          把「滑条」换成**分段阶梯**：每段一个区间、当前那段高亮，和加仓阶梯同一套读法
          （阶梯看「第 3/6 档」，这里看「落在哪一段」）✓ */
-      const segOf = (cur, list) => '<span class="tr-seg">' + list.map((x, k2) =>
-        '<i' + (k2 === cur ? ' class="on"' : "") + '>' + x + "</i>").join("") + "</span>";
+      /* ⚠ 2026-12-05 第四版（用户：「去掉右侧的 200上 50下 —— 三段高亮本身已经说明了」＋
+         「把数值移到段落中间」）→ 两件一起做：
+           · 右边那个 `<b>` 全部去掉（重复）
+           · 数值塞进**当前那一段**里（「中性 45」「中位 63%」），一眼一对 ✓
+         ⚠ 均线段内不放数值：那一段的"值"是价格，写进去会被读成区间边界 ✗
+           价格与两条均线仍在小字里 ✓ */
+      const segOf = (cur, list, val) => '<span class="tr-seg">' + list.map((x, k2) =>
+        '<i' + (k2 === cur ? ' class="on"' : "") + '>' + x
+        + (k2 === cur && val ? '<b>' + val + "</b>" : "") + "</i>").join("") + "</span>";
       const maZone = (t.aboveMa50 && t.aboveMa200) ? 2 : (!t.aboveMa50 && !t.aboveMa200) ? 0 : 1;
       const rsiZone = t.rsi14 === null ? 1 : (t.rsi14 <= 35 ? 0 : t.rsi14 >= 70 ? 2 : 1);
       const posZone = t.pos52 < CONFIG.TIER_LOW ? 0 : t.pos52 > CONFIG.TIER_HIGH ? 2 : 1;
       const trendHtml = '<div class="tr-row">'
-        + '<span class="tr-c"><em>均线</em>' + segOf(maZone, ["MA200 下", "两条之间", "MA50 上"])
-          + '<b>' + (t.aboveMa200 ? "200上" : "200下") + " " + (t.aboveMa50 ? "50上" : "50下") + "</b>"
+        + '<span class="tr-c"><em>均线</em>' + segOf(maZone, ["MA200 下", "两条之间", "MA50 上"], null)
           + '<s class="tr-sub">MA50 ' + (Number.isFinite(t.ma50) ? t.ma50 : "—")
             + " · MA200 " + (Number.isFinite(t.ma200) ? t.ma200 : "—")
             + " · 现价 " + t.px + "</s></span>"
-        + '<span class="tr-c"><em>RSI</em>' + segOf(rsiZone, ["超卖 ≤35", "中性", "超买 ≥70"])
-          + "<b>" + rsiTxt + "</b></span>"
-        + '<span class="tr-c"><em>52周</em>' + segOf(posZone, ["低位", "中位", "高位"])
-          + "<b>" + t.pos52 + " 分位</b>"
+        + '<span class="tr-c"><em>RSI</em>' + segOf(rsiZone, ["超卖 ≤35", "中性", "超买 ≥70"], t.rsi14 === null ? "—" : t.rsi14)
+          + "</span>"
+        + '<span class="tr-c"><em>52周</em>' + segOf(posZone, ["低位", "中位", "高位"], t.pos52 + "%")
           + '<s class="tr-sub">区间 ' + t.pos52Lo + " ~ " + t.pos52Hi + "</s></span>"
         + "</div>";
       const txt = "趋势  MA200 " + (t.aboveMa200 ? "上方" : "下方")

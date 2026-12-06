@@ -3407,3 +3407,6 @@ details.bar-fold[open] > summary { margin-bottom: 2px; }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tr-seg > i.on { background: rgba(91,163,255,.16); border-color: rgba(91,163,255,.55);
   color: var(--tx); font-weight: 600; }
+/* 数值塞进当前段（2026-12-05 第四版）——右侧那个重复的 <b> 已删 */
+.tr-seg > i > b { font-family: var(--mono); font-weight: 700; margin-left: 4px;
+  color: var(--tx); font-feature-settings: "tnum"; }
