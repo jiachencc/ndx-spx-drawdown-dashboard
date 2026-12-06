@@ -3380,8 +3380,12 @@ details.bar-fold[open] > summary { margin-bottom: 2px; }
    手机没有悬停 → 三个小图改成**竖排三行、条拉满宽度、数值常显**，
    并把原来只藏在 title 里的 MA 值 / RSI 区间说明写进正文 ✓ */
 .tr-row { display: flex; flex-direction: column; gap: 5px; font-size: 10.5px; }
-.tr-c { display: flex; align-items: center; gap: 6px; min-width: 0; width: 100%; flex-wrap: wrap; }
-.tr-c > em { font-style: normal; color: var(--tx3); font-size: 10px; }
+/* ⚠ 2026-12-05：从 flex 改 **grid**（标签列固定 32px）——
+   「均线 / RSI / 52周」三个标签宽度不同，flex 下每行的段起点会错位 ✗
+   grid 让三行的段左右边缘严格对齐，数字也就能上下对读 ✓ */
+.tr-c { display: grid; grid-template-columns: 32px minmax(0, 1fr); align-items: center;
+  gap: 6px; min-width: 0; width: 100%; }
+.tr-c > em { font-style: normal; color: var(--tx3); font-size: 10px; white-space: nowrap; }
 .tr-c > b { font-family: var(--mono); font-weight: 400; color: var(--tx2); white-space: nowrap; font-size: 10.5px; }
 .tr-bar { position: relative; display: block; flex: 1 1 auto; min-width: 60px; height: 8px; border-radius: 4px;
   background: color-mix(in srgb, var(--tx) 10%, transparent); }
@@ -3401,8 +3405,9 @@ details.bar-fold[open] > summary { margin-bottom: 2px; }
 
 /* 趋势行「分段阶梯」（2026-12-05 第三版，用户要加仓阶梯那种读法）：
    每行三段区间，当前那段实心高亮 —— 看「落在哪一段」，不用在滑条上找点 ✓ */
-.tr-seg { display: flex; flex: 1 1 auto; gap: 2px; min-width: 0; }
+.tr-seg { display: flex; gap: 2px; min-width: 0; }
 .tr-seg > i { flex: 1 1 0; min-width: 0; text-align: center; font-style: normal; font-size: 9.5px;
+  font-variant-numeric: tabular-nums;
   padding: 2px 0; border: 1px solid var(--line-soft); border-radius: 3px; color: var(--tx3);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tr-seg > i.on { background: rgba(91,163,255,.16); border-color: rgba(91,163,255,.55);
