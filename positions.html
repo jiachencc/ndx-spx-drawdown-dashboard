@@ -3297,7 +3297,12 @@ function renderHoldHist() {
     }
   }
 
-  const items = H.items;
+  /* ⚠ 2026-12-05（用户：「科创半导体 11 月的已经清仓了，不用体现在 X 轴上」）——
+     同一只标的**现在又在持**时，它的「已清仓段」不再画到时间轴上 ——
+     那条线在 X 轴上占着 11 月那一段，读者会以为现在还持有✗
+     历史没有丢：清仓卡里有它的 −2,586（App 原读数），只是不在图上再画一遍 ✓ */
+  const heldNow = new Set(((typeof POSITIONS !== "undefined" && POSITIONS.hold) || []).map((h) => h.code));
+  const items = (H.items || []).filter((it) => !(it.closed && heldNow.has(it.code)));
   /* ⚠ 2026-11-09 修：读数格原来硬编码读 HOLD_HIST ✗ 切到「场外」后它仍显示**场内**的浮盈，
      还带上了场内才有的「已清仓 *」标记（用户实测：华安A 显示 −28,032，实际 −392）✗
      → 把当前数据源挂到 box 上，readout 用它 ✓（也避免每次 pointermove 重建场外数据）*/
@@ -10689,7 +10694,11 @@ function addDistOf(code, basisArg, fromDate) {
      清仓后重新建仓的标的（科创半导体）在持仓卡的「52周区间 · 买入密度」里只该显示**本段**，
      否则那一档还挂着上一段的 4.5 万 / 3 笔（用户：「52轴区间没改」）✗
      不传则维持全程（「加仓分布」卡仍按全程统计 ✓） */
-  LOG.filter((e) => e.sym === h.sym && !/卖/.test(String(e.act)) && (!fromDate || e.d >= fromDate)).forEach((e) => {
+  /* ⚠ 2026-12-05（用户：「科创半导体 11 月的已经清仓了，不用体现在 X 轴上」）——
+     `fromDate` 不传时**也按本段**（segStartOf2）：已清仓那一段的钱不该算进
+     「我的钱加在哪一档」——那是历史，不是现在的持仓结构 ✗ */
+  const segFrom = fromDate || (typeof segStartOf2 === "function" ? segStartOf2(h.sym) : null);
+  LOG.filter((e) => e.sym === h.sym && !/卖/.test(String(e.act)) && (!segFrom || e.d >= segFrom)).forEach((e) => {
     const idx = keys.indexOf(String(e.d).slice(0, 7));
     if (idx < 0) { miss++; return; }
     const win = keys.slice(Math.max(0, idx - 11), idx + 1);

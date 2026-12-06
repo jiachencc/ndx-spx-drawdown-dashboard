@@ -848,8 +848,14 @@ check("配置图现金 = 最新快照 " + money(snapCash), near(allocText, snapC
     const nClosed = (() => {
       try {
         const c3 = vm.createContext({});
-        vm.runInContext(readFileSync(path.join(root, "data.js"), "utf8") + "\nthis.C=CLOSED_ETF;", c3, { timeout: 5000 });
-        return (c3.C && c3.C.count) || 2;
+        vm.runInContext(readFileSync(path.join(root, "data.js"), "utf8") + "\nthis.C=CLOSED_ETF;this.H=POSITIONS.hold;", c3, { timeout: 5000 });
+        /* ⚠ 2026-12-05：CLOSED_ETF.count 是 App「已清仓」页的原读数（3 只），
+           但**现在又在持**的那只（588170）页面上不再画清仓虚线（用户要求）→
+           期望值 = 清仓列表里去掉当前在持的部分 ✓ */
+        const held = new Set(((c3.H) || []).map((h) => h.sym));
+        const items = (c3.C && c3.C.items) || [];
+        if (!items.length) return (c3.C && c3.C.count) || 2;
+        return items.filter((x) => !held.has(x.name)).length;
       } catch (e) { return 2; }
     })();
     check("各标的累计盈亏：" + nLive + " 实线（＝在场只数）+ " + nClosed + " 清仓虚线（＝CLOSED_ETF.count）+ " + nClosed + " 条「假设没卖」延续线（每只清仓各一条）· 清仓图例印「已实现」",
