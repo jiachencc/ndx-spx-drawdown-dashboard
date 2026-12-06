@@ -9884,28 +9884,25 @@ function posLogHtml(p, r, pl) {
       const maLo = maRaw - maPad, maHi = maRawHi + maPad;
       const maX = (v) => (maHi > maLo ? Math.max(2, Math.min(98, ((v - maLo) / (maHi - maLo)) * 100)) : 50);
       const rsiX = (v) => Math.max(0, Math.min(100, v));
+      /* ⚠ 2026-12-05（用户：「趋势我更倾向于加仓阶梯的呈现方式，能一样看出到哪个区间了」）——
+         把「滑条」换成**分段阶梯**：每段一个区间、当前那段高亮，和加仓阶梯同一套读法
+         （阶梯看「第 3/6 档」，这里看「落在哪一段」）✓ */
+      const segOf = (cur, list) => '<span class="tr-seg">' + list.map((x, k2) =>
+        '<i' + (k2 === cur ? ' class="on"' : "") + '>' + x + "</i>").join("") + "</span>";
+      const maZone = (t.aboveMa50 && t.aboveMa200) ? 2 : (!t.aboveMa50 && !t.aboveMa200) ? 0 : 1;
+      const rsiZone = t.rsi14 === null ? 1 : (t.rsi14 <= 35 ? 0 : t.rsi14 >= 70 ? 2 : 1);
+      const posZone = t.pos52 < CONFIG.TIER_LOW ? 0 : t.pos52 > CONFIG.TIER_HIGH ? 2 : 1;
       const trendHtml = '<div class="tr-row">'
-        + '<span class="tr-c tr-c-ma"><em>均线</em>'
-          + '<span class="tr-bar tr-ma-bar" title="价格轴：MA200 ' + (t.ma200 ?? "—") + " · MA50 " + (t.ma50 ?? "—")
-          + " · 现价 " + t.px + '">'
-            + (Number.isFinite(t.ma200) ? '<i class="tr-tick m200" style="left:' + maX(t.ma200).toFixed(1) + '%" title="MA200 ' + t.ma200 + '"></i>' : "")
-            + (Number.isFinite(t.ma50) ? '<i class="tr-tick m50" style="left:' + maX(t.ma50).toFixed(1) + '%" title="MA50 ' + t.ma50 + '"></i>' : "")
-            + '<i class="tr-now" style="left:' + maX(t.px).toFixed(1) + '%" title="现价 ' + t.px + '"></i>'
-          + "</span>"
-          /* ⚠ 用「上/下」不用 ↑↓ —— 箭头会被读成"涨跌"，而这里说的是"价在均线上方/下方" ✗ */
+        + '<span class="tr-c"><em>均线</em>' + segOf(maZone, ["MA200 下", "两条之间", "MA50 上"])
           + '<b>' + (t.aboveMa200 ? "200上" : "200下") + " " + (t.aboveMa50 ? "50上" : "50下") + "</b>"
           + '<s class="tr-sub">MA50 ' + (Number.isFinite(t.ma50) ? t.ma50 : "—")
             + " · MA200 " + (Number.isFinite(t.ma200) ? t.ma200 : "—")
             + " · 现价 " + t.px + "</s></span>"
-        + '<span class="tr-c tr-c-rsi"><em>RSI</em>'
-          + '<span class="tr-bar" title="RSI14：50 中性 · ≤35 超卖 · ≥70 超买（简单窗口）">'
-            + '<i class="tr-zone" style="left:35%;width:35%"></i>'
-            + '<i class="tr-now rsi" style="left:' + rsiX(t.rsi14).toFixed(1) + '%"></i></span>'
-          + "<b>" + rsiTxt + '</b><s class="tr-sub">30 以下超卖 · 70 以上超买</s></span>'
-        + '<span class="tr-c tr-c-pos"><em>52周</em>'
-          + '<span class="tr-bar" title="现价在 52 周区间 ' + t.pos52Lo + "~" + t.pos52Hi + ' 里的位置（与水位梯同尺）">'
-            + '<i class="tr-now" style="left:' + Math.max(0, Math.min(100, t.pos52)) + '%"></i></span>'
-          + "<b>" + t.pos52 + " 分位</b></span>"
+        + '<span class="tr-c"><em>RSI</em>' + segOf(rsiZone, ["超卖 ≤35", "中性", "超买 ≥70"])
+          + "<b>" + rsiTxt + "</b></span>"
+        + '<span class="tr-c"><em>52周</em>' + segOf(posZone, ["低位", "中位", "高位"])
+          + "<b>" + t.pos52 + " 分位</b>"
+          + '<s class="tr-sub">区间 ' + t.pos52Lo + " ~ " + t.pos52Hi + "</s></span>"
         + "</div>";
       const txt = "趋势  MA200 " + (t.aboveMa200 ? "上方" : "下方")
         + " · MA50 " + (t.aboveMa50 ? "上方" : "下方")

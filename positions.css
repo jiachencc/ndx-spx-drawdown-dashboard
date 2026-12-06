@@ -3398,3 +3398,12 @@ details.bar-fold[open] > summary { margin-bottom: 2px; }
 .tr-c > .tr-sub { flex: 1 1 100%; font-style: normal; font-size: 9.5px; color: var(--tx3);
   font-family: var(--mono); letter-spacing: 0; text-align: left; text-decoration: none;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 趋势行「分段阶梯」（2026-12-05 第三版，用户要加仓阶梯那种读法）：
+   每行三段区间，当前那段实心高亮 —— 看「落在哪一段」，不用在滑条上找点 ✓ */
+.tr-seg { display: flex; flex: 1 1 auto; gap: 2px; min-width: 0; }
+.tr-seg > i { flex: 1 1 0; min-width: 0; text-align: center; font-style: normal; font-size: 9.5px;
+  padding: 2px 0; border: 1px solid var(--line-soft); border-radius: 3px; color: var(--tx3);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tr-seg > i.on { background: rgba(91,163,255,.16); border-color: rgba(91,163,255,.55);
+  color: var(--tx); font-weight: 600; }
