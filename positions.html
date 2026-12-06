@@ -8199,7 +8199,11 @@ function holdCardHtml(row, i, ctx) {
         /* ⚠ 2026-11-02 改文案：这里量的是**成本价**（pctOf(p.idxAtCost)），不是现价 ——
            原来写「52周分位 67%」与下方「趋势」行的「现价 72 分位」并排，读者会当成同一个数 ✗
            （两者确实不同：成本 1.6153 vs 现价 1.643，同一把尺上 67% vs 72%）*/
-        '<span aria-hidden="true">' + tier[2] + '</span> ' + pctLbl + ' ' + pct.toFixed(0) + '% · ' + tier[1].replace("区间", "") + '</span></span>' +
+        '<span aria-hidden="true">' + tier[2] + '</span> ' + pctLbl + ' '
+        + (pctIdx !== null && ipos.thin
+            ? '<i class="idx-thin" title="指数历史只有 ' + ipos.spanYears + ' 年（' + ipos.bars + ' 根日线）→ 这个分位的统计意义很弱，只看点位更实在">' + pct.toFixed(0) + '%（样本 ' + ipos.spanYears + ' 年）</i>'
+            : pct.toFixed(0) + '%')
+        + ' · ' + tier[1].replace("区间", "") + '</span></span>' +
     '</div>' +
     /* 指数口径（2026-12-05 加，用户点单：「成本位/建仓位置换成指数口径」）——
        ⚠ 为什么要有这一行：588170 做过**份额拆分**（累计净值 2.42 vs 单位 0.81，约 1:3），
@@ -8222,7 +8226,8 @@ function holdCardHtml(row, i, ctx) {
       return '<div class="idx-line" title="' + esc(tip) + '">'
         + '<span class="idx-t">跟踪指数 ' + esc(ip.name) + '</span>'
         + '<b>' + pts(ip.px) + "</b><em>点</em>"
-        + '<span class="idx-s">52周 ' + pc(ip.pos52) + " · 全期 " + pc(ip.pos5y) + '</span>'
+        + '<span class="idx-s' + (ipos.thin ? " idx-thin" : "") + '">52周 ' + pc(ip.pos52) + " · 全期 " + pc(ip.pos5y)
+        + (ipos.thin ? '（样本 ' + ipos.spanYears + ' 年）' : '') + '</span>'
         + '<span class="idx-sep">·</span>'
         + '<span class="idx-t">全期买入均价</span><b>' + hhIdxPts(ip.costIdxAll) + '</b><em>点</em>'
         + "</div>";

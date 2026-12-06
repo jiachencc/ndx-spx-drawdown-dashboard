@@ -123,6 +123,7 @@ function statsOf(ev) {
   });
 }
 
+const pxDateOf = (bs) => bs[bs.length - 1].d;
 const pctOf = (v, lo, hi) => (hi > lo ? Math.round(((v - lo) / (hi - lo)) * 100) : null);
 const lastOn = (bs, d) => { let hit = null; for (const b of bs) { if (b.d <= d) hit = b; else break; } return hit; };
 
@@ -178,6 +179,11 @@ for (const code of Object.keys(LINK)) {
     costIdxSegPts: wSeg.idx,          // 本段加权的指数点位（页面「成本」标记用）
     buyPts,                            // 本段每笔买入 → 指数点位（横轴山峰）
     dd: { since: bs[0].d, events: ev, stats: st },
+    /* 样本年数 ＋ 是否「太短」——2026-12-05：950125 只有 2024-07 起的历史（2.4 年），
+       在这上面算「全期分位 / 同档修复中位数」统计意义很弱 →
+       页面据此把分位类数字**标灰**并注明样本年数（绝对点位照常显示）✓ */
+    spanYears: +(((Date.parse(pxDateOf(bs)) - Date.parse(bs[0].d)) / 864e5) / 365.25).toFixed(1),
+    thin: ((Date.parse(pxDateOf(bs)) - Date.parse(bs[0].d)) / 864e5) < 5 * 365.25,
     bars: bs.length,
   };
   const o = out[code];

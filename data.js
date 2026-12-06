@@ -14636,6 +14636,8 @@ const INDEX_POS = {
           }
         ]
       },
+      "spanYears": 2.4,
+      "thin": true,
       "bars": 572
     }
   }

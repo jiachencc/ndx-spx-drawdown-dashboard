@@ -3367,3 +3367,7 @@ details.bar-fold[open] > summary { margin-bottom: 2px; }
 /* 「同档历史修多久」大字号那行：把「还需 96 个交易日」压成一行
    （指数口径后文字变长，390px 下「还需」两个字被挤成竖排 ✗ 2026-12-05） */
 .pdd-row .pdd-u, .pdd-row .pdd-n { white-space: nowrap; }
+
+/* 样本不足时的分位（2026-12-05）：标灰 + 注明年数 —— 950125 只有 2.4 年历史，
+   在上面讲「全期 50% 分位」统计意义很弱，标灰比直接删掉更诚实 ✓ */
+.idx-thin { font-style: normal; opacity: .55; }
