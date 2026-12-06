@@ -3371,3 +3371,22 @@ details.bar-fold[open] > summary { margin-bottom: 2px; }
 /* 样本不足时的分位（2026-12-05）：标灰 + 注明年数 —— 950125 只有 2.4 年历史，
    在上面讲「全期 50% 分位」统计意义很弱，标灰比直接删掉更诚实 ✓ */
 .idx-thin { font-style: normal; opacity: .55; }
+
+/* 趋势行改三小图（2026-12-05）：均线三点轴 / RSI 条 / 52 周位置条
+   原来一行四段文字要心算「在均线上方还是下方、RSI 算高还是低」✗ → 图形直接读 ✓
+   文字保留为 sr-only 副本（屏幕阅读器 + 既有断言用） */
+.pos-trend { display: block; }
+.tr-row { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-size: 10.5px; }
+.tr-c { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.tr-c > em { font-style: normal; color: var(--tx3); font-size: 10px; }
+.tr-c > b { font-family: var(--mono); font-weight: 400; color: var(--tx2); white-space: nowrap; font-size: 10.5px; }
+.tr-bar { position: relative; display: inline-block; width: 58px; height: 6px; border-radius: 3px;
+  background: color-mix(in srgb, var(--tx) 10%, transparent); }
+.tr-tick { position: absolute; top: -2px; bottom: -2px; width: 1.5px; border-radius: 1px; }
+.tr-tick.m200 { background: var(--yellow); }
+.tr-tick.m50 { background: var(--cyan); }
+.tr-zone { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--green) 18%, transparent); }
+.tr-now { position: absolute; top: 50%; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px;
+  border-radius: 50%; background: var(--tx); box-shadow: 0 0 0 1px var(--surface-1, #111); }
+.tr-now.rsi { background: var(--cyan); }
+.tr-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

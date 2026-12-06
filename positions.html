@@ -7598,6 +7598,13 @@ function ddRepairCard(idx, code) {
     : null;
   const b = (bOwn && bOwn.n) ? bOwn : bAlt;
   if (!b || !b.n || !Number.isFinite(b.medianTotal)) return "";
+  /* ⚠ 2026-12-05（用户采纳）：**指数历史本身不足 5 年时**不给「还需 N 日」——
+     588170 的指数只有 2.4 年、n=1，中位数就是那一次的数，印出来像结论其实是噪音 ✗
+     → 只说「样本不足」，时间尺照画（事实照给）✓
+
+     ⚠ 判据是「数据源够不够长」（INDEX_POS.thin），**不是 n 的大小** ——
+       纳指 n=3 但背后是 10 年代理序列，直接按 n<4 一刀切会把它也废掉 ✗（第一版就这么错的） */
+  const thinSample = !!(IP && IP.thin);
   const pctS = (v) => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(1) + "%";
   const past = Number.isFinite(og.age) ? og.age : og.toTrough;
   const over = past >= b.medianTotal;
@@ -7607,12 +7614,14 @@ function ddRepairCard(idx, code) {
   const prob = (b.within || []).map((w) => "≤" + (w.days / 21).toFixed(0) + "月 <b>" + w.k + "/" + w.n + "</b>").join(" · ");
   return '<details class="pdd">'
     + '<summary><span class="pdd-t">同档历史修多久</span>'
-    + '<span class="pdd-k">' + (over ? "已超中位 " + gapDays : "还需约 " + gapDays) + " 日"
-    + "（中位 " + b.medianTotal + " · n=" + b.n + "）</span></summary>"
+    + '<span class="pdd-k">' + (thinSample
+        ? "同档样本仅 " + b.n + " 次 · 不足以估时间"
+        : (over ? "已超中位 " + gapDays : "还需约 " + gapDays) + " 日（中位 " + b.medianTotal + " · n=" + b.n + "）")
+    + "</span></summary>"
     + '<div class="pdd-body">'
-    + '<div class="pdd-row"><span class="pdd-u">' + (over ? "已超中位" : "还需") + "</span>"
-    + '<b class="pdd-n">' + gapDays + "</b>"
-    + '<span class="pdd-u">个交易日</span>'
+    + '<div class="pdd-row"><span class="pdd-u">' + (thinSample ? "样本" : over ? "已超中位" : "还需") + "</span>"
+    + '<b class="pdd-n">' + (thinSample ? b.n : gapDays) + "</b>"
+    + '<span class="pdd-u">' + (thinSample ? "次 · 不足以下结论" : "个交易日") + '</span>'
     /* ⚠ 2026-12-05：这里原来只写「当前 −11.6%」，而分档用的是**本轮最深** −19.8%
        （`b` 是按 og.dd 选档的）→ 两个数并排会让人以为对不上 ✗
        改成「本轮最深 −19.8%（现在 −11.6%）」：分档依据与现状都看得见 ✓ */
@@ -9858,6 +9867,38 @@ function posLogHtml(p, r, pl) {
     if (t && Number.isFinite(t.px)) {
       const rsiTxt = t.rsi14 === null ? "—"
         : (t.rsi14 <= 35 ? t.rsi14 + " 超卖" : t.rsi14 >= 70 ? t.rsi14 + " 超买" : t.rsi14 + " 中性");
+      /* ⚠ 2026-12-05（用户：「这里还能怎么优化吗？可视化更好理解」）——
+         一行四段文字（MA200 下方 · MA50 上方 · RSI 65 中性 · 现价 37 分位）读起来要心算位置 ✗
+         → 改成**三个小图**：均线三点轴 / RSI 0–100 条 / 52 周位置条，
+           文字只留结论（上方·下方、超买·超卖·中性），数值仍在 `<b>` 里 ✓
+         ⚠ data-* 属性与「中性/超买/超卖」字样**保持不变** —— dom-check 靠它们校验 ✓ */
+      const maPts = [t.px, t.ma50, t.ma200].filter((v) => Number.isFinite(v));
+      const maRaw = maPts.length ? Math.min.apply(null, maPts) : 0;
+      const maRawHi = maPts.length ? Math.max.apply(null, maPts) : 1;
+      const maPad = (maRawHi - maRaw) * 0.35 || maRaw * 0.01;   // 留边：否则刻度贴着两端、像"极了"✗
+      const maLo = maRaw - maPad, maHi = maRawHi + maPad;
+      const maX = (v) => (maHi > maLo ? Math.max(2, Math.min(98, ((v - maLo) / (maHi - maLo)) * 100)) : 50);
+      const rsiX = (v) => Math.max(0, Math.min(100, v));
+      const trendHtml = '<div class="tr-row">'
+        + '<span class="tr-c tr-c-ma"><em>均线</em>'
+          + '<span class="tr-bar tr-ma-bar" title="价格轴：MA200 ' + (t.ma200 ?? "—") + " · MA50 " + (t.ma50 ?? "—")
+          + " · 现价 " + t.px + '">'
+            + (Number.isFinite(t.ma200) ? '<i class="tr-tick m200" style="left:' + maX(t.ma200).toFixed(1) + '%" title="MA200 ' + t.ma200 + '"></i>' : "")
+            + (Number.isFinite(t.ma50) ? '<i class="tr-tick m50" style="left:' + maX(t.ma50).toFixed(1) + '%" title="MA50 ' + t.ma50 + '"></i>' : "")
+            + '<i class="tr-now" style="left:' + maX(t.px).toFixed(1) + '%" title="现价 ' + t.px + '"></i>'
+          + "</span>"
+          /* ⚠ 用「上/下」不用 ↑↓ —— 箭头会被读成"涨跌"，而这里说的是"价在均线上方/下方" ✗ */
+          + '<b>' + (t.aboveMa200 ? "200上" : "200下") + " " + (t.aboveMa50 ? "50上" : "50下") + "</b></span>"
+        + '<span class="tr-c tr-c-rsi"><em>RSI</em>'
+          + '<span class="tr-bar" title="RSI14：50 中性 · ≤35 超卖 · ≥70 超买（简单窗口）">'
+            + '<i class="tr-zone" style="left:35%;width:35%"></i>'
+            + '<i class="tr-now rsi" style="left:' + rsiX(t.rsi14).toFixed(1) + '%"></i></span>'
+          + "<b>" + rsiTxt + "</b></span>"
+        + '<span class="tr-c tr-c-pos"><em>52周</em>'
+          + '<span class="tr-bar" title="现价在 52 周区间 ' + t.pos52Lo + "~" + t.pos52Hi + ' 里的位置（与水位梯同尺）">'
+            + '<i class="tr-now" style="left:' + Math.max(0, Math.min(100, t.pos52)) + '%"></i></span>'
+          + "<b>" + t.pos52 + " 分位</b></span>"
+        + "</div>";
       const txt = "趋势  MA200 " + (t.aboveMa200 ? "上方" : "下方")
         + " · MA50 " + (t.aboveMa50 ? "上方" : "下方")
         + " · RSI " + rsiTxt
@@ -9873,7 +9914,7 @@ function posLogHtml(p, r, pl) {
       out += '<div class="pos-trend" data-code="' + esc(p.code) + '"'
         + ' data-ma200="' + (t.aboveMa200 ? 1 : 0) + '" data-ma50="' + (t.aboveMa50 ? 1 : 0) + '"'
         + ' data-rsi="' + (t.rsi14 === null ? "" : t.rsi14) + '" data-pos="' + t.pos52 + '"'
-        + ' title="' + esc(tip) + '">' + esc(txt) + "</div>";
+        + ' title="' + esc(tip) + '">' + trendHtml + '<span class="tr-sr">' + esc(txt) + "</span></div>";
     }
   }
   /* 全程成本价变化（2026-11-26，用户：「有没有历史的 从最初到现在？可以放在 逐笔流水一行？」）——
