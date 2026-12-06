@@ -3353,3 +3353,13 @@ details.bar-fold[open] > summary { margin-bottom: 2px; }
 .hh-grid .hh-dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto;
   display: inline-block; box-sizing: border-box; }
 .hh-grid .hh-dot.hollow { background: transparent; border: 2px solid; }
+
+/* 指数口径行（2026-12-05）：ETF 做过份额拆分时，用跟踪指数的点位回答「买在历史什么位置」 */
+.idx-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px;
+  margin-top: 6px; padding-top: 5px; border-top: 1px dashed var(--line-soft);
+  font-size: 11px; color: var(--tx3); }
+.idx-line b { font-family: var(--mono); font-size: 12px; color: var(--tx); font-weight: 400; }
+.idx-line em { font-style: normal; font-size: 10px; color: var(--tx3); margin-left: -3px; }
+.idx-line .idx-t { color: var(--tx3); }
+.idx-line .idx-s { font-family: var(--mono); color: var(--tx3); }
+.idx-line .idx-sep { color: var(--line-soft); }

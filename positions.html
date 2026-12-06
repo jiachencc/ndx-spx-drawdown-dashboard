@@ -7648,7 +7648,14 @@ function holdCardHtml(row, i, ctx) {
      原先同一张卡里成本价出现 3 次却有 2 种精度（1.6062 / 1.61）、现价也被抹成 2 位（1.738 → 1.74 ✗），
      读者只能怀疑哪个准 ✗。 */
   const fmtPx = (v, dp) => (v >= 1000 ? v.toLocaleString("en-US", { maximumFractionDigits: 0 }) : (+v).toFixed(dp));
-  const pct = Math.round(pctOf(p.idxAtCost));
+  /* ⚠ 2026-12-05（用户点单「成本位/建仓位置换成指数口径」）——
+     有跟踪指数读数的标的（INDEX_POS，目前只有 588170），成本分位改用**指数**：
+     这只做过 1:3 份额拆分，ETF 价格跨拆分不可比，拿价格算分位会被扭曲 ✗
+     指数无拆分、无溢价 → 「我买在历史什么位置」才干净 ✓ */
+  const ipos = (typeof INDEX_POS !== "undefined" && INDEX_POS.items) ? INDEX_POS.items[p.code] : null;
+  const pctIdx = (ipos && Number.isFinite(ipos.costPos5y)) ? ipos.costPos5y : null;
+  const pct = pctIdx !== null ? pctIdx : Math.round(pctOf(p.idxAtCost));
+  const pctLbl = pctIdx !== null ? "成本在指数 5 年区间" : "成本在 52 周区间";
   const tier = pct < CONFIG.TIER_LOW ? ["t-low", "区间偏低", "🟢"] : pct <= CONFIG.TIER_HIGH ? ["t-mid", "区间中位", "🟡"] : ["t-high", "区间偏高", "🔵"];
   const backToCost = p.idxAtCost / m.close - 1;   // Return required from the current price to cost.
   const idxName = MARKET_NAMES[p.idx] || p.idx;
@@ -8161,8 +8168,34 @@ function holdCardHtml(row, i, ctx) {
         /* ⚠ 2026-11-02 改文案：这里量的是**成本价**（pctOf(p.idxAtCost)），不是现价 ——
            原来写「52周分位 67%」与下方「趋势」行的「现价 72 分位」并排，读者会当成同一个数 ✗
            （两者确实不同：成本 1.6153 vs 现价 1.643，同一把尺上 67% vs 72%）*/
-        '<span aria-hidden="true">' + tier[2] + '</span> 成本在 52 周区间 ' + pct.toFixed(0) + '% · ' + tier[1].replace("区间", "") + '</span></span>' +
+        '<span aria-hidden="true">' + tier[2] + '</span> ' + pctLbl + ' ' + pct.toFixed(0) + '% · ' + tier[1].replace("区间", "") + '</span></span>' +
     '</div>' +
+    /* 指数口径（2026-12-05 加，用户点单：「成本位/建仓位置换成指数口径」）——
+       ⚠ 为什么要有这一行：588170 做过**份额拆分**（累计净值 2.42 vs 单位 0.81，约 1:3），
+         ETF 价格跨拆分不可比 —— 拿它算「成本落在历史什么位置」会得出 −47% 这种假象 ✗
+         指数没有拆分、也没有溢价折价 → 回答「我买的时候市场在什么位置」才干净 ✓
+       数据由 scripts/build-index-pos.mjs 生成（数据层 INDEX_POS），页面只显示 ✓ */
+    /* ⚠ 注意**不要**在这里再加一个 `+`：上一行 `'</div>' +` 已经带了，写成 `+ +` 会变成
+       `"…" + (+fn())` → 字符串里冒出 NaN（语法合法、语义错，node --check 查不出来 ✗） */
+    (function () {
+      const ip = (typeof INDEX_POS !== "undefined" && INDEX_POS.items) ? INDEX_POS.items[p.code] : null;
+      if (!ip || !Number.isFinite(ip.px)) return "";
+      const hhIdxPts = (v) => v === null || v === undefined ? "—" : Math.round(v).toLocaleString("en-US");
+      const pts = hhIdxPts;
+      const pc = (v) => v === null || v === undefined ? "—" : v + "%";
+      const tip = "跟踪指数：" + ip.name + "（" + ip.code + "）· " + ip.pxDate + " 收 " + ip.px + " 点。\n"
+        + "52 周区间 " + ip.lo52 + " ~ " + ip.hi52 + "（" + ip.lo52Date + " ~ " + ip.hi52Date + "）\n"
+        + "有史（" + ip.bars + " 根日线，2021 起）" + ip.lo5y + " ~ " + ip.hi5y + "\n"
+        + "你的买入按金额加权的指数点位 ≈ " + pts(ip.costIdxAll) + "（" + ip.nBuyAll + " 笔，含已清仓那一段）\n"
+        + "⚠ 用指数而不是 ETF 价格：这只做过份额拆分，价格跨拆分不可比；指数无拆分、无溢价 ✓";
+      return '<div class="idx-line" title="' + esc(tip) + '">'
+        + '<span class="idx-t">跟踪指数 ' + esc(ip.name) + '</span>'
+        + '<b>' + pts(ip.px) + "</b><em>点</em>"
+        + '<span class="idx-s">52周 ' + pc(ip.pos52) + " · 5年 " + pc(ip.pos5y) + '</span>'
+        + '<span class="idx-sep">·</span>'
+        + '<span class="idx-t">全期买入均价</span><b>' + hhIdxPts(ip.costIdxAll) + '</b><em>点</em>'
+        + "</div>";
+    })() +
     /* 同档历史修多久（2026-11-27）：与该只对应指数的 DD_HIST 同源，折叠摘要里直接给「还需约 N 日」*/
     ddRepairCard(p.idx) +
     /* ⚠ 2026-11-24 整块可折叠（用户采纳建议②）——「52周区间 · 买入密度」这一整块

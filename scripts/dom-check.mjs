@@ -2678,9 +2678,22 @@ check("页面无 JS 报错", errors.length === 0, errors.slice(0, 3).join(" | ")
          为的是与「加仓分布」的分档同尺 → 复算也要跟着用 hi52，否则两边差 1.5% 会误报 ✗ */
       if (Number.isFinite(t.pos52Lo) && Number.isFinite(t.hi52) && Number.isFinite(h.cost)) {
         const wantCost = Math.round(((h.cost - t.pos52Lo) / (t.hi52 - t.pos52Lo)) * 100);
-        /* ⚠ 2026-12-04：胶囊文案从「成本位 66%」改成「成本在 52 周区间 66%」（自解释），断言同步 ✓ */
-        const okCost = [wantCost - 1, wantCost, wantCost + 1]
-          .some((v) => cardTxt.indexOf("成本在52周区间" + v + "%") >= 0 || cardTxt.indexOf("成本位" + v + "%") >= 0);
+        /* ⚠ 2026-12-05：有**跟踪指数**读数的标的（INDEX_POS，目前只有 588170）——
+           胶囊改用指数 5 年分位（ETF 价格被 1:3 拆分污染，不能拿来算分位）✗
+           → 期望值也换成 INDEX_POS.costPos5y，文案「成本在指数5年区间 X%」✓ */
+        const IPOS = (() => {
+          try {
+            const c2 = vm.createContext({});
+            vm.runInContext(readFileSync(path.join(root, "data.js"), "utf8") + "\nthis.I=INDEX_POS;", c2, { timeout: 5000 });
+            return c2.I;
+          } catch (e) { return null; }
+        })();
+        const ipx = (IPOS && IPOS.items) ? IPOS.items[h.code] : null;
+        const okCost = (ipx && Number.isFinite(ipx.costPos5y))
+          ? [ipx.costPos5y - 1, ipx.costPos5y, ipx.costPos5y + 1]
+              .some((v) => cardTxt.indexOf("成本在指数5年区间" + v + "%") >= 0)
+          : [wantCost - 1, wantCost, wantCost + 1]
+              .some((v) => cardTxt.indexOf("成本在52周区间" + v + "%") >= 0 || cardTxt.indexOf("成本位" + v + "%") >= 0);
         if (!okCost) bad.push(h.code + " 胶囊成本位 ≠ 同尺复算 " + wantCost + "%");
         if (t.px > h.cost && t.pos52 < wantCost - 1) bad.push(h.code + " 现价高于成本但分位更低（口径不一致）");
       }

@@ -1,0 +1,145 @@
+#!/usr/bin/env node
+/* ─────────────────────────────────────────────────────────────────────────────
+   持仓标的的「跟踪指数口径」读数（scripts/build-index-pos.mjs）
+
+   为什么需要这一块（2026-12-05 加，用户点单）：
+     · 588170 科创半导体ETF华夏 做过**份额拆分**（累计净值 2.42 vs 单位 0.81，约 1:3），
+       ETF 价格序列跨拆分**不可比** —— 拿它算「我的成本落在历史什么位置」会得出 −47% 这种假象 ✗
+     · 指数没有拆分、没有溢价折价 → 用它回答「我买的时候市场在什么位置」才干净 ✓
+
+   输出（写进 data.js 的 INDEX_POS）：
+     px / pxDate                指数最新收盘与日期
+     lo52 / hi52                **52 周**区间（收盘口径，与 TREND 同尺）
+     lo5y / hi5y                **有史以来**（本脚本取 2021-01 起）区间
+     pos52 / pos5y              现价在区间中的分位（0~100 整数）
+     costIdxSeg / costIdxAll    按买入金额加权的指数点位：
+                                  Seg = **本段**（最近一次清仓之后，与持仓卡同一口径）
+                                  All = 全部买入（含已清仓那一段，回答"历史上买在哪"）
+     costPos52 / costPos5y      上面 All 的分位
+     nBuySeg / nBuyAll          参与加权的买入笔数
+
+   ⚠ 分位一律 (v − lo) / (hi − lo) × 100，四舍五入到整数，与页面上「成本位」同一套算法 ✓
+   ⚠ 幂等：内容相同则跳过写盘（与 build-trend 同一条规矩）
+   ───────────────────────────────────────────────────────────────────────────── */
+import { readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import { fileURLToPath } from "node:url";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const DATA = path.join(ROOT, "data.js");
+const UA = { "User-Agent": "Mozilla/5.0" };
+
+/* 标的 → 跟踪指数（东财 secid 前缀：1=上证 0=深证 2=中证系）。
+   ⚠ 950125 属「中证系」编号但托管在上证，东财用 **2.** 前缀；腾讯那条线（sh950125）查不到 ✗ */
+const LINK = {
+  "588170": { secid: "2.950125", code: "950125", name: "上证科创板半导体材料设备", since: "2021-01-01" },
+};
+
+const src = readFileSync(DATA, "utf8");
+const ctx = vm.createContext({});
+vm.runInContext(src + "\nthis.P=POSITIONS;", ctx, { timeout: 9000 });
+const LOG = (ctx.P && ctx.P.log) || [];
+
+const isSell = (e) => /卖出|减仓|清仓/.test(String(e.act || ""));
+
+/* 本段起点：回放该标的流水，取最后一次份数归零之后的首次买入日
+   （与页面 segmentsOf() 同一逻辑 —— 那边在 positions.html，这里只能各自实现一遍） */
+function segStart(sym) {
+  const es = LOG.filter((e) => e.sym === sym).slice().sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
+  let q = 0, from = null, closed = false;
+  es.forEach((e) => {
+    const n = +e.qty || 0;
+    if (isSell(e)) { q = Math.max(0, q - n); if (q <= 1e-6) { from = null; q = 0; closed = true; } }
+    else { if (!from) from = e.d; q += n; }
+  });
+  return closed ? from : null;
+}
+
+async function bars(secid, beg) {
+  const url = "https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=" + secid
+    + "&fields1=f1,f2,f3&fields2=f51,f53&klt=101&fqt=1&beg=" + beg.replace(/-/g, "") + "&end=20500101";
+  const r = await fetch(url, { headers: UA });
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  const j = await r.json();
+  const ks = j && j.data && j.data.klines;
+  if (!Array.isArray(ks) || ks.length < 30) throw new Error("日线不足（" + (ks ? ks.length : 0) + " 根）");
+  /* ["2026-12-04","3408.13", …] → { d, c } */
+  return ks.map((s) => { const a = String(s).split(","); return { d: a[0], c: +a[1] }; })
+    .filter((x) => Number.isFinite(x.c) && x.d);
+}
+
+const pctOf = (v, lo, hi) => (hi > lo ? Math.round(((v - lo) / (hi - lo)) * 100) : null);
+const lastOn = (bs, d) => { let hit = null; for (const b of bs) { if (b.d <= d) hit = b; else break; } return hit; };
+
+const out = {};
+for (const code of Object.keys(LINK)) {
+  const cfg = LINK[code];
+  let bs;
+  try { bs = await bars(cfg.secid, cfg.since); }
+  catch (e) { console.log("  ⚠ " + code + " 指数 " + cfg.code + " 抓取失败：" + e.message + "（保留旧值）"); continue; }
+
+  const last = bs.at(-1);
+  const oneYearAgo = new Date(Date.parse(last.d) - 365 * 864e5).toISOString().slice(0, 10);
+  const w52 = bs.filter((b) => b.d >= oneYearAgo);
+  const pick = (arr) => arr.reduce((a, b) => ({ lo: Math.min(a.lo, b.c), hi: Math.max(a.hi, b.c) }), { lo: Infinity, hi: -Infinity });
+  const r52 = pick(w52), rAll = pick(bs);
+  const lo52Date = (w52.find((b) => b.c === r52.lo) || {}).d || null;
+  const hi52Date = (w52.find((b) => b.c === r52.hi) || {}).d || null;
+
+  /* 买入 → 指数点位（用「买入日之前最后一个收盘」，与卡片里「指数点位」口径一致） */
+  const buys = LOG.filter((e) => e.sym === (POSITIONS_NAME(code)) && !isSell(e) && (+e.qty || 0) > 0);
+  const seg = segStart(POSITIONS_NAME(code));
+  const weigh = (list) => {
+    let amt = 0, pt = 0, n = 0;
+    list.forEach((e) => {
+      const b = lastOn(bs, e.d);
+      if (!b) return;
+      const a = (+e.qty || 0) * (+e.cost || 0);
+      amt += a; pt += a * b.c; n++;
+    });
+    return n ? { idx: +(pt / amt).toFixed(2), n } : { idx: null, n: 0 };
+  };
+  const wSeg = weigh(seg ? buys.filter((e) => e.d >= seg) : buys);
+  const wAll = weigh(buys);
+
+  out[code] = {
+    code: cfg.code, name: cfg.name,
+    px: +last.c.toFixed(2), pxDate: last.d,
+    lo52: +r52.lo.toFixed(2), hi52: +r52.hi.toFixed(2), lo52Date, hi52Date,
+    lo5y: +rAll.lo.toFixed(2), hi5y: +rAll.hi.toFixed(2),
+    pos52: pctOf(last.c, r52.lo, r52.hi), pos5y: pctOf(last.c, rAll.lo, rAll.hi),
+    costIdxSeg: wSeg.idx, nBuySeg: wSeg.n,
+    costIdxAll: wAll.idx, nBuyAll: wAll.n,
+    costPos52: wAll.idx === null ? null : pctOf(wAll.idx, r52.lo, r52.hi),
+    costPos5y: wAll.idx === null ? null : pctOf(wAll.idx, rAll.lo, rAll.hi),
+    bars: bs.length,
+  };
+  const o = out[code];
+  console.log("  " + code + " " + cfg.code + " " + cfg.name + "  " + o.px + "（" + o.pxDate + "）"
+    + "  52周 " + o.lo52 + "~" + o.hi52 + "（" + o.pos52 + "%）"
+    + "  全程 " + o.lo5y + "~" + o.hi5y + "（" + o.pos5y + "%）"
+    + "  加权成本 " + (o.costIdxAll === null ? "—" : o.costIdxAll + "（" + o.costPos5y + "%）"));
+}
+
+function POSITIONS_NAME(code) {
+  const h = ((ctx.P && ctx.P.hold) || []).find((x) => x.code === code);
+  if (h) return h.sym;
+  const it = LOG.find((e) => String(e.note || "").includes(code));
+  return it ? it.sym : null;
+}
+
+if (!Object.keys(out).length) { console.log("没有可写的指数口径"); process.exit(0); }
+
+const asOf = Object.values(out).map((x) => x.pxDate).sort().at(-1);
+const block = "const INDEX_POS = " + JSON.stringify({ asOf, items: out }, null, 2).replace(/\n/g, "\n") + ";";
+const re = /^const INDEX_POS = \{[\s\S]*?^\};/m;
+const prev = src.match(re);
+if (prev && prev[0] === block) { console.log("\nINDEX_POS 无变化，跳过写盘"); process.exit(0); }
+const next = prev
+  ? src.replace(re, block)
+  : src.replace(/^const TREND = /m, "/* 指数口径（scripts/build-index-pos.mjs 生成）：ETF 的跟踪指数读数 ——\n"
+      + "   588170 做过份额拆分，ETF 价格跨拆分不可比；指数无拆分、无溢价，用它算「买在历史什么位置」才干净 ✓ */\n"
+      + block + "\n\nconst TREND = ");
+writeFileSync(DATA, next);
+console.log("\ndata.js: INDEX_POS 已写入（" + Object.keys(out).length + " 只 · asOf " + asOf + "）");
