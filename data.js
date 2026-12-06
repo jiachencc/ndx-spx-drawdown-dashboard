@@ -14378,6 +14378,264 @@ const INDEX_POS = {
       "nBuyAll": 3,
       "costPos52": 28,
       "costPos5y": 44,
+      "costIdxSegPts": 3408.13,
+      "buyPts": [
+        {
+          "d": "2026-12-04",
+          "pts": 3408.13,
+          "px": 0.798,
+          "qty": 6000,
+          "amt": 4788
+        }
+      ],
+      "dd": {
+        "since": "2024-07-26",
+        "events": [
+          {
+            "peak": "2024-08-01",
+            "trough": "2024-09-23",
+            "recover": "2024-09-30",
+            "dd": -18.13,
+            "toTrough": 35,
+            "toRecover": 5,
+            "total": 40,
+            "ongoing": false
+          },
+          {
+            "peak": "2024-10-08",
+            "trough": "2024-10-17",
+            "recover": "2024-11-07",
+            "dd": -17.77,
+            "toTrough": 7,
+            "toRecover": 15,
+            "total": 22,
+            "ongoing": false
+          },
+          {
+            "peak": "2024-11-11",
+            "trough": "2025-01-03",
+            "recover": "2025-08-28",
+            "dd": -26.36,
+            "toTrough": 38,
+            "toRecover": 158,
+            "total": 196,
+            "ongoing": false
+          },
+          {
+            "peak": "2025-09-01",
+            "trough": "2025-09-04",
+            "recover": "2025-09-18",
+            "dd": -10.14,
+            "toTrough": 3,
+            "toRecover": 10,
+            "total": 13,
+            "ongoing": false
+          },
+          {
+            "peak": "2025-10-09",
+            "trough": "2025-11-21",
+            "recover": "2026-01-05",
+            "dd": -15.05,
+            "toTrough": 31,
+            "toRecover": 29,
+            "total": 60,
+            "ongoing": false
+          },
+          {
+            "peak": "2026-01-16",
+            "trough": "2026-02-02",
+            "recover": "2026-02-26",
+            "dd": -10.05,
+            "toTrough": 11,
+            "toRecover": 12,
+            "total": 23,
+            "ongoing": false
+          },
+          {
+            "peak": "2026-02-26",
+            "trough": "2026-03-23",
+            "recover": "2026-04-27",
+            "dd": -19.68,
+            "toTrough": 17,
+            "toRecover": 24,
+            "total": 41,
+            "ongoing": false
+          },
+          {
+            "peak": "2026-05-20",
+            "trough": "2026-05-21",
+            "recover": "2026-05-25",
+            "dd": -6.88,
+            "toTrough": 1,
+            "toRecover": 2,
+            "total": 3,
+            "ongoing": false
+          },
+          {
+            "peak": "2026-05-25",
+            "trough": "2026-06-01",
+            "recover": "2026-06-11",
+            "dd": -14.91,
+            "toTrough": 5,
+            "toRecover": 8,
+            "total": 13,
+            "ongoing": false
+          },
+          {
+            "peak": "2026-07-01",
+            "trough": "2026-07-06",
+            "recover": "2026-07-09",
+            "dd": -13.59,
+            "toTrough": 3,
+            "toRecover": 3,
+            "total": 6,
+            "ongoing": false
+          },
+          {
+            "peak": "2026-07-09",
+            "trough": "2026-11-03",
+            "recover": null,
+            "dd": -57.3,
+            "toTrough": 77,
+            "toRecover": null,
+            "total": null,
+            "ongoing": true,
+            "age": 100,
+            "at": -41.68,
+            "rebound": 36.58
+          }
+        ],
+        "stats": [
+          {
+            "k": "d10",
+            "label": "−10 ~ −15%",
+            "n": 4,
+            "medianTotal": 13,
+            "medianToTrough": 4,
+            "medianToRecover": 9,
+            "p25": 13,
+            "p75": 23,
+            "within": [
+              {
+                "days": 21,
+                "k": 3,
+                "n": 4
+              },
+              {
+                "days": 42,
+                "k": 4,
+                "n": 4
+              },
+              {
+                "days": 63,
+                "k": 4,
+                "n": 4
+              },
+              {
+                "days": 126,
+                "k": 4,
+                "n": 4
+              }
+            ]
+          },
+          {
+            "k": "d15",
+            "label": "−15 ~ −20%",
+            "n": 4,
+            "medianTotal": 41,
+            "medianToTrough": 24,
+            "medianToRecover": 20,
+            "p25": 40,
+            "p75": 60,
+            "within": [
+              {
+                "days": 21,
+                "k": 0,
+                "n": 4
+              },
+              {
+                "days": 42,
+                "k": 3,
+                "n": 4
+              },
+              {
+                "days": 63,
+                "k": 4,
+                "n": 4
+              },
+              {
+                "days": 126,
+                "k": 4,
+                "n": 4
+              }
+            ]
+          },
+          {
+            "k": "d20",
+            "label": "−20 ~ −30%",
+            "n": 1,
+            "medianTotal": 196,
+            "medianToTrough": 38,
+            "medianToRecover": 158,
+            "p25": 196,
+            "p75": 196,
+            "within": [
+              {
+                "days": 21,
+                "k": 0,
+                "n": 1
+              },
+              {
+                "days": 42,
+                "k": 0,
+                "n": 1
+              },
+              {
+                "days": 63,
+                "k": 0,
+                "n": 1
+              },
+              {
+                "days": 126,
+                "k": 0,
+                "n": 1
+              }
+            ]
+          },
+          {
+            "k": "d30",
+            "label": "≤ −30%",
+            "n": 0,
+            "medianTotal": null,
+            "medianToTrough": null,
+            "medianToRecover": null,
+            "p25": null,
+            "p75": null,
+            "within": [
+              {
+                "days": 21,
+                "k": 0,
+                "n": 0
+              },
+              {
+                "days": 42,
+                "k": 0,
+                "n": 0
+              },
+              {
+                "days": 63,
+                "k": 0,
+                "n": 0
+              },
+              {
+                "days": 126,
+                "k": 0,
+                "n": 0
+              }
+            ]
+          }
+        ]
+      },
       "bars": 572
     }
   }

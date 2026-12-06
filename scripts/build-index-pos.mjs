@@ -69,6 +69,60 @@ async function bars(secid, beg) {
     .filter((x) => Number.isFinite(x.c) && x.d);
 }
 
+/* ── 回撤事件与分档（与 build-dd-hist.mjs **同一套算法**，字段名必须一致 ——
+      页面的 ddRepairCard 直接吃这个结构 ✓ 2026-12-05 加，用户点单第 1 件）────────── */
+const THRESH = 5;
+function findEvents(S) {
+  const ev = [];
+  let peak = S[0].c, peakD = S[0].d, peakIdx = 0;
+  let inDD = false, trough = Infinity, troughD = "", troughIdx = 0, maxDD = 0;
+  for (let i = 1; i < S.length; i++) {
+    const x = S[i];
+    if (!inDD) {
+      if (x.c > peak) { peak = x.c; peakD = x.d; peakIdx = i; continue; }
+      if (x.c / peak - 1 <= -THRESH / 100) { inDD = true; maxDD = x.c / peak - 1; trough = x.c; troughD = x.d; troughIdx = i; }
+    } else {
+      if (x.c < trough) { trough = x.c; troughD = x.d; troughIdx = i; maxDD = x.c / peak - 1; }
+      if (x.c >= peak) {
+        ev.push({ peak: peakD, trough: troughD, recover: x.d, dd: +(maxDD * 100).toFixed(2),
+          toTrough: troughIdx - peakIdx, toRecover: i - troughIdx, total: i - peakIdx, ongoing: false });
+        inDD = false; peak = x.c; peakD = x.d; peakIdx = i;
+      }
+    }
+  }
+  if (inDD) {
+    ev.push({ peak: peakD, trough: troughD, recover: null, dd: +(maxDD * 100).toFixed(2),
+      toTrough: troughIdx - peakIdx, toRecover: null, total: null, ongoing: true,
+      age: S.length - 1 - peakIdx,
+      at: +((S.at(-1).c / peak - 1) * 100).toFixed(2),
+      rebound: +((S.at(-1).c / trough - 1) * 100).toFixed(2) });
+  }
+  return ev;
+}
+const q2 = (a, p) => { const s2 = a.slice().sort((x, y) => x - y); return s2[Math.min(s2.length - 1, Math.floor(s2.length * p))]; };
+const med = (a) => { const s2 = a.slice().sort((x, y) => x - y); return s2.length % 2 ? s2[(s2.length - 1) / 2] : Math.round((s2[s2.length / 2 - 1] + s2[s2.length / 2]) / 2); };
+const BUCKETS = [
+  { k: "d10", label: "−10 ~ −15%", lo: -15, hi: -10 },
+  { k: "d15", label: "−15 ~ −20%", lo: -20, hi: -15 },
+  { k: "d20", label: "−20 ~ −30%", lo: -30, hi: -20 },
+  { k: "d30", label: "≤ −30%", lo: -Infinity, hi: -30 },
+];
+function statsOf(ev) {
+  return BUCKETS.map((b) => {
+    const g = ev.filter((e) => !e.ongoing && e.dd <= b.hi && e.dd > b.lo);
+    const tot = g.map((e) => e.total);
+    return {
+      k: b.k, label: b.label, n: g.length,
+      medianTotal: tot.length ? med(tot) : null,
+      medianToTrough: g.length ? med(g.map((e) => e.toTrough)) : null,
+      medianToRecover: g.length ? med(g.map((e) => e.toRecover)) : null,
+      p25: tot.length ? q2(tot, 0.25) : null,
+      p75: tot.length ? q2(tot, 0.75) : null,
+      within: [21, 42, 63, 126].map((n) => ({ days: n, k: tot.filter((x) => x <= n).length, n: tot.length })),
+    };
+  });
+}
+
 const pctOf = (v, lo, hi) => (hi > lo ? Math.round(((v - lo) / (hi - lo)) * 100) : null);
 const lastOn = (bs, d) => { let hit = null; for (const b of bs) { if (b.d <= d) hit = b; else break; } return hit; };
 
@@ -103,6 +157,14 @@ for (const code of Object.keys(LINK)) {
   const wSeg = weigh(seg ? buys.filter((e) => e.d >= seg) : buys);
   const wAll = weigh(buys);
 
+  /* 回撤事件表（本指数自 2021 起）＋ 本段每笔买入对应的指数点位（页面横轴要用） */
+  const ev = findEvents(bs);
+  const st = statsOf(ev);
+  const buyPts = (seg ? buys.filter((e) => e.d >= seg) : buys).map((e) => {
+    const b = lastOn(bs, e.d);
+    return b ? { d: e.d, pts: +b.c.toFixed(2), px: +(+e.cost).toFixed(4), qty: +e.qty || 0, amt: +((+e.qty || 0) * (+e.cost || 0)).toFixed(2) } : null;
+  }).filter(Boolean);
+
   out[code] = {
     code: cfg.code, name: cfg.name,
     px: +last.c.toFixed(2), pxDate: last.d,
@@ -113,6 +175,9 @@ for (const code of Object.keys(LINK)) {
     costIdxAll: wAll.idx, nBuyAll: wAll.n,
     costPos52: wAll.idx === null ? null : pctOf(wAll.idx, r52.lo, r52.hi),
     costPos5y: wAll.idx === null ? null : pctOf(wAll.idx, rAll.lo, rAll.hi),
+    costIdxSegPts: wSeg.idx,          // 本段加权的指数点位（页面「成本」标记用）
+    buyPts,                            // 本段每笔买入 → 指数点位（横轴山峰）
+    dd: { since: bs[0].d, events: ev, stats: st },
     bars: bs.length,
   };
   const o = out[code];

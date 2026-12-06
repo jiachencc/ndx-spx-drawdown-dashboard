@@ -2691,7 +2691,7 @@ check("页面无 JS 报错", errors.length === 0, errors.slice(0, 3).join(" | ")
         const ipx = (IPOS && IPOS.items) ? IPOS.items[h.code] : null;
         const okCost = (ipx && Number.isFinite(ipx.costPos5y))
           ? [ipx.costPos5y - 1, ipx.costPos5y, ipx.costPos5y + 1]
-              .some((v) => cardTxt.indexOf("成本在指数5年区间" + v + "%") >= 0)
+              .some((v) => cardTxt.indexOf("成本在指数历史" + v + "%") >= 0)
           : [wantCost - 1, wantCost, wantCost + 1]
               .some((v) => cardTxt.indexOf("成本在52周区间" + v + "%") >= 0 || cardTxt.indexOf("成本位" + v + "%") >= 0);
         if (!okCost) bad.push(h.code + " 胶囊成本位 ≠ 同尺复算 " + wantCost + "%");

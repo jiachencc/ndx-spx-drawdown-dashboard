@@ -3363,3 +3363,7 @@ details.bar-fold[open] > summary { margin-bottom: 2px; }
 .idx-line .idx-t { color: var(--tx3); }
 .idx-line .idx-s { font-family: var(--mono); color: var(--tx3); }
 .idx-line .idx-sep { color: var(--line-soft); }
+
+/* 「同档历史修多久」大字号那行：把「还需 96 个交易日」压成一行
+   （指数口径后文字变长，390px 下「还需」两个字被挤成竖排 ✗ 2026-12-05） */
+.pdd-row .pdd-u, .pdd-row .pdd-n { white-space: nowrap; }
