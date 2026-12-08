@@ -410,8 +410,10 @@ check("汇总卡当日副标只留快照日期（不再重述来源与推导 ✗
     const txt = card.textContent.replace(/\s+/g, "");
     /* ① 摊薄那格带动词（有 ≥2 笔买入才该出现这一句） */
     const kpis = [...card.querySelectorAll(".kpi")];
-    const costKpi = kpis.find((k) => /距成本位/.test(k.textContent));
-    const sub = costKpi ? costKpi.querySelector(".k-sub").textContent.replace(/\s+/g, "") : "";
+    /* ⚠ 2026-12-08：KPI 两格并成一格（浮盈 ＋ 回本），「距成本位」这个标签不再存在 ✗ →
+       改按「浮盈（估）」定位，并把该格**所有** .k-sub 拼起来找动词 ✓ */
+    const costKpi = kpis.find((k) => /浮盈（估）/.test(k.textContent));
+    const sub = costKpi ? [...costKpi.querySelectorAll(".k-sub")].map((x) => x.textContent).join("").replace(/\s+/g, "") : "";
     if (!/摊薄(省下|多花)|成本未变/.test(sub)) noVerb.push(sym + "：" + sub.slice(0, 60));
     /* ② 同一个成本价不许两种精度：2 位形式若出现，只能是别的数（本页成本价 4 位 ✓） */
     if (Number.isFinite(h.idxAtCost)) {

@@ -8066,7 +8066,7 @@ function holdCardHtml(row, i, ctx) {
          ⚠ 仍保留一个下限：<5% 时那条区间太窄（<28px），字会溢出到区间外 ✗ 宁可不放 ✓ */
       /* ⚠ 2026-11-24：区间带里那个「−2.6%」不再渲染（原来 segWv ≥ 5 时显示）——
          条改成回撤轴后，成本圆 / 现价竖线 / 4 条档位线都挤在这 14px 里，那三个字符正好压住「−10%」标签 ✗
-         同一个数在卡头 KPI 里已有（「距成本位 +2.7%」，同一件事的另一面）✓ */
+         同一个数在卡头 KPI 里已有（副标「回本需 +2.7%」，同一件事的另一面）✓ */
       + ""
       + "</span>"
     : "";
@@ -8128,7 +8128,8 @@ function holdCardHtml(row, i, ctx) {
      金额本就在左边那格「浮盈（估）」里，两者**不能相加**（「本金与收益」卡的口径说明也写了这条）。
      2026-09-30 合并：原来没卖出的标的第三格放「摊薄成本变化 −3,380 元 · 成本价 1.6294 → 1.5914」，
      而左边「距成本位」的副标本来就写着成本价 —— 同一个数在同一行出现两次（页面约定：一个数只出现一次）。
-     现在把「全程成本价变化」并进「距成本位」副标；第三格只留给真有已实现的标的，否则该行只排两格。 */
+     现在把「全程成本价变化」并进「浮盈（估）」那格的副标（2026-12-08 两格合并后它就在同一格里）；
+     第三格只留给真有已实现的标的，否则该行只排一格。 */
   const sellsOf = (POSITIONS.log || []).filter((e) => e.sym === p.sym && isSellAct(e) && inSeg(e));
   const realized = sellsOf.reduce((a, e) => a + (Number.isFinite(e.realized) ? e.realized : 0), 0);
   const cashed = realized - sellsOf.reduce((a, e) => { const v = logFee(e); return a + (v === null ? CONFIG.FEE_PER_SIDE : v); }, 0);
@@ -8159,8 +8160,22 @@ function holdCardHtml(row, i, ctx) {
       '其中已实现</div><div class="k-val ' + cls(cashed) + '">' + fmtAmt(cashed) + ' 元</div>' +
       '<div class="k-sub" style="color:var(--tx3)">卖出 ' + sellsOf.length + ' 笔 · 已在浮盈里</div></div>';
   }
-  /* 两格还是三格由内容决定（不再硬写 kpi3 让空位悬着）：没卖出的标的只排「浮盈 ＋ 距成本位」 */
-  const kpiRowCls = kpiThird ? "kpi-row kpi3" : "kpi-row kpi2";
+  /* 格数由内容决定：本段有卖出 → 合并格 ＋ 已实现＝**两格**；没有 → 只排合并格（kpi1 独占整行）。
+     ⚠ 2026-12-08（用户点单①）：两格并成一格 —— 「浮盈 −1.5%」与「距成本位 +1.5%」恒满足
+     (1+浮盈)(1+回本)=1，是**同一个数的两面**：四只里三只并排后连小数点后一位都对称
+     （−1.5/+1.5、−1.6/+1.7、+0.8/−0.8），读者只能怀疑哪个准 ✗ —— 正是上一版删掉"链上第三个 1.4%"
+     的同一个毛病又回来了 ✗。现在装进同一格：主数只留浮盈%，回本那句降为**副标**，
+     读成「亏 5,343 元，回本要涨 1.5%」的因果链 ✓（原来靠 title 解释两数关系，而手机没有悬停 ✗，
+     合并后不靠悬停也成立 ✓） */
+  const kpiRowCls = kpiThird ? "kpi-row kpi2" : "kpi-row kpi1";
+  /* 副标里「回本」那句的三种写法：
+     ① |浮盈| < 1%：此时 1/(1+x)−1 ≈ −x，两个数**必然**近似相等（科创 +0.77% / −0.77%）→
+        再写一遍「回本需 −0.8%」既是重复、又读成"回本要跌"✗ → 只写「基本在成本线上」✓
+     ② 已高于成本（backToCost < 0）：写「回本需 −0.8%」语义反了 ✗ → 改「高于成本 0.8%」✓
+     ③ 其余：数值与原来那格完全一致，只是从"另一格的大字"降为"本格副标" ✓ */
+  const backSub = Math.abs(r) < 0.01 ? "基本在成本线上"
+    : (backToCost >= 0 ? "回本需 " + fmtPct(backToCost)
+      : "高于成本 " + fmtPct(Math.abs(backToCost)).replace(/^\+/, ""));
   /* 「回本阶梯」删掉后，这里只剩卡头需要的三个量 ✓（2026-11-04） */
   const costPx = p.idxAtCost, nowPx = m.close;
   const curPct = costPx > 0 ? (nowPx / costPx - 1) * 100 : 0;
@@ -8181,16 +8196,14 @@ function holdCardHtml(row, i, ctx) {
     '<div class="' + kpiRowCls + '">' +
       /* 金额用 fmtAmt（自带符号）：原先写 (pl >= 0 ? "+" : "") + fmtYuan(pl)，而 fmtYuan = fmtAbs2 是**无符号**的
          —— 负浮盈那一格只靠红色表意、数字是正的（中韩显示「7,329 元」，读起来像赚了 7,329）。2026-09-23 修。 */
-      '<div class="kpi"><div class="k-label" title="按场内现价估算（含溢价），与 App 净值口径的差额≈卡头「溢价」胶囊">浮盈（估）</div><div class="k-val ' + cls(r) + '">' + fmtPct(r) + '</div><div class="k-sub ' + cls(r) + '">' + fmtAmt(pl) + ' 元</div></div>' +
-      /* 副行只说单位成本价，不再重复「需涨 X% 回本」—— 那与本格主数是同一句话（同一句不说两遍）。
-         2026-09-30：把「摊薄成本变化」那格的数并到这里（全程成本价变化 ＋ 成本总额变动），
-         原来它独占第三格、且把同一个成本价又写了一遍。 */
-      /* ⚠ 2026-11-22 加 title（用户 review「场内持仓与操作记录」时提出）——
-         左边「浮盈（估）−5.5%」与本格「距成本位 +5.8%」看起来矛盾，其实是同一件事的两面：
-         亏 5.46% ↔ 要涨 5.78% 才回本（(1+x)(1+y)=1），数字不同是因为分母不同 ✗ 不加说明一定被问 */
-      '<div class="kpi"><div class="k-label" title="从当前价涨回成本价需要多少 —— 与左边「浮盈（估）」是同一件事的两面：'
-      + '亏损按成本算（−5.5%），回本按当前价算（+5.8%），所以两个数的分母不同、数值不相等 ✓">距成本位</div>'
-      + '<div class="k-val ' + (backToCost >= 0 ? "warn" : "info") + '">' + fmtPct(backToCost) + '</div>' +
+      '<div class="kpi">' +
+        /* ⚠ 2026-12-08：两格并成一格（见 kpiRowCls 上方注释）——
+           回本那句从「另一格的大字」降为**本格副标**：读成「亏 5,343 元、回本要涨 1.5%」的因果链，
+           而不是两个并列的大百分比（−1.5% / +1.5% 并排时，读者只能怀疑哪个准 ✗）✓ */
+        '<div class="k-label" title="按场内现价估算（含溢价），与 App 净值口径的差额≈卡头「溢价」胶囊。'
+        + '副标里「回本需」是同一件事的另一面：亏损按成本算、回本按现价算，分母不同所以两个数不相等 ✓">浮盈（估）</div>' +
+        '<div class="k-val ' + cls(r) + '">' + fmtPct(r) + '</div>' +
+        '<div class="k-sub ' + cls(r) + '">' + fmtAmt(pl) + ' 元 · ' + backSub + '</div>' +
         '<div class="k-sub" style="color:var(--tx3)">成本价 ' + p.cost.toFixed(4) + ' 元' +
         /* ⚠ 2026-10-16 改（用户点单 ①）：原写法「首笔 1.6294 → 今（−2,320 元）」**符号与语义都反了** ✗ ——
            成本**下降**（摊薄的功劳）显示成负数、读作"亏了 2,320"；成本**上升**又显示成 +X、读作"赚了"✗；
@@ -8199,9 +8212,12 @@ function holdCardHtml(row, i, ctx) {
         (dipDelta !== null
           ? ' · 首笔 ' + spanFrom.toFixed(4) + ' → 今 ' + spanTo.toFixed(4) +
             (Math.abs(dipDelta) < 0.00005 ? '（成本未变）'
-              : dipDelta < 0 ? '（摊薄省下 ' + fmtAbs2(Math.abs(dipDelta * p.qty)) + ' 元）'
-                : '（摊薄多花 ' + fmtAbs2(dipDelta * p.qty) + ' 元）')
-          : '') + '</div></div>' +
+              /* ⚠ 2026-12-08：整组加 nowrap —— 390px 下这行正好在「（摊薄省下」处折行，
+                 括号被劈成两半 ✗；锁定后它整体落到第二行 ✓（组宽 ~90px，绝不会超出格宽） */
+              : dipDelta < 0 ? '<span style="white-space:nowrap">（摊薄省下 ' + fmtAbs2(Math.abs(dipDelta * p.qty)) + ' 元）</span>'
+                : '<span style="white-space:nowrap">（摊薄多花 ' + fmtAbs2(dipDelta * p.qty) + ' 元）</span>')
+          : '') + '</div>' +
+      '</div>' +
       kpiThird +
     '</div>' +
     /* 三点读数 ＋ 说明行（2026-11-27 重做，见上方 ladThree 的注释）：
