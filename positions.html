@@ -8160,14 +8160,43 @@ function holdCardHtml(row, i, ctx) {
       '其中已实现</div><div class="k-val ' + cls(cashed) + '">' + fmtAmt(cashed) + ' 元</div>' +
       '<div class="k-sub" style="color:var(--tx3)">卖出 ' + sellsOf.length + ' 笔 · 已在浮盈里</div></div>';
   }
-  /* 格数由内容决定：本段有卖出 → 合并格 ＋ 已实现＝**两格**；没有 → 只排合并格（kpi1 独占整行）。
-     ⚠ 2026-12-08（用户点单①）：两格并成一格 —— 「浮盈 −1.5%」与「距成本位 +1.5%」恒满足
+  /* ② 2026-12-08（用户点单②）：第二格 = 「买在现价上方」的份额占比 ——
+     它回答的是「我这批买入有多少买在**今天的价格**之上」，不是「市场在什么位置」（那是成本位胶囊）。
+     日经225ETF华安（513880）最能说明差别：52 周分位只有 32%（市场偏中低），
+     但 92.4% 的份额买在现价上方 ✗ —— 问题不在市场在高位，在买点。
+     ⚠ 分母 = **本段买入份额合计**，不是当前持仓 —— 本段若有卖出，剩余仓位的成分已变，
+        写「持仓占比」会算错；页面上用「N/M 笔」把分母直接说出来 ✓
+     ⚠ 只统计**本标的**（p.sym）的买入：上面的 `buys` 是「同指数」口径（山峰图用），
+        588170 的同指数里还挂着中韩半导体（6.09 元档），混进来等于把两种价格尺当一把 ✗
+     ⚠ 颜色一律**中性**：本页红色＝跌得深＝机会、绿色＝涨；「买在高位」是结构不是涨跌，
+        染红会被读成"机会"或"警报"，两种都错 ✗ */
+  const segBuys = (POSITIONS.log || []).filter((e) => e.sym === p.sym && !isSellAct(e) && inSeg(e) && Number.isFinite(e.cost));
+  const above = segBuys.filter((e) => Number.isFinite(m.close) && e.cost > m.close);
+  const aboveQty = above.reduce((a, e) => a + Math.abs(e.qty), 0);
+  const segQty = segBuys.reduce((a, e) => a + Math.abs(e.qty), 0);
+  const aboveAmt = above.reduce((a, e) => a + Math.abs(e.qty) * e.cost, 0);
+  const abovePct = segQty > 0 ? (aboveQty / segQty) * 100 : null;
+  const kpiAbove = abovePct === null ? "" :
+    '<div class="kpi">' +
+      '<div class="k-label" title="本段买入（首笔 → 今天）里，成交价高于现价的份额占比 —— 分母是本段买入份额合计'
+      + '（若本段有卖出，含已被卖出的那部分，所以它不等于当前持仓的成分）。'
+      + '⚠ 与「成本位 66%」不是同一个数：那个是平均成本落在价格区间的什么位置，这个是"多少买入价在今天的价格之上"。'
+      + '只描述分布，不是买卖信号。">买在现价上方</div>' +
+      '<div class="k-val">' + abovePct.toFixed(1).replace(/\.0$/, "") + '%</div>' +
+      '<div class="k-sub" style="color:var(--tx3)">' +
+        (above.length
+          ? above.length + '/' + segBuys.length + ' 笔 · ' + (aboveAmt / 10000).toFixed(1) + ' 万成本'
+          : '本段 ' + segBuys.length + ' 笔均在现价下方') +
+      '</div></div>';
+  /* 格数由内容决定：有卖出 → 合并格 ＋ 买在高位 ＋ 已实现＝**三格**；没有 → 两格；
+     连买入都没有（数据缺失）才退成一格 —— 那时让合并格独占整行，别留半格空位 ✓
+     ⚠ 2026-12-08（用户点单①）：浮盈与回本并成同一格 —— 「浮盈 −1.5%」与「距成本位 +1.5%」恒满足
      (1+浮盈)(1+回本)=1，是**同一个数的两面**：四只里三只并排后连小数点后一位都对称
      （−1.5/+1.5、−1.6/+1.7、+0.8/−0.8），读者只能怀疑哪个准 ✗ —— 正是上一版删掉"链上第三个 1.4%"
      的同一个毛病又回来了 ✗。现在装进同一格：主数只留浮盈%，回本那句降为**副标**，
      读成「亏 5,343 元，回本要涨 1.5%」的因果链 ✓（原来靠 title 解释两数关系，而手机没有悬停 ✗，
      合并后不靠悬停也成立 ✓） */
-  const kpiRowCls = kpiThird ? "kpi-row kpi2" : "kpi-row kpi1";
+  const kpiRowCls = kpiThird ? "kpi-row kpi3" : kpiAbove ? "kpi-row kpi2" : "kpi-row kpi1";
   /* 副标里「回本」那句的三种写法：
      ① |浮盈| < 1%：此时 1/(1+x)−1 ≈ −x，两个数**必然**近似相等（科创 +0.77% / −0.77%）→
         再写一遍「回本需 −0.8%」既是重复、又读成"回本要跌"✗ → 只写「基本在成本线上」✓
@@ -8218,6 +8247,7 @@ function holdCardHtml(row, i, ctx) {
                 : '<span style="white-space:nowrap">（摊薄多花 ' + fmtAbs2(dipDelta * p.qty) + ' 元）</span>')
           : '') + '</div>' +
       '</div>' +
+      kpiAbove +
       kpiThird +
     '</div>' +
     /* 三点读数 ＋ 说明行（2026-11-27 重做，见上方 ladThree 的注释）：

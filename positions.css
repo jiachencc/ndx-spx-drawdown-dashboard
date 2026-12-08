@@ -1200,7 +1200,11 @@
   .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
   .kpi-row.kpi3 { grid-template-columns: repeat(3, 1fr); }   /* 场内卡 3 格版：浮盈并入市值格，与竖梯 chips 去重 */
   .kpi-row.kpi2 { grid-template-columns: repeat(2, 1fr); }   /* 场内卡 2 格版（2026-09-30）：没卖出的标的没有第三格，别留空位 */
-  .kpi-row.kpi1 { grid-template-columns: 1fr; }   /* 场内卡 1 格版（2026-12-08）：浮盈与回本并进同一格 → 只剩一格，让它独占整行（否则左半格空着，像少画了一格 ✗） */
+  .kpi-row.kpi1 { grid-template-columns: 1fr; }   /* 场内卡 1 格版（2026-12-08）：兜底 —— 连买入都没有、算不出「买在现价上方」时只剩合并格，让它独占整行（否则左半格空着，像少画了一格 ✗） */
+  /* ⚠ 2026-12-08：**不要**给格内容加 vertical-align/justify-content:center —— 试过：
+     两格内容长短差很多（左边「成本价 · 首笔→今 · 摊薄」三行、右边只有一行笔数），居中后
+     短的那格确实不空了，但两格的**标签不再同一水平线**（错开约 15px），眼睛先看到的是"两格没对齐"✗
+     → 保持顶对齐：标签齐平优先，右格下方留白就当余量 ✓ */
   /* KPI 卡片统一为一套：原 8px 4 / 10px 8 / 8px 6 三种 padding 同位不同高，列内行高不齐 */
   /* 上下 10 → 8（2026-11-04）：两行内容（数值 + 副标）在 10px 下显得格子里空荡荡 ✗ */
   .kpi, .sum-cell, .sw-kpi { padding: 8px; border-radius: var(--radius-md); }
@@ -2130,6 +2134,10 @@
   }
   @media (max-width: 480px) {
     .kpi-row { grid-template-columns: repeat(2, 1fr); }
+    /* ⚠ 2026-12-08：三格版（本段有卖出）在手机上不能走 3 列 —— 每格只剩 ~107px，
+       合并格那三行副标会被压成 5~6 行 ✗ → 合并格独占第一行，另两格在第二行并排 ✓ */
+    .kpi-row.kpi3 { grid-template-columns: repeat(2, 1fr); }
+    .kpi-row.kpi3 > .kpi:first-child { grid-column: 1 / -1; }
     .sum-cell .s-val { font-size: var(--fs-lg); }
   }
   /* 中窄屏（≤440px，含 411dp 机型）：只留金额，收益率后缀让位给条形，防标注溢出 */
