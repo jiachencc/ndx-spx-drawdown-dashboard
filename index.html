@@ -237,16 +237,17 @@
        （实测行高 438px vs 卡内内容 175px）。单列没有「同行对齐」的需求，行高应回到按内容走。 */
     .g-top, .g-mid, .grid-two { grid-template-columns: 1fr; }
     .g-top { grid-auto-rows: auto; }
-    .trig-row { flex-wrap: wrap; }
     .trig-band { width: 46px; }
-    /* 手机上把「状态标签 + 说明」整体换到下一行、占满宽度并左对齐（2026-09-27 修横向溢出 241px）。
-       真因：.trig-dist 里可能带长警告（「PE分位 74/90；RSI 66/75；两项均须满足 ｜ 输入不新鲜：
-       SPX PE分位 2026-08-05（早于主数据 2026-09-25）」），而 .trig-right 是 flex-shrink: 0
-       + 只给了 min-width，宽度只能跟着内容走 → .trig-right / .trig-dist 被撑到 596px，
-       超出 320px 的卡片（实测页面横向溢出 241px，用 git show HEAD 对照过：是既有问题）。
-       现在它 flex: 1 0 100% 独占一行 → 说明文字在最宽处折行，不再溢出。 */
-    .trig-right { flex: 1 0 100%; max-width: 100%; min-width: 0; align-items: flex-start; margin-top: 3px; }
-    .trig-dist { text-align: left; overflow-wrap: anywhere; }
+    /* ⚠ 2026-12-08 恢复成**同一行**（用户：「目前每个档位是上下结构，不太好看」）——
+       2026-09-27 为了修横向溢出，把「状态 + 距离」整块推到下一行（flex: 1 0 100%），
+       于是每一档变成 3 段：档位 / 标题＋描述 / 状态块居中独占一行 → 单档 139px、四档 556px ✗
+       而当初溢出的真因是 .trig-dist 里塞过整句长警告（「…输入不新鲜：SPX PE分位 2026-08-05…」），
+       那句早已改成 .stale-tag 小标签放在 .t-desc 里 → .trig-dist 现在最长只有「还差 19.35pp」✓
+       → 右侧恢复成窄列（贴右、两行：胶囊 ＋ 距离），配合 .trig-info 的 min-width:0
+         让描述在剩余宽度里折行：既不溢出，也不再上下分层 ✓ */
+    .trig-row { flex-wrap: nowrap; }
+    .trig-right { flex: 0 0 auto; min-width: 62px; align-items: flex-end; margin-top: 0; }
+    .trig-dist { text-align: right; white-space: nowrap; font-size: 10.5px; }
     .scale-stats { flex-wrap: wrap; gap: 10px; }
     .scale-stats .ss { min-width: 90px; }
     .kpi .k-val { font-size: 14px; }
@@ -392,13 +393,17 @@
   .scale-stats .ss b { display: block; font-family: var(--mono); font-size: 19px; letter-spacing: .3px; }
   .scale-stats .ss span { font-size: 11px; color: var(--tx3); }
   /* ===== Trigger matrix ===== */
+  /* ⚠ 2026-12-08：`align-items` 由 center 改 flex-start —— 档位标签与状态胶囊改为**与标题首行对齐**。
+     居中对齐时，一档 3~4 行、另一档 2 行，左边那列数字会各自落在这档的"半腰"，
+     行与行之间参差不齐、像四块卡片而不是一张表 ✗；顶部对齐后「−5% / −15% / −25% / −35%」
+     和「已触发 / 观察 / 远离」各自成一列，扫读顺序才立起来 ✓ */
   .trig-row {
-    display: flex; align-items: center; gap: 12px; padding: 10px 0;
+    display: flex; align-items: flex-start; gap: 12px; padding: 10px 0;
     border-bottom: 1px dashed var(--line-soft);
   }
   .trig-row:last-child { border-bottom: none; }
-  .trig-band { width: 52px; text-align: center; font-family: var(--mono); font-weight: 800; font-size: 14px; flex-shrink: 0; }
-  .trig-info { flex: 1; }
+  .trig-band { width: 52px; padding-top: 1px; text-align: center; font-family: var(--mono); font-weight: 800; font-size: 14px; flex-shrink: 0; }
+  .trig-info { flex: 1; min-width: 0; }   /* min-width:0 → 描述在剩余宽度里折行，不把整行撑破（2026-12-08） */
   .trig-info .t-title { font-size: 13px; font-weight: 700; letter-spacing: .2px; }
   .trig-info .t-desc { font-size: 11.5px; color: var(--tx2); }
   .trig-state { font-size: 11px; padding: 3px 11px; border-radius: 14px; flex-shrink: 0; font-weight: 700; letter-spacing: .3px; }
