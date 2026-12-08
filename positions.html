@@ -5940,12 +5940,21 @@ function prRateSec() {
          一次 90 天的同窗比较年化到整年（−11.5% → −39%）本身也误导 ✗
          → 现在 bar 与 pp 同为累计，和 dom-check 的「BENCH 首末比」同一口径 ✓
          年化只留在上面的 TWR / XIRR 格（那两格本来就是年化指标）。 */
+      /* ⚠ 2026-12-08（用户点单①）：这张卡上「你亏了多少」有两个数 ——
+         上方 KPI 的 −5.55%（总盈亏 ÷ 累计投入）与本条的 −9.02%（TWR 逐期连乘），差 3.5pp，
+         而原来只有点 ? 才看得到原因（手机没有悬停 ✗）→ 两处一起改：
+           · 标签「你」→「你 TWR」（TWR 是本页既有词，走势 KPI 就叫「TWR −9.02%」）
+           · 足注常显一句口径差，别让读者以为哪个是错的 ✓
+         ⚠ 注里**不重复**那两个百分比：它们在上下两行已经各出现一次，
+           写进来就是「同一个数出现两次」✗（本页的老规矩）→ 只说「上面那个 / 这条」 ✓ */
       conclLine = '<div class="pf-concl">'
-        + '<div class="pf-cmp-row"><span class="pf-cmp-lb">你</span><b class="' + cls(twrSame) + '">' + pc(twrSame) + '</b>' + cmpBar(twrSame, "you") + '</div>'
+        + '<div class="pf-cmp-row"><span class="pf-cmp-lb">你 TWR</span><b class="' + cls(twrSame) + '">' + pc(twrSame) + '</b>' + cmpBar(twrSame, "you") + '</div>'
         + '<div class="pf-cmp-row"><span class="pf-cmp-lb">纳指</span><b>' + pc(bTwr) + '</b>' + cmpBar(bTwr, "bench") + '</div>'
         + '<div class="pf-cmp-foot"><b class="' + cls(beat) + '">' + (beat >= 0 ? "跑赢 " : "落后 ") + Math.abs(beat * 100).toFixed(2) + "pp</b>"
         + (benchBehind ? " · 均截至 " + mdOf(bLast) : "")
-        + qBtn2 + "</div></div>";
+        + qBtn2
+        + '<div class="pf-cmp-note">口径：上面＝总盈亏 ÷ 累计投入（后来的钱经历短），这里＝TWR 逐期连乘 —— 不是算错 ✓</div>'
+        + "</div></div>";
     }
     /* summary 精简（2026-10-20）：原来「XIRR 暂不年化 · 跨 52 天，样本太短」把同一件事说了两遍；
        现在只留「区间 · 天数 · TWR」，XIRR 的数值在下一行自己会说。 */
@@ -6265,7 +6274,9 @@ function prPerFund(C) {
       perFundSec = '<details class="pf-fold"><summary class="snap-sec" title="左＝你的钱（按真实成交 / 申赎日期解 IRR，全史）；右＝标的本身（按快照期剔资金流连乘，窗口见下）。跨度不足 90 天不年化">逐只明细' +
         '<span class="snap-cnt">（' + allRows.length + " 只" +
         (rank.length
-          ? " · 最差 " + fmtPp(rank[0].ex, 1) + "（" + rank[0].nm + "） · 最好 " + fmtPp(rank[rank.length - 1].ex, 1) + "（" + rank[rank.length - 1].nm + "）"
+          /* ⚠ 2026-12-08（用户点单②）：这两个 pp 是「简单收益 − 同期无风险利率」，
+             而卡上方对比条的 pp 是「相对同节奏纳指」—— 同一个 pp 两种基准，不写出来必然被误读 ✗ */
+          ? " · vs 无风险：最差 " + fmtPp(rank[0].ex, 1) + "（" + rank[0].nm + "） · 最好 " + fmtPp(rank[rank.length - 1].ex, 1) + "（" + rank[rank.length - 1].nm + "）"
           : "") + "）</span></summary>" +
         /* 真表格（2026-09-30 重做）：8 列、列宽由内容自动对齐 —— 「对不齐」的根治就在这里。
            数字列一律右对齐 + 等宽，所以连小数点也成一条线；第二行的自由文本改为「备注」列、一条一行。
@@ -6374,7 +6385,14 @@ function prPerFund(C) {
             + '<div class="xr-r2">'
             + (r.miss
               ? "现值 " + fmtYuan(r.val)
-              : "投入 <b>" + fmtYuan(r.invAll) + "</b> → 现值 <b>" + fmtYuan(r.val) + "</b> · 年化 "
+              /* ⚠ 2026-12-08（用户点单③）：有卖出的行必须把「已卖回款」也画出来 ——
+                 科创原来写「投入 45,199 → 现值 4,830」，中间少了卖回的 37,820，
+                 读成亏 89%，实际 −5.64% ✗
+                 箭头仍是「投入流向哪儿」：已卖 ＋ 现值，两者之和与投入的差才是盈亏 ✓
+                 （⚠ 不能写成「投入 − 已卖」：那是拿回款当成本，会差出 −34.5% 的假数 ✗） */
+              : "投入 <b>" + fmtYuan(r.invAll) + "</b> → "
+                + (r.sold > 0.5 ? "已卖 <b>" + fmtYuan(r.sold) + "</b> ＋ " : "")
+                + "现值 <b>" + fmtYuan(r.val) + "</b> · 年化 "
                 + ((r.ann && r.xirr !== null) ? '<b class="' + cls(r.xirr) + '">' + fmtPct(r.xirr, 1) + "</b>" : "暂不年化")
                 + "（在场 " + Math.round(r.expo) + " 天） · <b class=\"oc-" + gd.k + "\" title=\"" + esc(r.nm + "：" + gd.why)
                 + "\">" + gd.t + "</b>")

@@ -1180,9 +1180,10 @@ check("走势卡读数含最新累计收益 " + money(latest.pl - closedGap), in
   /* ① 本金与收益卡（恒渲染 ✓） */
   const concl = [...win.document.querySelectorAll(".pf-concl")].map((x) => x.textContent.replace(/\s+/g, " ")).join(" ");
   /* ⚠ 2026-11-22：对比条把 label 从「你是 / 同期纳指」简化成「你 / 纳指」→ 锚词跟着改。
+     ⚠ 2026-12-08：又改成「你 TWR」（要表明这是时间加权口径）→ 正则允许中间夹一个 TWR ✓
      「纳指」别匹配到「你」行：两行各带关键字，正则各锚各的 ✓ */
   const bPct = pct((concl.match(new RegExp("纳指\\s*(" + SIGN + "\\d+\\.\\d+)%")) || [])[0]);
-  const yPct = pct((concl.match(new RegExp("你\\s*(" + SIGN + "\\d+\\.\\d+)%")) || [])[0]);
+  const yPct = pct((concl.match(new RegExp("你(?:\\s*TWR)?\\s*(" + SIGN + "\\d+\\.\\d+)%")) || [])[0]);
   const pp = (concl.match(/(跑赢|落后)\s*(\d+\.\d+)pp/) || []);
   const dir = pp[1], ppV = pp[2] ? parseFloat(pp[2]) : null;
   const asof = (concl.match(/均截至\s*(\d{2}\.\d{2})/) || [])[1];
@@ -1194,11 +1195,27 @@ check("走势卡读数含最新累计收益 " + money(latest.pl - closedGap), in
   if (behind) {
     check("本金收益卡结论句必须标「均截至 " + md(bLast) + "」（不跨日相减 ✗）",
       asof === md(bLast), concl.slice(0, 90));
-    check("本金收益卡结论句同日自洽：你是 ＝ 同期纳指 ∓ pp（" + (dir === "落后" ? "落后" : "跑赢") + "）",
+    check("本金收益卡结论句同日自洽：你 TWR ＝ 同期纳指 ∓ pp（" + (dir === "落后" ? "落后" : "跑赢") + "）",
       bPct !== null && yPct !== null && ppV !== null &&
         Math.abs((dir === "落后" ? bPct - yPct : yPct - bPct) - ppV) < 0.02,
       "同期 " + bPct + "% · 你是 " + yPct + "% · " + dir + " " + ppV + "pp");
   }
+  /* ③ 2026-12-08：有卖出的逐只行，必须把「已卖」写在**可见的第二行**里 ——
+     科创原来写「投入 45,199 → 现值 4,830」（中间少了卖回的 37,820），读成亏 89% ✗
+     实际 −5.64%。判据：ⓘ 的「口径」里提到已卖 → 可见行也得有，否则就是漏画 ✓ */
+  {
+    const sellRows = [];
+    win.document.querySelectorAll("#principal-card .xr-row").forEach((row) => {
+      const tip = row.querySelector("[data-tip-rows]");
+      const tipTxt = tip ? tip.getAttribute("data-tip-rows") || "" : "";
+      const r2 = (row.querySelector(".xr-r2") || {}).textContent || "";
+      if (/已卖/.test(tipTxt) && !/已卖/.test(r2))
+        sellRows.push(((row.querySelector(".xr-nm") || {}).textContent || "").trim().slice(0, 12));
+    });
+    check("本金收益卡逐只行：有卖出的行在可见处写出「已卖」，不只在 ⓘ 里", sellRows.length === 0,
+      sellRows.join("、") || "已卖数与口径同源 ✓");
+  }
+
   /* ②③ 收益率视图：切过去再验（控件 id 同归因视图那套手法 ✓）。⚠ 数值闭环要与本金卡同窗，
      故先点「全部」把时间档位拉到全期 ✓ —— 否则两处窗口不同、超额对不上 ✗。 */
   const rateBtn = [...win.document.querySelectorAll('#trend-views .tchip')].find((b) => b.dataset.v === "rate");

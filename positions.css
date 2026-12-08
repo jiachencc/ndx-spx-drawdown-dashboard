@@ -530,7 +530,10 @@
   /* 对比条（2026-11-22 加）：你 vs 纳指 两条 mini bar —— 「跑赢/落后」这个结论从一行小字
      升级成一张能扫读的图。grid 三列：标签 / 数值 / bar；bar 量程取 max(|你|,|纳指|)×1.1，
      两条共用一把尺才可比 ✓ */
-  .pf-cmp-row { display: grid; grid-template-columns: 2.6em 4.4em minmax(0, 1fr);
+  /* ⚠ 2026-12-08：标签列 2.6em → 3.8em —— 第一行标签从「你」改成「你 TWR」
+     （页面别处就用 TWR 这个词，见走势 KPI 的「TWR −9.02%」），4 个字符放不进 2.6em ✗；
+     两行共用同一套列宽，所以 bar 起点仍然对齐 ✓ */
+  .pf-cmp-row { display: grid; grid-template-columns: 3.8em 4.4em minmax(0, 1fr);
     gap: 8px; align-items: center; padding: 2px 0; }
   .pf-cmp-lb { color: var(--tx3); font-size: var(--fs-xxs); }
   .pf-cmp-row > b { font-weight: 700; text-align: right; }
@@ -541,6 +544,9 @@
   .pf-cmp-bar.bench > i { background: var(--tx3); }
   .pf-cmp-foot { margin-top: 5px; font-size: var(--fs-xxs); color: var(--tx3); }
   .pf-cmp-foot b { font-weight: 700; }
+  /* 第二行口径注（2026-12-08）：说清「上面 −5.55% 与这里 −9.02% 为什么不等」——
+     原来这句只在 ? 浮层里，手机没有悬停 ✗ → 让它常显，但要能和「跑赢 X pp」那行区分开 */
+  .pf-cmp-note { margin-top: 3px; line-height: 1.5; }
   /* 折叠块：summary 直接复用 .snap-sec 的小节题样式，展开才铺出明细（全页一个版式） */
   /* 折叠 summary（2026-09-23 修）：原来 ▾ 是 flex 子项，总结文字一长就被挤到**单独一行**
      （「本金与收益」卡里三处折叠全如此，看着像坏掉的列表项 ✗）。
