@@ -69,6 +69,26 @@ async function bars(secid, beg) {
     .filter((x) => Number.isFinite(x.c) && x.d);
 }
 
+/* ── A 股当日 bar 是否还没收盘（2026-12-08 加，与 fetch_and_update.mjs 同一套判定）──
+   起因：12-08 14:31（北京，A 股还在盘中）的一次手动触发，把 950125 的**盘中**点位 3,476.66
+   当成「12-08 收盘」写进 INDEX_POS —— pxDate / 52 周位置 / 历史分位 / 成本位全部跟着变，
+   而收盘后又得再变一次 ✗
+   → 最后一根若是**今天**且现在还没到收盘（15:00 ＋5 分钟缓冲），就把它丢掉，
+     用上一交易日真正的收盘算（写出来的结果与旧值一致，脚本自己会「无变化，跳过写盘」✓）
+   ⚠ 只有中国交易时段内触发才会命中；17:06 / 20:13 / 次日 05:47 三条定时跑都在收盘后 ✓ */
+const A_CLOSE_MIN = 15 * 60 + 5;
+function dropLiveAshareBar(bs, now = new Date()) {
+  const p = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+  }).formatToParts(now);
+  const g = (t) => (p.find((x) => x.type === t) || {}).value;
+  const today = g("year") + "-" + g("month") + "-" + g("day");
+  const min = (+g("hour")) * 60 + (+g("minute"));
+  if (!bs.length || bs.at(-1).d !== today || min >= A_CLOSE_MIN) return bs;
+  return bs.slice(0, -1);
+}
+
 /* ── 回撤事件与分档（与 build-dd-hist.mjs **同一套算法**，字段名必须一致 ——
       页面的 ddRepairCard 直接吃这个结构 ✓ 2026-12-05 加，用户点单第 1 件）────────── */
 const THRESH = 5;
@@ -133,6 +153,11 @@ for (const code of Object.keys(LINK)) {
   let bs;
   try { bs = await bars(cfg.secid, cfg.since); }
   catch (e) { console.log("  ⚠ " + code + " 指数 " + cfg.code + " 抓取失败：" + e.message + "（保留旧值）"); continue; }
+
+  /* 交易时段内触发时，日K 最后一根是当日盘中点位 —— 丢掉（见文件上方 dropLiveAshareBar 的注释）*/
+  const closed = dropLiveAshareBar(bs);
+  if (closed !== bs) console.log("  ⚠ " + code + " " + cfg.code + " 的 " + bs.at(-1).d + " 这根还没收盘，改用上一交易日 " + closed.at(-1).d + " 的收盘");
+  bs = closed;
 
   const last = bs.at(-1);
   const oneYearAgo = new Date(Date.parse(last.d) - 365 * 864e5).toISOString().slice(0, 10);

@@ -22,6 +22,29 @@ function sinaTimestampToET(s) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(t));
 }
 
+/* ── A 股当日 bar 是否还没收盘（2026-12-08 加）────────────────────────────────
+   起因：12-08 **14:31（北京，A 股还在盘中）** 的一次手动触发，把腾讯日K最后一根（当日盘中 bar）
+   当成收盘价写进了 data.js：`etfNdx.close` 记成 1.57、`priceDate` 记成 12-08，premiums 五只也
+   全部挂上 12-08 —— 而那一刻 159941 的实际价还在 1.576 上走，当日收盘又变了 ✗
+   于是页面上一整套场内读数（浮盈、溢价率、成本位）都建在**未成交完的价格**上，收盘后还得再变一次。
+   → 最后一根若是**今天**且现在还没到收盘（15:00 ＋5 分钟缓冲，等源站落定），就把它丢掉，
+     用上一交易日真正的收盘算。这种运行于是「无业务变化」，不会产生提交 ✓
+   ⚠ 只有在中国交易时段内触发才会命中：17:06 / 20:13 / 次日 05:47 三条定时跑都在收盘之后，
+     行为与以前完全一致 ✓
+   ⚠ build-index-pos.mjs 里有一份**同样判定**（那边 bar 是 {d,c}、这边是数组，故各自实现一遍）*/
+const A_CLOSE_MIN = 15 * 60 + 5;
+function dropLiveAshareBar(bars, now = new Date()) {
+  const p = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+  }).formatToParts(now);
+  const g = (t) => (p.find((x) => x.type === t) || {}).value;
+  const today = g("year") + "-" + g("month") + "-" + g("day");
+  const min = (+g("hour")) * 60 + (+g("minute"));
+  if (!bars.length || bars.at(-1)[0] !== today || min >= A_CLOSE_MIN) return bars;
+  return bars.slice(0, -1);
+}
+
 /* retries 可覆盖（2026-10-17 加）：Yahoo 现在按 IP 限流（429），默认 3 次重试 × 2 个 host
    会白跑 6 次、多等十几秒；对「已知不可靠、且有兜底」的源传 retries:1 立刻转向下一个。 */
 export async function get(url, options = {}) {
@@ -420,10 +443,13 @@ export async function main({ root = ROOT, now = new Date(), seriesProvider = ser
     await attempt([key], "Tencent daily bars", async () => {
       const sym = (/^(15|16)/.test(code) ? "sz" : "sh") + code;
       const j = await json("https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=" + sym + ",day,,,270,qfq");
-      const b = j.data?.[sym], bars = b?.qfqday || b?.day;
-      if (!Array.isArray(bars) || bars.length < 250) throw new Error("ETF bars missing");
+      const b = j.data?.[sym], raw = b?.qfqday || b?.day;
+      if (!Array.isArray(raw) || raw.length < 250) throw new Error("ETF bars missing");
+      if (raw.some((r, i) => !isDate(r[0]) || ![r[2], r[3], r[4]].every(v => Number.isFinite(+v) && +v > 0) || +r[3] < +r[2] || +r[4] > +r[2] || (i && r[0] <= raw[i - 1][0]))) throw new Error("invalid ETF bars");
+      /* 校验放在丢弃**之前**：盘中那根本身也得是合法 bar —— 不能因为「反正要丢」就放过坏数据 */
+      const bars = dropLiveAshareBar(raw);
+      if (bars !== raw) console.warn("source warning: " + sym + " 丢弃当日盘中 bar " + raw.at(-1)[0] + "（未收盘），改用 " + bars.at(-1)[0] + " 收盘");
       const last = bars.at(-1), prev = bars.at(-2), w = bars.slice(-250);
-      if (bars.some((r, i) => !isDate(r[0]) || ![r[2], r[3], r[4]].every(v => Number.isFinite(+v) && +v > 0) || +r[3] < +r[2] || +r[4] > +r[2] || (i && r[0] <= bars[i - 1][0]))) throw new Error("invalid ETF bars");
       const high = w.reduce((a, r) => +r[3] > +a[3] ? r : a, w[0]);
       const year = last[0].slice(0, 4), prevYear = bars.filter(r => r[0].slice(0, 4) < year).at(-1);
       if (!prevYear) throw new Error("ETF previous year close unavailable");
