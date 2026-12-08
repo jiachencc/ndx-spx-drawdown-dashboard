@@ -417,6 +417,18 @@
   .st-near { background: rgba(247,193,78,.13); color: var(--yellow); border: 1px solid rgba(247,193,78,.4); }
   /* 2026-10-17：深色下 --line(#232e44) 的描边几乎与底色同色，灰胶囊像「禁用态」→ 提亮描边 */
   .st-off { background: rgba(143,160,186,.1); color: var(--tx2); border: 1px solid color-mix(in srgb, var(--tx3) 38%, transparent); }
+  /* 「确认条件 · 满足」（2026-12-08 加）——
+     原来 4 条确认条件的「满足」复用了 .st-on，而那是**已触发档位**的红（本页红＝跌得深＝机会）✗
+     于是同一行左边绿色对勾、右边红色「满足」，两个颜色在说相反的话 ✗
+     → 满足走绿（与 ✅ 语义一致），红只留给「已到档 / 已触发」这种档位状态 ✓ */
+  .st-met { background: rgba(38,201,158,.15); color: var(--green); border: 1px solid rgba(38,201,158,.42); }
+  /* 每行左侧的状态条（2026-12-08 替代 emoji ✅/⬜）——
+     ⬜ 在深色卡片上是**纯白方块**，比任何内容都抢眼，而它表达的信息右侧胶囊已经说过一遍 ✗；
+     ✅ 是彩色、⬜ 是纯白，权重还不对称 → 4 条「未满足」反而比「已到档」更抓眼 ✗
+     → 换成 3px 竖条（满足=绿、未满足=弱灰），只做「扫视时找绿点」的锚，不参与叙事 ✓ */
+  .cond-flag { width: 3px; align-self: stretch; margin: 3px 0; border-radius: 2px;
+    background: var(--tx3); opacity: .42; flex-shrink: 0; }
+  .cond-flag.yes { background: var(--green); opacity: 1; }
   /* 「远离」态：用虚线边框区分「观察」，不再依赖 opacity（透明度差在深色下几乎不可辨） */
   .st-far { background: transparent; color: var(--tx3); border: 1px dashed var(--line); }
   .tp-on { background: rgba(45,212,167,.16); color: var(--green); border: 1px solid rgba(45,212,167,.4); }
@@ -2020,17 +2032,35 @@ function renderConds() {
      （实测 −20.19% 时触发）。现在严格按矩阵的四档配色对齐：−5 🟢 / −15 🟡 / −25 🟠 / −35 🔴 ✓ */
   const ddIcon = dd <= th.t4 ? "🔴" : dd <= th.t3 ? "🟠" : dd <= th.t2 ? "🟡" : dd <= th.t1 ? "🟢" : "⚪";
   /* 2026-10-17 改：原来写「当前 ⚠ -5%（关注 -6.93%）」—— 读者会把 -5% 当成当前回撤 ✗。
-     现在先给回撤数值，再用一句人话说明它越过了哪条线。 */
-  const ddWord = dd <= th.t4 ? "已达 " + th.t4 + "% 历史级" : dd <= th.t3 ? "已达 " + th.t3 + "% 重仓档" : dd <= th.t2 ? "已达 " + th.t2 + "% 加仓档" : dd <= th.t1 ? "已越过 " + th.t1 + "% 关注线" : "仍在 " + th.t1 + "% 以内";
+     现在先给回撤数值，再用一句人话说明它越过了哪条线。
+     ⚠ 2026-12-08：减号改用 U+2212 —— 阈值与回撤都是负数，原来印的是 ASCII `-`，
+     与同卡其它数字（以及全页别处）不是同一个字符 ✗ */
+  const neg = (v) => String(v).replace("-", "−");
+  const ddWord = dd <= th.t4 ? "已达 " + neg(th.t4) + "% 历史级" : dd <= th.t3 ? "已达 " + neg(th.t3) + "% 重仓档" : dd <= th.t2 ? "已达 " + neg(th.t2) + "% 加仓档" : dd <= th.t1 ? "已越过 " + neg(th.t1) + "% 关注线" : "仍在 " + neg(th.t1) + "% 以内";
   const ddBand = '<span aria-hidden="true">' + ddIcon + '</span> ' + ddWord;
   const state = evaluateDecision(D);
   const qualified = state.level >= 2;
-  /* 确认条件：趋势/动能/情绪/估值 */
+  /* 确认条件：趋势/动能/情绪/估值
+     ⚠ 2026-12-08：副行补「还差多少」—— 原来只给原始读数（`NDX 26,454 vs MA200 28,169`、
+     `RSI 45.3`、`VIX 23.26`），读者得自己按计算器才知道离触发多远 ✗。
+     而「还差 4.81pp」这套写法本页「回撤触发矩阵」已经在用，这张卡一直没跟上 ✗
+     → 统一成「读数 · 还差 X / 已满足」，让「哪条最接近」一眼可见 ✓ */
+  const maDevPct = (D.ndx.close / D.ndx.ma200 - 1) * 100;   // 正 = 在 MA200 之上
+  const rsiGap = D.ndx.rsi - 35;                            // 正 = 还要跌这么多才到 35
+  const vixGap = 25 - D.vix;                                // 正 = 还要涨这么多才到 25
+  const peGap = 60 - D.pePct;                               // 正 = 已低于阈值
   const conds = [
-    { name: "MA200（200日均线）之上，趋势完好", hit: D.ndx.close > D.ndx.ma200, note: "NDX " + fmt0(D.ndx.close) + " vs MA200 " + fmt0(D.ndx.ma200) },
-    { name: "RSI（涨跌动能指标）< 35，超卖", hit: D.ndx.rsi < 35,     note: "NDX RSI " + D.ndx.rsi.toFixed(1) },
-    { name: "VIX（恐慌指数）> 25，恐慌升温", hit: D.vix > 25,           note: "VIX " + D.vix.toFixed(2) },
-    { name: "Forward PE 估值分位 < 60，便宜", hit: D.pePct < 60,          note: "当前分位 " + D.pePct + "（贵过历史上 " + D.pePct + "% 的时间）" },
+    /* ⚠ 副行刻意短一位（2026-12-08 实测 380/390）：`NDX 26,454 vs MA200 28,169 · 还差 6.09%`
+       会折成两行 → 这一行 78px、其余 59px，四行高矮不一 ✗；
+       去掉 MA200 那个标签（标题已写「MA200 之上」）后单行放得下，且两个点位都还在 ✓ */
+    { name: "MA200（200日均线）之上，趋势完好", hit: D.ndx.close > D.ndx.ma200,
+      note: "NDX " + fmt0(D.ndx.close) + " vs " + fmt0(D.ndx.ma200) + " · " + (maDevPct >= 0 ? "已站上 " + maDevPct.toFixed(2) + "%" : "还差 " + Math.abs(maDevPct).toFixed(2) + "%") },
+    { name: "RSI（涨跌动能指标）< 35，超卖", hit: D.ndx.rsi < 35,
+      note: "NDX RSI " + D.ndx.rsi.toFixed(1) + " · " + (rsiGap <= 0 ? "已低于 35" : "还差 " + rsiGap.toFixed(1)) },
+    { name: "VIX（恐慌指数）> 25，恐慌升温", hit: D.vix > 25,
+      note: "VIX " + D.vix.toFixed(2) + " · " + (vixGap <= 0 ? "已高于 25" : "还差 " + vixGap.toFixed(2)) },
+    { name: "Forward PE 估值分位 < 60，便宜", hit: D.pePct < 60,
+      note: "当前分位 " + D.pePct + " · " + (peGap > 0 ? "已低于 60" : "还差 " + (-peGap) + "pp") },
   ];
   /* 四「确认条件」由视图层自己构造，需把评估结果里的两个字段都接过来：
      warning（完整口径 → title）与 warningTag（短标签 → 页面显示）。
@@ -2043,28 +2073,40 @@ function renderConds() {
   const confirmHit = state.count;
   let html = `
     <div class="trig-row" style="${qualified ? 'background:rgba(255,255,255,.02);border-radius:8px;padding:9px 8px;' : ''}">
-      <div style="font-size:16px;width:24px;flex-shrink:0;"><span aria-hidden="true">${qualified ? "✅" : "⬜"}</span></div>
+      <i class="cond-flag${qualified ? " yes" : ""}" aria-hidden="true"></i>
       <div class="trig-info">
         <div class="t-title" style="font-size:12.5px;">资格条件 · 回撤档位已触发</div>
-        <div class="t-desc">回撤 ${dd.toFixed(2)}%（${ddBand}）</div>
+        <div class="t-desc">回撤 ${neg(dd.toFixed(2))}%（${ddBand}）</div>
       </div>
       <span class="trig-state ${qualified ? "st-on" : "st-off"}">${!state.healthy ? "数据受限" : qualified ? "已到档" : "未到档"}</span>
     </div>`;
   conds.forEach(c => {
     html += `
       <div class="trig-row">
-        <div style="font-size:16px;width:24px;flex-shrink:0;"><span aria-hidden="true">${c.hit ? "✅" : "⬜"}</span></div>
+        <i class="cond-flag${c.hit ? " yes" : ""}" aria-hidden="true"></i>
         <div class="trig-info">
           <div class="t-title" style="font-size:12.5px;">${c.name}</div>
           <div class="t-desc">${c.note}</div>
           ${c.warning ? '<div class="t-desc"><span class="stale-tag" title="输入不新鲜：' + esc(c.warning) + '">⚠ ' + esc(c.warningTag || c.warning) + '</span></div>' : ''}
         </div>
-        <span class="trig-state ${c.hit ? "st-on" : "st-off"}">${c.hit ? "满足" : "未满足"}</span>
+        <span class="trig-state ${c.hit ? "st-met" : "st-off"}">${c.hit ? "满足" : "未满足"}</span>
       </div>`;
   });
-  const verdict = '<b style="color:var(--' + (!state.healthy ? "red" : "blue") + ')">' + state.status + '</b>' +
-    (qualified && !state.bandReady ? '；本档专属条件未满足，不能由其他确认项替代。' : '');
-  html += `<div class="note" style="margin-top:10px;">确认条件命中 <b style="color:var(--blue)">${confirmHit}/4</b>。${verdict}</div>`;
+  /* 结论句（2026-12-08 压成一句）——
+     原文「确认条件命中 1/4。回撤已到档，确认不足；本档专属条件未满足，不能由其他确认项替代。」
+     把同一件事说了三遍：1/4 行里能数出来、「回撤已到档」第一行已写、本档专属条件就是 MA200 那行 ✗
+     → 「已到档但确认不足」这一种情况只留**可执行的差额**（还差几条 / 哪条必须满足）；
+       status 在别的分支上仍说**新信息**（T+1 已触发 / 规则冲突 / 待机区 / 关注区），照旧保留 ✓ */
+  const gapN = Math.max(0, (state.rules.entryMinConfirm || 2) - confirmHit);
+  const bandRule = state.level === 2 ? "MA200" : "本档专属条件";
+  const tails = [];
+  if (gapN > 0) tails.push("还差 " + gapN + " 条");
+  if (qualified && !state.bandReady) tails.push(bandRule + " 必须满足");
+  const tail = !state.healthy ? "数据未核验，暂停动作结论"
+    : state.exit ? state.status
+    : !qualified ? state.status
+    : (tails.length ? tails.join("，且 ") : "本档条件已齐备");
+  html += `<div class="note" style="margin-top:10px;">确认条件 <b style="color:var(--blue)">${confirmHit}/${conds.length}</b> · ${tail}</div>`;
   box.innerHTML = html;
 }
 
