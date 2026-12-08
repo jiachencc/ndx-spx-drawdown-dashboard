@@ -429,6 +429,21 @@
   .cond-flag { width: 3px; align-self: stretch; margin: 3px 0; border-radius: 2px;
     background: var(--tx3); opacity: .42; flex-shrink: 0; }
   .cond-flag.yes { background: var(--green); opacity: 1; }
+  /* 分组小标题（2026-12-08）—— 把「资格 / 确认」两层写在脸上。
+     原来只靠第一行的整行淡底区分，而那个底读起来像「这一行被高亮」，
+     于是「最后一条满足了却没有底」成了反例 ✗（用户实测提问）→ 底色换成分组标题 ✓ */
+  .cond-sec { display: flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 700;
+    color: var(--tx3); letter-spacing: .4px; margin: 13px 0 2px; }
+  .cond-sec:first-child { margin-top: 0; }
+  .cond-sec .bar { width: 3px; height: 11px; border-radius: 2px; display: inline-block; }
+  /* 距达标的能量条（2026-12-08）—— 满格＝刚好达标，越长越近。
+     ⚠ 画的是**进度**而不是原值：四条的原始单位互不相通（% 偏离 / RSI 点 / VIX 点 / 分位 pp），
+       各画各的量程会让「VIX 那条更长」被误读成「VIX 更危险」✗ */
+  .cond-bar { height: 3px; border-radius: 2px; margin-top: 6px; overflow: hidden;
+    background: rgba(147,163,187,.16); }
+  .cond-bar > i { display: block; height: 100%; border-radius: 2px; min-width: 3px;
+    background: var(--tx3); opacity: .55; }
+  .cond-bar.on > i { background: var(--green); opacity: 1; }
   /* 「远离」态：用虚线边框区分「观察」，不再依赖 opacity（透明度差在深色下几乎不可辨） */
   .st-far { background: transparent; color: var(--tx3); border: 1px dashed var(--line); }
   .tp-on { background: rgba(45,212,167,.16); color: var(--green); border: 1px solid rgba(45,212,167,.4); }
@@ -2049,17 +2064,28 @@ function renderConds() {
   const rsiGap = D.ndx.rsi - 35;                            // 正 = 还要跌这么多才到 35
   const vixGap = 25 - D.vix;                                // 正 = 还要涨这么多才到 25
   const peGap = 60 - D.pePct;                               // 正 = 已低于阈值
+  /* 距达标的能量条（2026-12-08 加，用户问「能不能做能量条来可视化」）——
+     四条的**单位互不相通**（% 偏离 / RSI 点 / VIX 点 / 分位 pp），各画各的量程会让人
+     把「VIX 条更长」误读成「VIX 更危险」✗ → 统一画「进度」：满格＝刚好达标，越长越近。
+     方向差异（MA200 要涨上去、RSI 要跌下来）在这一层就被吃掉了，四条因此可以横着比 ✓
+     ⚠ 量程写死在 JS 并写进 title（与 .recent-stats 的 bw 同一手法）：自适应会让
+       「今天 70% 长」和「昨天 70% 长」代表不同的距离 ✗ */
+  const prog = (gap, scale) => Math.max(0, Math.min(1, 1 - Math.max(0, gap) / scale));
   const conds = [
     /* ⚠ 副行刻意短一位（2026-12-08 实测 380/390）：`NDX 26,454 vs MA200 28,169 · 还差 6.09%`
        会折成两行 → 这一行 78px、其余 59px，四行高矮不一 ✗；
        去掉 MA200 那个标签（标题已写「MA200 之上」）后单行放得下，且两个点位都还在 ✓ */
-    { name: "MA200（200日均线）之上，趋势完好", hit: D.ndx.close > D.ndx.ma200,
+    { name: "MA200（200日均线）之上，趋势完好", hit: D.ndx.close > D.ndx.ma200, prog: prog(-maDevPct, 20),
+      tip: "满格＝站上 MA200；量程 0→20% 偏离（差 20% 以远按空算）",
       note: "NDX " + fmt0(D.ndx.close) + " vs " + fmt0(D.ndx.ma200) + " · " + (maDevPct >= 0 ? "已站上 " + maDevPct.toFixed(2) + "%" : "还差 " + Math.abs(maDevPct).toFixed(2) + "%") },
-    { name: "RSI（涨跌动能指标）< 35，超卖", hit: D.ndx.rsi < 35,
+    { name: "RSI（涨跌动能指标）< 35，超卖", hit: D.ndx.rsi < 35, prog: prog(rsiGap, 40),
+      tip: "满格＝RSI 跌到 35；量程 0→40 点（差 40 点以远按空算）",
       note: "NDX RSI " + D.ndx.rsi.toFixed(1) + " · " + (rsiGap <= 0 ? "已低于 35" : "还差 " + rsiGap.toFixed(1)) },
-    { name: "VIX（恐慌指数）> 25，恐慌升温", hit: D.vix > 25,
+    { name: "VIX（恐慌指数）> 25，恐慌升温", hit: D.vix > 25, prog: prog(vixGap, 15),
+      tip: "满格＝VIX 涨到 25；量程 0→15 点（差 15 点以远按空算）",
       note: "VIX " + D.vix.toFixed(2) + " · " + (vixGap <= 0 ? "已高于 25" : "还差 " + vixGap.toFixed(2)) },
-    { name: "Forward PE 估值分位 < 60，便宜", hit: D.pePct < 60,
+    { name: "Forward PE 估值分位 < 60，便宜", hit: D.pePct < 60, prog: prog(-peGap, 40),
+      tip: "满格＝分位跌到 60；量程 0→40pp（差 40pp 以远按空算）",
       note: "当前分位 " + D.pePct + " · " + (peGap > 0 ? "已低于 60" : "还差 " + (-peGap) + "pp") },
   ];
   /* 四「确认条件」由视图层自己构造，需把评估结果里的两个字段都接过来：
@@ -2071,15 +2097,23 @@ function renderConds() {
     c.warningTag = state.confirmations[i].warningTag;
   });
   const confirmHit = state.count;
+  /* ⚠ 2026-12-08 去掉「资格行整行淡底（蒙版）」——
+     用户实测提问：「第一条有蒙版，最后一条满足了 但是没有，是设计的吗？」
+     是设计的（只在 qualified 时给第一行加 rgba(255,255,255,.02) 底＋圆角），但**语义没写对**：
+     它想标的是「这是资格区」，读起来却是「这一行被高亮 / 成立」✗，
+     于是「满足却没底色」的确认行成了反例 ✗
+     → 改成两个分组小标题（① 资格 / ② 确认），层次写在脸上；状态一律交给左侧竖条与右侧胶囊 ✓ */
   let html = `
-    <div class="trig-row" style="${qualified ? 'background:rgba(255,255,255,.02);border-radius:8px;padding:9px 8px;' : ''}">
+    <div class="cond-sec"><i class="bar" style="background:var(--yellow)"></i>① 资格 · 回撤档位</div>
+    <div class="trig-row">
       <i class="cond-flag${qualified ? " yes" : ""}" aria-hidden="true"></i>
       <div class="trig-info">
         <div class="t-title" style="font-size:12.5px;">资格条件 · 回撤档位已触发</div>
         <div class="t-desc">回撤 ${neg(dd.toFixed(2))}%（${ddBand}）</div>
       </div>
       <span class="trig-state ${qualified ? "st-on" : "st-off"}">${!state.healthy ? "数据受限" : qualified ? "已到档" : "未到档"}</span>
-    </div>`;
+    </div>
+    <div class="cond-sec"><i class="bar" style="background:var(--blue)"></i>② 确认 · 4 条中满足 ≥2</div>`;
   conds.forEach(c => {
     html += `
       <div class="trig-row">
@@ -2087,6 +2121,7 @@ function renderConds() {
         <div class="trig-info">
           <div class="t-title" style="font-size:12.5px;">${c.name}</div>
           <div class="t-desc">${c.note}</div>
+          <div class="cond-bar${c.hit ? " on" : ""}" title="${c.tip}" aria-hidden="true"><i style="width:${Math.round(c.prog * 100)}%"></i></div>
           ${c.warning ? '<div class="t-desc"><span class="stale-tag" title="输入不新鲜：' + esc(c.warning) + '">⚠ ' + esc(c.warningTag || c.warning) + '</span></div>' : ''}
         </div>
         <span class="trig-state ${c.hit ? "st-met" : "st-off"}">${c.hit ? "满足" : "未满足"}</span>
