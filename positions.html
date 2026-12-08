@@ -1027,7 +1027,11 @@ function renderImpl() {
     ' <span class="sync-cnt' + (syncCnt === OTC.funds.length ? " ok" : "") + '" title="App 截图已同步 ' + syncCnt + "/" + OTC.funds.length + '（截图日与净值日非同一天属正常）">· 同步 ' + syncCnt + "/" + OTC.funds.length + "</span>";
   /* 场内报价核验：五只同日同状态时并成一句（原为逐只罗列 5 段、占三行），明细挂 title；
    * 仅当状态不一致或缺失时才展开逐只——正常情况不再把无关差异堆在首屏。 */
-  const qh = ["etfNdx", "etfSpx", "kr", "n225", "hkus"].map((k) => sourceHealth(k));
+  /* ⚠ 2026-12-08：列表去掉 kr / hkus —— 513310、160644 已于 10-09 清仓，报价不再参与任何持仓计算，
+     SOURCE_META 里它们停在最后一次 CI 抓取（12-04）是**正常状态**；留在列表里会让「同日同状态」判据
+     （qUniform）恒为 false，把徽标从一句话展开成 5 条 ⚠ ✗（12-08 场内更新后实测就是这样）。
+     ⚠ kc（588170）也**不在**此列：它由人工填价、SOURCE_META 里本来就没有这一项 ✓ */
+  const qh = ["etfNdx", "etfSpx", "n225"].map((k) => sourceHealth(k));
   const qTexts = [...new Set(qh.map((h) => h.text))];
   const qDetail = qh.map((h) => h.label + " " + (h.asOf || "无日期") + "（" + h.text + "）").join(" · ");
   const qUniform = new Set(qh.map((h) => h.asOf || "无日期")).size === 1 && qTexts.length === 1;

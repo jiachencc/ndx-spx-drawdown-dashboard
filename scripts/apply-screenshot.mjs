@@ -69,7 +69,11 @@ const DATA_PATH = new URL("data.js", ROOT), POSDATA_PATH = new URL("positions-da
 /* 持仓页的共享口径（2026-10-16）：`upd` 判定等一律走它，不在本脚本里再抄一份 ✗ ——
    原先这里写 `startsWith(input.date)`、页面写 `>=`、门禁写 `===`，一次更新漂出三套 ✗。 */
 const LOGIC = readPosLogic(ROOT);
-const ETF_KEYS = { etfNdx: "ndx", etfSpx: "spx", kr: "kr", n225: "n225", hkus: "hkus" };
+/* 场内报价键 → POSITIONS.hold[].idx（**不是**基金代码 ✓）。
+   ⚠ 2026-12-08 补 `kc: "kc"`：科创半导体ETF华夏 588170 于 12-04 建仓后一直**不在**这张表里 →
+   每期都得手工补它的 DEFAULT.kc 与快照 items，漏一次就会被页面读成「清仓」✗（12-07 期就是这样手填的）。
+   `kr` / `hkus` 是**已清仓**的键：仍留在表里，由 holdByIdx() 返回 undefined 后自动跳过（见下面两处 tips）✓ */
+const ETF_KEYS = { etfNdx: "ndx", etfSpx: "spx", kr: "kr", n225: "n225", hkus: "hkus", kc: "kc" };
 const isDate = (s) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
 
 /* ---------- 读输入 + 校验 ---------- */
@@ -351,7 +355,17 @@ if (A.monthly && A.monthly.m) {
     "$1" + numF(mm.pnl, 2) + "$2" + numF(mm.pct, 2) + "$3" + numF(mm.bench, 2), "ACCT_STATS.monthly[" + mm.m + "]");
 }
 /* OTC：updated / cash */
-posSrc = sub1(posSrc, /(const OTC = \{\n  updated: ")[\d-]+(")/m, "$1" + input.date + "$2", "OTC.updated");
+/* ⚠ 2026-12-08 修：原来**无条件**把 OTC.updated 写成本期日期 —— 但 `--allow-partial` 允许「本期一只场外都没读」
+   （只发了场内截图的日子），此时 6 只的 `upd` 仍是上一期，全局却写着「今天」，页面顶部就成了
+   「场外 12.08 今日 · 同步 0/6」这种自相矛盾的组合 ✗（12-08 实测），而且
+   `otcSameDay`（OTC.updated ＝ 最新快照日）为真 → 「场外当日」被显示成 **+0** 而不是「—」，
+   把「没测」说成了「没涨没跌」✗✗ —— 正是本项目一直在防的那类静默失真。
+   判据：**本期真给了场外读数**才动它；一只都没读时保持上一期日期，
+   页面就会如实显示「场外 12.04 · 同步 6/6」＋当日「—」✓ */
+if ((input.otc || []).length)
+  posSrc = sub1(posSrc, /(const OTC = \{\n  updated: ")[\d-]+(")/m, "$1" + input.date + "$2", "OTC.updated");
+else
+  changes.push("· OTC.updated 保持在上一次**真正读过场外**的日期（本期 0/" + otcNow.funds.length + " 只，不伪造成今天 ✓）");
 posSrc = sub1(posSrc, /(\n  cash: )[-0-9.]+/m, "$1" + num(input.cash, 2), "OTC.cash");
 /* rate 的分母规则（**2026-10-16 内建**）：用**不含在途**的确认成本 ＝ value − pnl − 在途。
    为什么：App 与历史链条的分母都是「已确认份额的成本」，而在途（钱已扣、份额未确认）不算 ✓。
