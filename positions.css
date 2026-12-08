@@ -1984,6 +1984,17 @@
   .mcd-w { font-size: var(--fs-xxs); color: var(--tx3); margin-top: 2px; font-family: var(--mono);
     font-feature-settings: "tnum"; }
 
+  /* 表尾「N 个月连乘」合计（2026-12-08 加）：紧接在 7 行下面、与表同宽 ✓
+     ⚠ 不能做成 .mc-row —— 点击委托（.mc-row[data-ym]）与 dom-check 的行数断言都按 .mc-row 数，
+       混进去会被当成"多了一个月" ✗ */
+  .mc-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px;
+    margin-top: 6px; padding: 6px 9px; border-radius: 6px;
+    background: var(--surface-2, rgba(147,163,187,.06)); border: 1px solid var(--line-soft);
+    font-size: var(--fs-xs); }
+  .mc-total > b { font-family: var(--mono); font-feature-settings: "tnum"; }
+  .mc-total > b:first-child { color: var(--tx2); font-family: var(--sans); font-weight: 600; }
+  .mc-total span { flex: 1 1 100%; color: var(--tx3); font-size: var(--fs-xxs); line-height: 1.55; }
+
   .mc-note { margin-top: 7px; padding-top: 6px; border-top: 1px dashed var(--line-soft);
     font-size: var(--fs-xxs); color: var(--tx3); line-height: 1.65; }
   .mc-note b { color: var(--tx2); }
@@ -1991,6 +2002,23 @@
   .bench-chip.up { color: var(--up); border-color: var(--up-line); background: var(--up-bg); }
   .bench-chip.down { color: var(--down); border-color: var(--down-line); background: var(--down-bg); }
 
+  /* 场外月收益率（2026-12-08 加）：每月一格、窄屏自动换行 ✓
+     分母写在每格下面（「日均 X 万」）—— 不给分母就没法自己验算，
+     也看不出 9 月的分母（10 万+）比 11 月（7 万+）大 ✓ */
+  .otc-rate { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line-soft); }
+  .otc-rate-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px;
+    font-size: var(--fs-xs); color: var(--tx2); }
+  .otc-rate-h b { color: var(--tx); }
+  .otc-rate-h span { font-size: var(--fs-xxs); color: var(--tx3); }
+  .otc-rate-r { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .otc-rate-c { flex: 1 1 0; min-width: 84px; padding: 5px 8px 6px; border-radius: 6px;
+    border: 1px solid var(--line-soft); background: var(--card2);
+    display: flex; flex-direction: column; align-items: center; gap: 1px; }
+  .otc-rate-c i { font-style: normal; font-size: var(--fs-xxs); color: var(--tx3); }
+  .otc-rate-c b { font-family: var(--mono); font-size: var(--fs-sm); font-feature-settings: "tnum"; }
+  .otc-rate-c em { font-style: normal; font-size: 9.5px; color: var(--tx3);
+    font-family: var(--mono); white-space: nowrap; }
+  .otc-rate-n { margin-top: 6px; font-size: var(--fs-xxs); color: var(--tx3); line-height: 1.6; }
   /* ── 场外账户统计（2026-10-10 加）────────────────────────────────────────────────
      逐渠道行＝「名称 ｜ 条形 ｜ 全年」＋ 脚注（脚注跨列、窄屏自然折行 ✓）。
      条形**自左向右** ∝ |全年| ✓（同一把尺 ✓）；颜色走本页的 --up / --down ✓（绿＝盈、红＝亏 ✓）。 */

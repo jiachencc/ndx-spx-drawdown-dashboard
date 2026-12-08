@@ -6731,6 +6731,51 @@ function otcFmt(v) {
    模块级 ✓（选择态一变就整块重渲染，函数内局部变量留不下 —— 与 saSel / saCur 同一课）。
    null ＝ 没选 ｜ {k:"m", m:"2026-01"} ＝ 某个月的逐渠道明细 ｜ {k:"ch", id:"alipay"} ＝ 某渠道的逐月明细 */
 let otcSel = null;
+/* ===== 场外「当月日均在场市值」（2026-12-08 加，用户：「场外也计算一个每月的收益率」）=====
+ * 用途：给场外月收益率当分母（分子＝FIN_PL 的月度盈亏，与柱图同一个数 ✓，不另算一套）。
+ * ⚠ 为什么不用月末市值当分母：场外是定投账户，一个月里申购 / 赎回几万 ——
+ *   10 月赎回 2.5 万后市值从 10.7 万掉到 8.1 万，拿月末数当分母会把 −4.3% 算成 −5.1% ✗。
+ * ⚠ 只有快照带**逐只明细**的期才有场外市值（09-07 起）；更早的月份没有分母 → 该月不返回，
+ *   页面就只给金额、不给百分比（缺分母硬算＝编数 ✗）。
+ * 算法：把「上月末点 → 本月各点 → 月末延展」串成阶梯，按天数加权平均 ✓（缺天不用插值猜）。 */
+function otcAvgCapByMonth() {
+  const out = {};
+  const snaps = (typeof SNAPSHOTS !== "undefined" && SNAPSHOTS.length) ? SNAPSHOTS : [];
+  const pts = [];
+  snaps.forEach((s) => {
+    if (!s.items) return;
+    let v = 0;
+    Object.keys(s.items).forEach((c) => { if (!isOnExchange(c)) v += (s.items[c].val || 0); });
+    pts.push({ t: Date.parse(s.d + "T00:00:00Z"), v: v });
+  });
+  if (pts.length < 2 || !Number.isFinite(pts[0].t)) return out;
+  const lastT = pts[pts.length - 1].t;
+  const d0 = new Date(pts[0].t), dE = new Date(lastT);
+  let y = d0.getUTCFullYear(), m = d0.getUTCMonth();
+  while (y < dE.getUTCFullYear() || (y === dE.getUTCFullYear() && m <= dE.getUTCMonth())) {
+    const t0 = Date.UTC(y, m, 1), t1 = Date.UTC(y, m + 1, 1);
+    const ym = y + "-" + String(m + 1).padStart(2, "0");
+    /* 上月末点只在「离月初不超过 6 天」时才算本月的起点（9-30 → 10-01 ✓；更远的不是上月末 ✗） */
+    const prev = pts.filter((p) => p.t < t0).pop();
+    const inM = pts.filter((p) => p.t >= t0 && p.t < t1);
+    const seq = [];
+    if (prev && t0 - prev.t <= 6 * 86400000) seq.push({ t: t0, v: prev.v });
+    else if (inM.length) seq.push({ t: Math.max(t0, inM[0].t), v: inM[0].v });
+    inM.forEach((p) => seq.push(p));
+    if (seq.length) {
+      const start = seq[0].t;
+      const end = Math.min(t1, lastT + 86400000);   // 当月只延展到最后一个快照日，不把未来当天数
+      if (end > start) {
+        seq.push({ t: end, v: seq[seq.length - 1].v });
+        let area = 0;
+        for (let i = 0; i < seq.length - 1; i++) area += seq[i].v * (seq[i + 1].t - seq[i].t);
+        out[ym] = area / (end - start);
+      }
+    }
+    m++; if (m > 11) { m = 0; y++; }
+  }
+  return out;
+}
 function renderOtcAcctStats() {
   const el = $("otc-acct-card");
   if (!el) return;
@@ -6872,6 +6917,25 @@ function renderOtcAcctStats() {
       + "占比＝该月 ÷ <b>本渠道各月 |值| 之和</b> " + otcFmt(absSumR) + " ✓（不用净额 —— 该渠道净额是 "
       + otcFmt(r.sum) + "，正负相消后会算出 −186% 这种没意义的数）。</div></div>";
   };
+  /* ── ②b 场外月收益率（2026-12-08 加，用户：「场外也计算一个每月的收益率」）──
+     分子＝otcM[k]（就是柱子那个数 ✓ 不另取一套）；分母＝当月日均在场市值（见 otcAvgCapByMonth）。
+     两者都有交集的月份才出格 —— 现在只有 9 月起（快照 09-07 才有场外逐只市值）。 */
+  const rateCap = otcAvgCapByMonth();
+  const rateRows = MS.map((k) => ({ k: k, pl: otcM[k], cap: rateCap[k] }))
+    .filter((x) => typeof x.pl === "number" && typeof x.cap === "number" && x.cap > 0)
+    .map((x) => ({ k: x.k, pct: x.pl / x.cap * 100, cap: x.cap }));
+  const rateHtml = rateRows.length
+    ? '<div class="otc-rate"><div class="otc-rate-h"><b>场外月收益率</b>'
+      + "<span>当月盈亏 ÷ 当月日均在场市值</span></div>"
+      + '<div class="otc-rate-r">'
+      + rateRows.map((x) => '<span class="otc-rate-c"><i>' + monthNum(x.k) + "</i>"
+        + '<b class="' + cls(x.pct) + '">' + fmtPct(x.pct / 100, 2) + "</b>"
+        + "<em>日均 " + (x.cap / 10000).toFixed(1) + " 万</em></span>").join("")
+      + "</div>"
+      + '<div class="otc-rate-n">自 ' + monthNum(rateRows[0].k).replace(/(\d+)月/, "$1 月") + "起才算得出：快照 09-07 才有场外逐只市值，"
+      + "更早的月份只有金额、<b>没有分母</b>（缺分母硬算＝编数）。分母取<b>日均</b>、不取月末 —— 场外是定投，"
+      + "月内申购 / 赎回几万，用月末市值当分母会把这几个月都算偏。</div></div>"
+    : "";
   /* ── ③ 三个 KPI（与场内那张同一套 .kpi 语言 ✓）── */
   const best = rows[0], worst = rows[rows.length - 1];
   el.innerHTML = '<div class="acct-stats acct3">'
@@ -6889,6 +6953,7 @@ function renderOtcAcctStats() {
     + "</div>"
     + svg
     + panelHtml({ k: "m" })
+    + rateHtml
     + '<div class="otc-rows">' + rows.map((r) => rowHtml(r) + panelHtml({ k: "ch", id: r.id })).join("") + "</div>"
     /* 10 月进行中（只有部分渠道有读数 ✓）—— 与财务页同一条纪律：**不入任何合计** ✓ */
     + (mtdOn.length
@@ -6912,6 +6977,14 @@ function renderAcctStats() {
     el.innerHTML = '<div class="snap-line"><span class="n"></span><span class="v" style="color:var(--tx3)">暂无月度统计；每月初在 data.js 的 ACCT_STATS 补 App 读数。</span></div>';
     return;
   }
+  /* 月度收益率的合计（2026-12-08 加，用户：「能计算我的月收益率吗」）——
+     现成的这一列（r.pct）就是「我的月收益率」（券商资金加权口径），合计只有一种正确读法：
+       · 相加 ✗ —— 各月分母不同（7 月十几万、12 月近八十万），加出来没有意义
+       · 连乘 ✓ —— 实测 7 个月连乘 −18.20%，与 App 全年 −18.19% 只差 0.01pp（每月两位小数的累积舍入）
+     所以表尾只给连乘那一个数；另算一版「同口径 TWR」会再多一个打架的数，本卡不做 ✓ */
+  const pcts = (S.monthly || []).map((r) => r.pct).filter((v) => typeof v === "number");
+  const sumPct = pcts.reduce((a, v) => a + v, 0);
+  const mulPct = pcts.reduce((a, v) => a * (1 + v / 100), 1) - 1;
   /* 读数新鲜度：与最新快照日比，超过 7 天标琥珀「待更 N 天」——这块是手工抄的，
      曾静默过期 9 天（09-09 的读数配 09-18 的行情），徽标避免再发生。 */
   const acctRef = (typeof SNAPSHOTS !== "undefined" && SNAPSHOTS.length) ? SNAPSHOTS[SNAPSHOTS.length - 1].d : (typeof OTC !== "undefined" ? OTC.updated : null);
@@ -7025,6 +7098,7 @@ function renderAcctStats() {
       && RECENT.nikkei.pts.length) ? RECENT.nikkei.pts[RECENT.nikkei.pts.length - 1].d : "";
     const asOfMixed = !!(etfAsOf && idxAsOf && etfAsOf !== idxAsOf);
 
+    const combByYm = {};   // 各月「组合」层的 ETF 月涨跌（rows 里现算，这里只收集，给脚注引用）
     const rows = (S.monthly || []).map((r) => {
       const ym = ymOf(r);
       const k = Number(String(r.m).replace(/[^0-9]/g, "")) - 1;
@@ -7040,6 +7114,7 @@ function renderAcctStats() {
       const dVsBench = (typeof r.pct === "number" && typeof r.bench === "number") ? r.pct - r.bench : null;
       const dTxt = d === null ? "—" : fmtPp(d / 100);   // 现在是「相对纳指」
       const layers = layersOf(ym, mo);
+      if (layers.length) { const cs = layers.filter((L) => L.label === "综合")[0]; if (cs) combByYm[ym] = cs.mine; }
       const tr = tradeOf(ym);
       const tip = r.m + "：纳指 " + ixTxt + " · 我的账户 " + mine + "（App 券商口径）"
         + (d === null ? "" : " · 相对纳指 " + fmtPp(d / 100))
@@ -7098,6 +7173,16 @@ function renderAcctStats() {
         + '<b class="mc-pp ' + cls(d === null ? 0 : d) + '">' + dTxt + "</b></button>"
         + detail;
     }).join("");
+    /* 脚注里那个「为什么账户跌得比持仓多」的例子：取**亏得最狠的那个月**现算，不写死 7 月 ✗
+       （写死时数据一变就变成假话；且 4.43% 那版与 TREND 复算的 4.49% 本来就有 0.06pp 的旧差） */
+    const wp = (S.monthly || []).filter((r) => typeof r.pct === "number")
+      .sort((a, b) => a.pct - b.pct)[0] || null;
+    const wpC = (wp && typeof combByYm[ymOf(wp)] === "number") ? combByYm[ymOf(wp)] : null;
+    const worstNote = wp
+      ? "<b>" + esc(wp.m).replace(/(\d+)月/, "$1 月") + "</b>是你差得最远的一个月："
+        + (wpC === null ? "" : "当月你的组合（三只 ETF 按上月末权重）是 " + fmtPct(wpC / 100, 2) + "，与账户那一行不同 —— ")
+        + "差额来自「钱是什么时候进来的」，不是你选错了标的"
+      : "百分比按当时在场的资金加权，不是按今天的本金";
     return '<div class="bench-row"><span class="bench-l">相对' + bn + "</span>" +
         '<b class="' + (diff >= 0 ? "up" : "down") + '">' + fmtPp(diff / 100) + "</b>" +
         '<span class="bench-sub">你 ' + fmtPct(S.pnlPct / 100, 2) + "（App 口径）· " + bn + " " + fmtPct(B / 100, 2) + "</span>" +
@@ -7174,11 +7259,17 @@ function renderAcctStats() {
       })()
       + (rows ? '<div class="mc-tbl">'
         + '<div class="mc-row mc-head"><span class="mc-m">月份</span><b class="mc-ix">纳指</b>'
-        + '<b class="mc-me">我的账户</b><b class="mc-pp">相对纳指</b></div>'
+        + '<b class="mc-me">我的月收益</b><b class="mc-pp">相对纳指</b></div>'
         + rows + "</div>"
+        + (pcts.length >= 2
+          ? '<div class="mc-total"><b>' + pcts.length + " 个月连乘</b>"
+            + '<b class="' + cls(mulPct * 100) + '">' + fmtPct(mulPct, 2) + "</b>"
+            + "<span>＝ 上方「账户累计盈亏」那格的全年收益率（差 0.01pp 是每月两位小数的舍入）· 这一列<b>不能直接相加</b>（相加 "
+            + fmtPct(sumPct / 100, 2) + "）</span></div>"
+          : "")
         + '<div class="mc-note"><b>点任意月份可展开当月明细</b>（指数 / 我的 / 跑赢几点）。'
-        + "纳指当月取自 data.js 的 MONTHLY（标普在悬停里）；「我的账户」是券商 App 的月度收益率"
-        + "（<b>资金加权</b>口径 —— 7 月显示 −13.73%，而当时持有的 ETF 当月只跌 4.43%，因为你在月中加过仓）。"
+        + "纳指当月取自 data.js 的 MONTHLY（标普在悬停里）；<b>「我的月收益」＝券商 App 的月度收益率</b>"
+        + "（<b>资金加权</b>口径 —— " + worstNote + "）。"
         + "两列并排是让你看<b>关系</b>（同向？放大几倍？），<b>不要相减当超额收益</b>（两列基准不同，减出来没有意义）</div>" : "");
   }
   const W = el.clientWidth || 360, H = 128, mT = 16, mB = 18, mL = 10, mR = 10;
@@ -7214,11 +7305,11 @@ function renderAcctStats() {
       '<div class="kpi"><div class="k-label">平均仓位</div><div class="k-val">' + S.avgPos.toFixed(1) + '%</div><div class="k-sub" style="color:var(--tx3)">持股 ' + S.holdDays + " 天</div></div>" +
     '</div>' +
     '<div class="strat-note" id="acct-pnl-q"><b>金额</b>＝券商「累计盈亏」原读数（含已实现盈亏与税费），与下方月度柱子相加闭合 ✓：'
-      + "<b>百分比</b>＝App 自带的收益率口径，与金额是<b>两套算法、不能互相换算</b>，更不代表账户实际亏了 11%："
+      + "<b>百分比</b>＝App 自带的收益率口径，与金额是<b>两套算法、不能互相换算</b>，也不代表账户亏了这么多钱："
       + "① 不是「盈亏 ÷ 本金」（本期金额为正、它却是负）；"
-      + "② 也不是月度收益率相加（−4.57 −13.73 +6.50 +1.54 ＝ −10.26%，对不上 −10.98%）——"
-      + "它按<b>资金在</b>场的权重加权：7 月那 −1.74 万是在大额资金在场时亏的、权重最大，"
-      + "后面赚回来只让<b>金额</b>回正，收益率不会折返抵消。<br>"
+      + "② 也不是月度收益率相加（各月分母不同，加起来对不上）—— 把每月收益率<b>连乘</b>才闭合（见下方表尾那行）；"
+      + "它按<b>资金在场</b>的权重加权：亏得最凶的那几个月，账户里的钱还少，百分比被放大；"
+      + "后来大笔资金进来时跌得缓，摊薄了金额、摊不薄百分比。<br>"
       + "→ 想看统一的资金加权口径（你的钱实际赚了多少），见「本金与收益 · 收益率口径」里的 <b>XIRR</b>。</div>" +
     benchHtml() +
     '<div class="otc-note">月度盈亏为券商 App 口径（含已实现盈亏与税费），与上方总资产走势的归因口径（恒等式拆分）不同，两图互补勿混用；每月初在 data.js 的 ACCT_STATS 手动补读数。</div>';
