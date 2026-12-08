@@ -33,9 +33,9 @@ const DEFAULT = {
   /* ⚠ 2026-11-13 合并：kr / hkus 是**已清仓**的键（apply-screenshot 刻意不写 ✗）→ 只有 CI 在刷 →
      一律**取远端**（3.65 / 1.44 @11-13）；n225 两边 close 一致（1.971）只差 chg 位数（1.233 vs 1.23，
      同值舍入）→ 取 CI 的，让这个键的格式继续由它的所有者统一维护 ✓ */
-  kr:   { close: 3.837, chg: 3.59, low52: 2.348, ath: 7.12, athDate: "2026-07-02", prevYr: 2.577, priceDate: "2026-12-08" },   // kr 持仓（场内价口径；已清仓 → 只有 CI 在刷，取远端 ✓）
-  n225:   { close: 1.883, chg: 1.02, low52: 1.63, ath: 2.425, athDate: "2026-06-25", prevYr: 1.679, priceDate: "2026-12-08" },   // 11-27 收盘手填（平安 16:47 持仓页）：86,158.00 ÷ 46,000 = 1.873 ✓；chg 3.252% ＝ App 当日盈亏%（当天无成交，无口径差）   // 11-23 收盘 1.806（1.806/1.812−1 = −0.33%；App「当日盈亏 −276（−0.331%）」是相对今日市值的口径，与涨跌幅不同 ✗）   // n225 持仓（场内价口径；11-13 收盘 1.971 ＝平安市值 77,460.30 ÷ 39,300 份 ✓，与 CI 抓的腾讯日K 一致 ✓✓）
-  hkus:   { close: 1.3, chg: 0.23, low52: 1.221, ath: 2.508, athDate: "2026-05-27", prevYr: 1.492, priceDate: "2026-12-08" },   // hkus 持仓（场内价口径；已清仓 → 只有 CI 在刷，取远端 ✓）
+  kr:   { close: 3.722, chg: -3.97, low52: 2.33, ath: 7.12, athDate: "2026-07-02", prevYr: 2.577, priceDate: "2026-12-04" },   // kr 持仓（场内价口径；已清仓 → 只有 CI 在刷，取远端 ✓）
+  n225:   { close: 1.864, chg: -0.587, low52: 1.63, ath: 2.425, athDate: "2026-06-25", prevYr: 1.679, priceDate: "2026-12-07" },   // 11-27 收盘手填（平安 16:47 持仓页）：86,158.00 ÷ 46,000 = 1.873 ✓；chg 3.252% ＝ App 当日盈亏%（当天无成交，无口径差）   // 11-23 收盘 1.806（1.806/1.812−1 = −0.33%；App「当日盈亏 −276（−0.331%）」是相对今日市值的口径，与涨跌幅不同 ✗）   // n225 持仓（场内价口径；11-13 收盘 1.971 ＝平安市值 77,460.30 ÷ 39,300 份 ✓，与 CI 抓的腾讯日K 一致 ✓✓）
+  hkus:   { close: 1.312, chg: -2.96, low52: 1.221, ath: 2.508, athDate: "2026-05-27", prevYr: 1.492, priceDate: "2026-12-04" },   // hkus 持仓（场内价口径；已清仓 → 只有 CI 在刷，取远端 ✓）
   /* 2026-11-05 新增：科创半导体ETF华夏 588170（A 股科创板）
      ⚠ close 是**手工价**（App 17:14），CI 不抓；low52 / ath 取自 build-trend 算出的真实 52 周区间
        （0.441 ~ 1.397，原来是手估的 0.6~0.95 → 会让 pos52 和「距高点」都失真 ✗）*/
@@ -67,8 +67,8 @@ const DEFAULT = {
      86,158.00 ÷ 46,000 = 1.873，与当期快照 items[].val 逐分吻合 ✓；chg 取 App 当日盈亏%（当天零成交，无口径差），
      与 11-26 收盘（1.521 / 1.864 / 1.814）反推的真涨跌幅一致（3.287 / 2.361 / 3.252%）✓✓。
      ⚠ premiums 同步按「手填收盘 ÷ 最新已公布净值」重算（净值日仍是 11-25 / 11-25 / 11-26，未前进 —— QDII 滞后） */
-  etfNdx: { close: 1.57, chg: 0.71, low52: 1.244, ath: 1.795, athDate: "2026-10-12", prevYr: 1.413, priceDate: "2026-12-08" },   // 11-27 手填 1.571（＝平安市值 340,907.00 ÷ 217,000 份 ✓）   // 11-23 收盘 1.517（1.517/1.526−1 = −0.59%）  // etfNdx 持仓（场内价口径；11-13 收盘手填＝平安市值 249,507.20 ÷ 151,400 份 ✓）
-  etfSpx: { close: 1.913, chg: 0.63, low52: 1.61, ath: 2.071, athDate: "2026-09-22", prevYr: 1.808, priceDate: "2026-12-08" },   // 11-27 手填 1.908（＝平安市值 276,660.00 ÷ 145,000 份 ✓）   // 11-23 收盘 1.837（1.837/1.847−1 = −0.54%）  // etfSpx 持仓（场内价口径；11-13 收盘 1.995，与 CI 一致 ✓）
+  etfNdx: { close: 1.559, chg: -1.016, low52: 1.244, ath: 1.795, athDate: "2026-10-12", prevYr: 1.413, priceDate: "2026-12-07" },   // 11-27 手填 1.571（＝平安市值 340,907.00 ÷ 217,000 份 ✓）   // 11-23 收盘 1.517（1.517/1.526−1 = −0.59%）  // etfNdx 持仓（场内价口径；11-13 收盘手填＝平安市值 249,507.20 ÷ 151,400 份 ✓）
+  etfSpx: { close: 1.901, chg: -0.835, low52: 1.61, ath: 2.071, athDate: "2026-09-22", prevYr: 1.808, priceDate: "2026-12-07" },   // 11-27 手填 1.908（＝平安市值 276,660.00 ÷ 145,000 份 ✓）   // 11-23 收盘 1.837（1.837/1.847−1 = −0.54%）  // etfSpx 持仓（场内价口径；11-13 收盘 1.995，与 CI 一致 ✓）
   peFwd: 16.75, peTtm: 24.14, cape: 38.09, pePct: 50, // AUTO：S&P500 估值（historyofmarket.com, CC BY 4.0）；cape 取该 JSON 的 cape 序列（席勒），曾误取 pe 序列
   // ⚠ 2026-09-29：本机这次抓到 peTtm 28.00，与 CI（同一天 asOf = 08-05）的 28.11 不同 —— 两处 asOf 相同、值却差 0.11，
   //   而 28.11 是从 09-27 起页面上显示的值（那次 27.82 → 28.11）。判为本机抓取的响应差异，**保留 28.11**，
@@ -5637,11 +5637,11 @@ const POSITIONS = {
   // AUTO：场内溢价率%（收盘价 ÷ 最新单位净值 − 1）＝ ETF 场内买入价相对基金实际价值的偏离；
   // 由脚本从天天基金净值接口自动计算。QDII 净值滞后 1-2 个交易日，溢价为近似值。折价为负。
   premiums: { // AUTO：场内溢价率%（收盘价 ÷ 最新单位净值 − 1）；QDII 净值滞后 1-2 个交易日
-    "159941": { pct: 17, nav: 1.3419, navDate: "2026-12-04", priceDate: "2026-12-08" },
-    "160644": { pct: 0, nav: 1.3003, navDate: "2026-12-04", priceDate: "2026-12-08" },
-    "513310": { pct: 12.3, nav: 3.4163, navDate: "2026-12-07", priceDate: "2026-12-08" },
-    "513650": { pct: 8.5, nav: 1.7634, navDate: "2026-12-04", priceDate: "2026-12-08" },
-    "513880": { pct: 3.6, nav: 1.8169, navDate: "2026-12-07", priceDate: "2026-12-08" },
+    "159941": { pct: 14.3, nav: 1.3776, navDate: "2026-12-03", priceDate: "2026-12-04" },
+    "160644": { pct: -3.1, nav: 1.3544, navDate: "2026-12-03", priceDate: "2026-12-04" },
+    "513310": { pct: 6.2, nav: 3.504, navDate: "2026-12-04", priceDate: "2026-12-04" },
+    "513650": { pct: 7.1, nav: 1.7895, navDate: "2026-12-03", priceDate: "2026-12-04" },
+    "513880": { pct: 2.7, nav: 1.8259, navDate: "2026-12-04", priceDate: "2026-12-04" },
   },
   /* ⚠ 09-23 这五条是**手填**（脚本只在定时跑、push 不触发行情抓取 → 见 handoff.md §3.3 SOP 第 6 步）：
      按脚本同一算法「当日收盘价 ÷ 天天基金最新已公布净值」手算，价格日 = 2026-09-23，净值日见各条。
@@ -14456,21 +14456,21 @@ const FLOWS = [];   // 留空（收入侧指纹，不入库）
 /* 指数口径（scripts/build-index-pos.mjs 生成）：ETF 的跟踪指数读数 ——
    588170 做过份额拆分，ETF 价格跨拆分不可比；指数无拆分、无溢价，用它算「买在历史什么位置」才干净 ✓ */
 const INDEX_POS = {
-  "asOf": "2026-12-08",
+  "asOf": "2026-12-07",
   "items": {
     "588170": {
       "code": "950125",
       "name": "上证科创板半导体材料设备",
-      "px": 3476.66,
-      "pxDate": "2026-12-08",
+      "px": 3338.67,
+      "pxDate": "2026-12-07",
       "lo52": 2023.93,
       "hi52": 5844.1,
       "lo52Date": "2025-12-09",
       "hi52Date": "2026-07-09",
       "lo5y": 949.97,
       "hi5y": 5844.1,
-      "pos52": 38,
-      "pos5y": 52,
+      "pos52": 34,
+      "pos5y": 49,
       "costIdxSeg": 3408.13,
       "nBuySeg": 1,
       "costIdxAll": 3091.34,
@@ -14599,9 +14599,9 @@ const INDEX_POS = {
             "toRecover": null,
             "total": null,
             "ongoing": true,
-            "age": 102,
-            "at": -40.51,
-            "rebound": 39.33
+            "age": 101,
+            "at": -42.87,
+            "rebound": 33.8
           }
         ],
         "stats": [
@@ -14737,7 +14737,7 @@ const INDEX_POS = {
       },
       "spanYears": 2.4,
       "thin": true,
-      "bars": 574
+      "bars": 573
     }
   }
 };
@@ -16173,73 +16173,73 @@ const SOURCE_META = {
     "status": "ok"
   },
   "etfNdx": {
-    "asOf": "2026-12-08",
+    "asOf": "2026-12-04",
     "source": "Tencent sz159941 qfq (latest price)",
-    "fetchedAt": "2026-12-08T06:31:37.551Z",
+    "fetchedAt": "2026-12-05T20:23:07.453Z",
     "status": "ok"
   },
   "premium:159941": {
-    "asOf": "2026-12-04",
+    "asOf": "2026-12-03",
     "source": "Eastmoney NAV + Tencent price",
-    "fetchedAt": "2026-12-08T06:31:37.551Z",
+    "fetchedAt": "2026-12-05T20:23:07.453Z",
     "status": "ok",
-    "priceDate": "2026-12-08",
+    "priceDate": "2026-12-04",
     "basis": "asynchronous price/NAV ratio, not contemporaneous premium"
   },
   "hkus": {
-    "asOf": "2026-12-08",
+    "asOf": "2026-12-04",
     "source": "Tencent sz160644 qfq (latest price)",
-    "fetchedAt": "2026-12-08T06:31:37.551Z",
+    "fetchedAt": "2026-12-05T20:23:07.453Z",
     "status": "ok"
   },
   "premium:160644": {
-    "asOf": "2026-12-04",
+    "asOf": "2026-12-03",
     "source": "Eastmoney NAV + Tencent price",
-    "fetchedAt": "2026-12-08T06:31:37.551Z",
+    "fetchedAt": "2026-12-05T20:23:07.453Z",
     "status": "ok",
-    "priceDate": "2026-12-08",
+    "priceDate": "2026-12-04",
     "basis": "asynchronous price/NAV ratio, not contemporaneous premium"
   },
   "kr": {
-    "asOf": "2026-12-08",
+    "asOf": "2026-12-04",
     "source": "Tencent sh513310 qfq (latest price)",
-    "fetchedAt": "2026-12-08T06:31:37.551Z",
+    "fetchedAt": "2026-12-05T20:23:07.453Z",
     "status": "ok"
   },
   "premium:513310": {
-    "asOf": "2026-12-07",
+    "asOf": "2026-12-04",
     "source": "Eastmoney NAV + Tencent price",
-    "fetchedAt": "2026-12-08T06:31:37.551Z",
+    "fetchedAt": "2026-12-05T20:23:07.453Z",
     "status": "ok",
-    "priceDate": "2026-12-08",
+    "priceDate": "2026-12-04",
     "basis": "asynchronous price/NAV ratio, not contemporaneous premium"
   },
   "etfSpx": {
-    "asOf": "2026-12-08",
+    "asOf": "2026-12-04",
     "source": "Tencent sh513650 qfq (latest price)",
-    "fetchedAt": "2026-12-08T06:31:37.551Z",
+    "fetchedAt": "2026-12-05T20:23:07.453Z",
     "status": "ok"
   },
   "premium:513650": {
-    "asOf": "2026-12-04",
+    "asOf": "2026-12-03",
     "source": "Eastmoney NAV + Tencent price",
-    "fetchedAt": "2026-12-08T06:31:37.551Z",
+    "fetchedAt": "2026-12-05T20:23:07.453Z",
     "status": "ok",
-    "priceDate": "2026-12-08",
+    "priceDate": "2026-12-04",
     "basis": "asynchronous price/NAV ratio, not contemporaneous premium"
   },
   "n225": {
-    "asOf": "2026-12-08",
+    "asOf": "2026-12-04",
     "source": "Tencent sh513880 qfq (latest price)",
-    "fetchedAt": "2026-12-08T06:31:37.551Z",
+    "fetchedAt": "2026-12-05T20:23:07.453Z",
     "status": "ok"
   },
   "premium:513880": {
-    "asOf": "2026-12-07",
+    "asOf": "2026-12-04",
     "source": "Eastmoney NAV + Tencent price",
-    "fetchedAt": "2026-12-08T06:31:37.551Z",
+    "fetchedAt": "2026-12-05T20:23:07.453Z",
     "status": "ok",
-    "priceDate": "2026-12-08",
+    "priceDate": "2026-12-04",
     "basis": "asynchronous price/NAV ratio, not contemporaneous premium"
   },
   "crosscheck": {
