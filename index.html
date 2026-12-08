@@ -1965,7 +1965,16 @@ function drawScale(ndxDD, spxDD) {
   const cw = Math.round(svg.getBoundingClientRect().width) || 620;
   const W = Math.max(300, cw), H = 78, Y = 32;
   const L = 30, R = W - 30;
-  const lo = -40, hi = 0;
+  /* ⚠ 2026-12-08：量程由 0 ~ -40 收到 0 ~ -30（用户：「很少能跌到那个水平」）。
+     依据 DDHIST 近 10 年 153 段：跌破 -15% 只有 4 段、跌破 -20% 还是那 4 段，页面上收录的 5 段
+     实际事件最深 -22.56%（2025-04），年内最大回撤 -19.80% → 0 ~ -40 有八成时间是空着的，
+     当前 -15.65% 只用到 39% 的量程 ✗
+     收到 -30：每 1pp 由 6.7px 变 8.9px（+33%），-5/-15/-25 三条档位线全在量程内、并且 -25 档
+     离左端还留 5pp 余量（左端必须落在**两档之间**才算合法切法：切到 -20 会让 -25 档掉出去、
+     切到 -25 等于把档位线压在边缘上）✓
+     只有 -35「历史级」档落在量程外 → 真跌下去时圆点钉在左端，另画一个 ◀ 表示已超量程，
+     数值以胶囊上的精确值为准，不会把 -35% 画得和 -30% 一模一样 ✓ */
+  const lo = -30, hi = 0;
   const x = dd => L + (dd - lo) / (hi - lo) * (R - L);
   const dark = !document.body.classList.contains("light");
   const cTick = dark ? "#5a6a85" : "#94a3b8";
@@ -1978,9 +1987,9 @@ function drawScale(ndxDD, spxDD) {
   /* 渐变按**档位**分段（2026-12-08）：原来 stop 位置写死 0/0.3/0.6/1（跟 -5/-15/-25/-35 无关），
      再靠 3 块 8% 透明度的 zone 矩形把「色带」补回来 —— 那矩形是 ±9px 覆盖轨道的，缩放比修正到 1
      之后变成一条 18px 的暗带、右边缘在 -15% 处硬切一刀，看着像渲染 bug ✗
-     现在色标直接对齐档位：0% 青绿 → -5% 绿 → -15% 黄 → -25% 橙 → -40% 红，
+     现在色标直接对齐档位：0% 青绿 → -5% 绿 → -15% 黄 → -25% 橙 → -30% 红，
      图例删掉之后「颜色 ↔ 档位」的映射仍然成立（与触发矩阵四档同色）✓ */
-  const off = dd => ((dd - lo) / (hi - lo)).toFixed(3);   /* 左端 = -40% 记 offset 0，右端 = 0% 记 1 */
+  const off = dd => ((dd - lo) / (hi - lo)).toFixed(3);   /* 左端 lo 记 offset 0，右端 0% 记 1 */
   const gid = "trackGrad";
   s += `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="0">
     <stop offset="${off(lo)}" stop-color="#f0616d"/><stop offset="${off(th.t3)}" stop-color="#ff9843"/>
@@ -1989,9 +1998,10 @@ function drawScale(ndxDD, spxDD) {
   </linearGradient></defs>`;
   /* track */
   s += `<rect x="${L}" y="${Y-3}" width="${R-L}" height="6" rx="3" fill="url(#${gid})" opacity="0.55"/>`;
-  /* 刻度密度随宽度变：<420 每 10% 一格（9 个字挤在 328px 会互相压），≥420 每 5%，≥900 才上 2.5%
-     （700px 宽卡每 2.5% 一格会排出 17 个标签，看着像尺子说明书）✓ */
-  const step = W >= 900 ? 2.5 : (W >= 420 ? 5 : 10);
+  /* 刻度密度随宽度变：默认每 5%（0/-5/…/-30 共 7 个，328px 下间距 44.7px、够放），
+     ≥640 才上 2.5%（13 个）；700px 宽卡用 5% 会显得空、用 2.5% 正合适 ✓
+     （量程收到 -30 之后这里从「<420 用 10%」放宽到 5%：7 个标签不再比 9 个挤） */
+  const step = W >= 640 ? 2.5 : 5;
   const ticks = [];
   for (let v = 0; v >= lo; v -= step) ticks.push(+v.toFixed(1));
   ticks.forEach(t => {
@@ -2012,8 +2022,13 @@ function drawScale(ndxDD, spxDD) {
   };
   m(ndxDD, cNdx, "N", dark ? "#0b0e14" : "#ffffff", -15);
   m(spxDD, cSpx, "S", "#ffffff", 15);
+  /* 超出量程（跌得比 lo 更深）：圆点已被 clamp 到左端，另画一个 ◀ 说明「还在往左」，
+     否则 -35% 和 -30% 会画成同一个位置 ✗ */
+  const outOfRange = ndxDD < lo || spxDD < lo;
+  if (outOfRange) s += `<path d="M${L - 6},${Y} l6,-5.5 v11 z" fill="${cTickTx}"/>`;
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-  svg.setAttribute("aria-label", `回撤深度尺：NDX 当前回撤 ${pct(ndxDD)}，SPX 当前回撤 ${pct(spxDD)}`);
+  svg.setAttribute("aria-label", `回撤深度尺：NDX 当前回撤 ${pct(ndxDD)}，SPX 当前回撤 ${pct(spxDD)}`
+    + (outOfRange ? `（已超出 0 ~ ${lo}% 量程，圆点钉在最左端）` : ""));
   svg.innerHTML = s;
 }
 
@@ -2835,7 +2850,7 @@ function renderMonthly() {
 const HINTS = {
   dd:       { name: "回撤",    plain: "从历史最高点往下数，<b>跌了多少</b>。跌 5% = 离山顶还差 5%。", pro: "当前价 ÷ 历史最高价 − 1，再 ×100%。" },
   rsi:      { name: "RSI(14)", plain: "市场的<b>体温计</b>：＞70 太热（超买，易回调），＜30 太冷（超卖，易反弹），50 上下 = 没方向。", pro: "14 日平均涨幅 ÷ 平均跌幅，归一化到 0–100 的动能指标。" },
-  scale:    { name: "回撤深度尺", plain: "把当前回撤画在 0 ~ -40% 的尺子上，<b>越靠左 = 跌得越深</b>。圆点所在的颜色段，就对应它已经跌进哪个加仓档。", pro: "N 点（轨道上方）= NDX，S 点（轨道下方）= SPX；轨道颜色在 -5 / -15 / -25 三处换档（绿 → 黄 → 橙 → 红，与触发矩阵同色）。下方三个数 = NDX 跌至该档时的指数点位，由 ATH × (1 − 档位跌幅) 算得。" },
+  scale:    { name: "回撤深度尺", plain: "把当前回撤画在 0 ~ -30% 的尺子上，<b>越靠左 = 跌得越深</b>。圆点所在的颜色段，就对应它已经跌进哪个加仓档。", pro: "N 点（轨道上方）= NDX，S 点（轨道下方）= SPX；轨道颜色在 -5 / -15 / -25 三处换档（绿 → 黄 → 橙 → 红，与触发矩阵同色）。量程到 -30% 为止（近 10 年只有 4 段跌破 -20%，-30% 以下极少）；真跌得更深时圆点钉在最左端、旁边带 ◀ 记号，精确值以上方胶囊为准。下方三个数 = NDX 跌至该档时的指数点位，由 ATH × (1 − 档位跌幅) 算得，其中 -35% 档在尺子量程外。" },
   pos52w:   { name: "52周位置", plain: "现价在过去一年最高与最低价之间的<b>线性位置</b>，不是历史价格的时间百分位。", pro: "(现价 − 52周最低) ÷ (52周最高 − 52周最低) ×100。缺少独立 52 周最高值时不以 ATH 冒充。" },
   ma50:     { name: "MA50",    plain: "最近 50 个交易日的<b>平均价线</b>，看短期趋势：价格在线上面 = 短期多头占优，下面 = 空头占优。", pro: "50 日均线 SMA(50)；显示的是现价相对它的偏离度。" },
   ma200:    { name: "MA200",   plain: "最近 200 个交易日（约一年）的平均价线，<b>牛熊分界线</b>：站上 = 长期趋势完好，跌破 = 趋势转弱要警惕。", pro: "200 日均线 SMA(200)，机构常用的牛熊参考线。" },
