@@ -403,7 +403,7 @@ check("汇总卡当日副标只留快照日期（不再重述来源与推导 ✗
   })();
   const holds3 = (POS3 && POS3.hold) || [];
   const cards3 = [...win.document.querySelectorAll("#pos-list > article")];
-  const noVerb = [], twoDp = [], noDayAmt = [], noFirstD = [], premGapMiss = [], aboveBad = [];
+  const noVerb = [], twoDp = [], noDayAmt = [], noFirstD = [], premGapMiss = [], aboveBad = [], premCellBad = [];
   cards3.forEach((card, ci) => {
     const h = holds3[ci] || {};
     const sym = h.sym || "(第 " + (ci + 1) + " 张)";
@@ -448,6 +448,16 @@ check("汇总卡当日副标只留快照日期（不再重述来源与推导 ✗
       if (!(vNum >= 0 && vNum <= 100)) aboveBad.push(sym + " 主数越界「" + vTxt.trim() + "」");
       if (!/\d+\/\d+ 笔/.test(subTxt) && !/均在现价下方/.test(subTxt)) aboveBad.push(sym + " 副标不说分母：「" + subTxt.trim() + "」");
     }
+    /* ③ 2026-12-08：「溢价敞口」格 —— 溢价未核验时**不许**给出金额（只能「—」＋停在哪天） */
+    const premCell = kpis.find((k) => /溢价敞口/.test(k.textContent));
+    if (premCell) {
+      const stalePrem = [...card.querySelectorAll(".date-chip")].some((x) => /溢价未核验/.test(x.textContent));
+      const vT = ((premCell.querySelector(".k-val") || {}).textContent || "").trim();
+      const sT = ((premCell.querySelector(".k-sub") || {}).textContent || "").replace(/\s+/g, "");
+      if (stalePrem && vT !== "—") premCellBad.push(sym + " 溢价未核验却给出金额「" + vT + "」");
+      if (stalePrem && !/停在/.test(sT)) premCellBad.push(sym + " 未核验却没说停在哪天：「" + sT + "」");
+      if (!stalePrem && !/^[\d.]+ 万$/.test(vT)) premCellBad.push(sym + " 敞口主数格式异常「" + vT + "」");
+    }
   });
   check("场内卡「摊薄」那格带动词（省下 / 多花 / 成本未变）—— 不是光给一个符号 ✗", noVerb.length === 0, noVerb.join("；") || "全部带动词 ✓");
   check("场内卡：同一个成本价只有一种精度（4 位；2 位形式不得出现在成本价语境）", twoDp.length === 0, twoDp.join("；") || "精度统一 ✓");
@@ -455,6 +465,7 @@ check("汇总卡当日副标只留快照日期（不再重述来源与推导 ✗
   check("场内卡「持有 N 天」带首笔日期", noFirstD.length === 0, noFirstD.join("；") || "全部带首笔 ✓");
   check("场内卡溢价 ≥ " + 3 + "% 时悬停给出**规模**（≈ 多少元是溢价）", premGapMiss.length === 0, premGapMiss.join("、") || "溢价规模已给 ✓");
   check("场内卡「买在现价上方」格：主数 0~100% 且副标写出分母（N/M 笔）", aboveBad.length === 0, aboveBad.join("；") || "各卡都合规 ✓");
+  check("场内卡「溢价敞口」格：溢价未核验时只给「—」＋日期，不给金额", premCellBad.length === 0, premCellBad.join("；") || "全部合规 ✓");
 }
 
 /* ③f-4 逐笔流水的「可读性四条」（2026-10-16 加，用户点单 ①②③④）——

@@ -8196,7 +8196,42 @@ function holdCardHtml(row, i, ctx) {
      的同一个毛病又回来了 ✗。现在装进同一格：主数只留浮盈%，回本那句降为**副标**，
      读成「亏 5,343 元，回本要涨 1.5%」的因果链 ✓（原来靠 title 解释两数关系，而手机没有悬停 ✗，
      合并后不靠悬停也成立 ✓） */
-  const kpiRowCls = kpiThird ? "kpi-row kpi3" : kpiAbove ? "kpi-row kpi2" : "kpi-row kpi1";
+  /* ③ 2026-12-08（用户点单③）：溢价敞口 —— 市值里有多少钱是「溢价」，溢价回到 0 就蒸发。
+     这是卡上唯一「会亏、却从别处看不出规模」的数：浮盈按场内价算，溢价蒸发是**另一笔**
+     一次性差价（卡头胶囊悬停里那句「规模」用的就是这个算式：市值 ×(1 − 净值 ÷ 场内价) ✓）。
+     ⚠ 只在**溢价已核验**时才给数：159941 的溢价停在 12-04（CI 抓取失败），卡头胶囊也写着
+        「⚠ 溢价未核验」—— 拿陈旧溢价装成"当前敞口"等于伪造 ✗。但也不能装作没这回事：
+        此时这格退成**状态位**（主数「—」＋ 副标「溢价 14.3% · 停在 12.04」），
+        一眼能看出"这只溢价很高、但今天核不了"，而不是悄悄少一格让别人以为没有溢价 ✓
+        扫描恢复后同一格自动变成金额，不需要改代码 ✓
+     ⚠ 折价时同一算式是负数：那是"白捡"不是"蒸发"，文案与颜色都跟着翻 ✓
+     ⚠ 与「其中已实现」抢同一格：同时存在时**已实现优先**（真实落袋 > 估值），
+        溢价那句留在胶囊悬停里 —— 不让 KPI 行出现第 4 格（1440px 下 4 格会把合并格折成 5 行 ✗） */
+  const kpiPrem = (function () {
+    if (kpiThird) return "";
+    const pr = (POSITIONS.premiums || {})[p.code];
+    if (!pr || !Number.isFinite(pr.pct) || Math.abs(pr.pct) < CONFIG.PREM_WARN) return "";
+    const okP = sourceHealth("premium:" + p.code).usable;
+    if (!okP || !Number.isFinite(pr.nav) || pr.nav <= 0 || !Number.isFinite(m.close) || m.close <= 0) {
+      return '<div class="kpi">' +
+        '<div class="k-label" title="溢价敞口 ＝ 当前市值里有 (1 − 净值 ÷ 场内价) 是溢价，溢价回落到 0 就蒸发。'
+        + '⚠ 这只的溢价扫描没跑到（卡头胶囊写着「溢价未核验」），所以只给最后读到的那次数值与日期，不换算成金额 ✗">溢价敞口</div>' +
+        '<div class="k-val" style="color:var(--tx3)">—</div>' +
+        '<div class="k-sub" style="color:var(--tx3)">溢价 ' + fmtPct(pr.pct / 100).replace(/^\+/, "")
+        + ' · 停在 ' + (mdOf(pr.priceDate) || "—") + '</div></div>';
+    }
+    const gap = valAmt * (1 - pr.nav / m.close);
+    if (!Number.isFinite(gap) || Math.abs(gap) < 100) return "";   // 百元以下的敞口不值得占一格
+    const up = gap > 0;
+    return '<div class="kpi">' +
+      '<div class="k-label" title="溢价/折价的规模：按最新公布的单位净值算，当前市值里有 ' + fmtYuan(Math.abs(gap)) + ' 元属于溢价'
+      + '（＝市值 ×(1 − 净值 ÷ 场内价)）。溢价收窄时场内价往净值靠，这部分会直接蒸发 ——'
+      + '一次性差价，不是每日损益 ✗（与「浮盈（估）」不是同一笔）。'
+      + (pr.navDate ? '本次：净值 ' + pr.navDate + '，价格 ' + (pr.priceDate || "—") + '。' : "") + '">溢价敞口</div>' +
+      '<div class="k-val ' + (up ? "warn" : "info") + '">' + (Math.abs(gap) / 10000).toFixed(1) + ' 万</div>' +
+      '<div class="k-sub" style="color:var(--tx3)">' + (up ? "溢价回 0 就蒸发" : "折价收窄是白捡") + '</div></div>';
+  })();
+  const kpiRowCls = (kpiThird || kpiPrem) ? "kpi-row kpi3" : kpiAbove ? "kpi-row kpi2" : "kpi-row kpi1";
   /* 副标里「回本」那句的三种写法：
      ① |浮盈| < 1%：此时 1/(1+x)−1 ≈ −x，两个数**必然**近似相等（科创 +0.77% / −0.77%）→
         再写一遍「回本需 −0.8%」既是重复、又读成"回本要跌"✗ → 只写「基本在成本线上」✓
@@ -8248,6 +8283,7 @@ function holdCardHtml(row, i, ctx) {
           : '') + '</div>' +
       '</div>' +
       kpiAbove +
+      kpiPrem +
       kpiThird +
     '</div>' +
     /* 三点读数 ＋ 说明行（2026-11-27 重做，见上方 ladThree 的注释）：
