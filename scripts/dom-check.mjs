@@ -2457,8 +2457,14 @@ check("页面无 JS 报错", errors.length === 0, errors.slice(0, 3).join(" | ")
       c.querySelectorAll("script, style").forEach((n) => n.remove());
       return String(c.textContent || "").replace(/\s+/g, "");
     })();
-    if (visOnly.indexOf("1,964") >= 0) miss2.push("还提到旧数 1,964 ✗");
-    if (visOnly.indexOf("2,149") >= 0) miss2.push("还提到旧数 2,149 ✗");
+    /* ⚠ 2026-12-09：必须用**数字左边界**匹配 —— 当天场外浮亏变成 −32,149，
+       裸 `indexOf("2,149")` 会在它中间命中，把新数误报成旧数 ✗（刚踩）。
+       旧数在页面上的形态是「−1,964 / −2,149」（前面是负号或行首，绝不会紧跟数字）✓ */
+    const oldNum = (s) => /(?<![0-9])(?:1,964|2,149)/.test(s);
+    if (oldNum(visOnly)) {
+      if (/(?<![0-9])1,964/.test(visOnly)) miss2.push("还提到旧数 1,964 ✗");
+      if (/(?<![0-9])2,149/.test(visOnly)) miss2.push("还提到旧数 2,149 ✗");
+    }
     if (visTxt.indexOf(mTxt) < 0) miss2.push("没找到现算的月度账单 " + mTxt + " ✗（话在图例 title 里 ✓）");
     if (visTxt.indexOf(sTxt) < 0) miss2.push("没找到现算的快照持仓 " + sTxt + " ✗");
     check("场外口径文案：两个数都**现算**（月度账单 " + mTxt + " ／ 快照持仓 " + sTxt + "；写死的 −1,964 / −2,149 已清掉 ✓）",
