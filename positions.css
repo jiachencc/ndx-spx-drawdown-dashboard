@@ -2117,6 +2117,17 @@
   /* 日期（第 1/2 列）左对齐，其余列右对齐 —— 表头与数据同一套规则 ✓ */
   .closed-thead > span:nth-child(n+3), .closed-item .ci-cols .c-f:nth-child(n+3) { text-align: right; }
   .closed-item .ci-cols .c-f { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* 待在入场（2026-12-09）：中性 chip，**不用涨跌色** —— 它是「你声明过会再买」这个事实，
+     不是看多信号（全站红色＝跌得深＝机会，绿色＝好事，两个语义都不能借给它 ✗） */
+  .closed-item .c-code.c-reentry { color: var(--tx3); border: 1px solid var(--line); border-radius: 999px;
+    padding: 0 6px; line-height: 1.5; cursor: help; }
+  /* 多腿（2026-12-09）：同一标的了结过多次 → 行内逐段列出。
+     左侧细竖线表明「这些是上面那个合计的拆解」，不是并列的另一笔 */
+  .closed-item .ci-legs { margin: 3px 0 1px 2px; padding-left: 8px; border-left: 2px solid var(--line-soft); }
+  .closed-item .ci-leg { display: grid; grid-template-columns: auto auto 1fr; gap: 8px; align-items: baseline;
+    font-family: var(--mono); font-size: var(--chk-fs-mini); color: var(--tx3); font-feature-settings: "tnum"; }
+  .closed-item .ci-leg .cl-p { text-align: right; font-weight: 700; }
+  .closed-item .ci-leg-note { margin-top: 1px; font-size: var(--chk-fs-mini); color: var(--tx3); }
   .closed-total { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-top: 6px; padding-top: 7px; border-top: 1px dashed var(--line-soft); font-size: var(--fs-sm); }
   .closed-total b { font-family: var(--mono); font-weight: 700; font-feature-settings: "tnum"; }
   /* 清仓结论：左侧细条作锚点（与快照卡的 .lead 同一手法，不铺底色块） */

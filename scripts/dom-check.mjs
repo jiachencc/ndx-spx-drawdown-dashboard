@@ -882,8 +882,26 @@ check("配置图现金 = 最新快照 " + money(snapCash), near(allocText, snapC
         return items.filter((x) => !held.has(x.name)).length;
       } catch (e) { return 2; }
     })();
-    check("各标的累计盈亏：" + nLive + " 实线（＝在场只数）+ " + nClosed + " 清仓虚线（＝CLOSED_ETF.count）+ " + nClosed + " 条「假设没卖」延续线（每只清仓各一条）· 清仓图例印「已实现」",
-      solid.length === nLive && real.length === nClosed && phantom.length === nClosed && /已实现/.test(lg),
+    /* ⚠ 2026-12-09：清仓虚线不再是「每只一条」了 —— 同一只标的**了结过多次**时，
+       图上每段各画一条（588170：11-06 一段 ＋ 12-09 一段 ＝ 2 条）。
+       延续线仍**每只至多一条**（只画最后一段，见 renderHoldHist 的注释）→ 期望值分开算：
+         虚线 = HOLD_HIST 里 closed 条目数（＝段数）
+         延续线 = 其中「最后一段且 phantom 非空」的只数（今天刚清的那只没有未来数据 → 没有延续线） */
+    const seg = (() => {
+      try {
+        const c4 = vm.createContext({});
+        vm.runInContext(readFileSync(path.join(root, "data.js"), "utf8") + "\nthis.H=HOLD_HIST;", c4, { timeout: 8000 });
+        const items = (c4.H && c4.H.items) || [];
+        const last = {};
+        items.forEach((x) => { if (x.closed) last[x.code] = x; });   // 按输出顺序，后者覆盖前者 ＝ 最后一段
+        return {
+          dash: items.filter((x) => x.closed).length,
+          ph: Object.keys(last).filter((k) => ((last[k].phantom) || []).length).length,
+        };
+      } catch (e) { return { dash: 0, ph: 0 }; }
+    })();
+    check("各标的累计盈亏：" + nLive + " 实线（＝在场只数）+ " + seg.dash + " 清仓虚线（＝各标的已了结段数，虚线 " + nClosed + " 只标的）+" + seg.ph + " 条「假设没卖」延续线（每只标的只画最后一段）· 清仓图例印「已实现」",
+      solid.length === nLive && real.length === seg.dash && phantom.length === seg.ph && /已实现/.test(lg),
       "实线 " + solid.length + " / 清仓虚线 " + real.length + " / 延续线 " + phantom.length + " · 图例「" + lg.replace(/\s+/g, " ").slice(0, 40) + "」");
   }
 }
@@ -960,12 +978,17 @@ check("走势卡读数含最新累计收益 " + money(latest.pl - closedGap), in
   const rows = (typeof fn === "function") ? fn() : [];
   const bad = [];
   rows.forEach((r) => {
-    /* ⚠ 2026-12-04：588170 **清仓后又重新建仓** → 它在最新一期也有一行（当前持仓，cv = −41），
-       而清仓行在 11-06 那一期。原来取 `.filter(Boolean)[0]`（＝最新一期）会配到持仓行 → 误报 ✗
-       → 在所有出现该标的的行里，只要**有一行**等于清仓盈亏就算对上（两张卡仍不许各说各话 ✓） */
+    /* ⚠ 2026-12-09：同一只**了结过多次**时，清仓卡那行是**全程合计**（588170：−2,506.10），
+       而快照对比里对应的是**两段各自的行**（11-06 期 −2,586.10、12-09 期 +80.00）——
+       逐段加起来才对得上。所以比对集合要含「行合计 ＋ 每腿」，
+       只要有一个已有的 cv 命中就算对上（两张卡仍不许各说各话 ✓） */
     const cands = items.map((it) => [...it.querySelectorAll(".snap-line.item")].find((x) => x.textContent.indexOf(r.sym) >= 0))
       .filter(Boolean);
-    const ok = cands.some((row) => { const cv = row.querySelector(".cv"); return cv && near(cv.textContent, r.pnl, 1); });
+    const want = [r.pnl].concat(((typeof r.legs === "object" && Array.isArray(r.legs)) ? r.legs : []).map((l) => l.pnl));
+    const ok = cands.some((row) => {
+      const cv = row.querySelector(".cv");
+      return cv && want.some((v) => near(cv.textContent, v, 1));
+    });
     if (!ok) {
       const cv = cands.length ? cands[0].querySelector(".cv") : null;
       bad.push(r.sym + "：" + (cv ? cv.textContent.replace(/\s+/g, "") : "(各期卡片里都没有这一行 ✗)") + " ≠ " + r.pnl.toFixed(2));
@@ -1951,11 +1974,15 @@ check("走势卡读数含最新累计收益 " + money(latest.pl - closedGap), in
       ((LOGPOS && LOGPOS.log) || []).slice().sort((a, b) => (a.d === b.d ? 0 : a.d < b.d ? -1 : 1)).forEach((e) => {
         const s = /卖出|减仓|清仓/.test(String(e.act || "")), before = q6[e.sym] || 0;
         q6[e.sym] = before + (s ? -(e.qty || 0) : (e.qty || 0));
-        if (s && before > 0 && q6[e.sym] === 0 && Number.isFinite(e.realized)) derived[e.sym] = e.realized;
+        /* ⚠ 2026-12-09：改成按「标的名@清仓日」存 —— 同一只**清仓过多次**时（588170：
+           11-06 −2,586.10、12-09 +80.00），原来按 name 覆盖只会留下最后一笔，
+           App「已清仓」页那条（11-06 那笔）就被判成对不上 ✗ */
+        if (s && before > 0 && q6[e.sym] === 0 && Number.isFinite(e.realized)) derived[e.sym + "@" + e.d] = e.realized;
       });
-      const bad = CEF.items.filter((x) => !Number.isFinite(derived[x.name]) || Math.abs(derived[x.name] - x.pnl) >= 0.01)
-        .map((x) => x.name + "：原读数 " + x.pnl + " vs 推导 " + (Number.isFinite(derived[x.name]) ? derived[x.name] : "—"));
-      const dSum = CEF.items.reduce((a, x) => a + (Number.isFinite(derived[x.name]) ? derived[x.name] : 0), 0);
+      const dOf = (x) => (Number.isFinite(derived[x.name + "@" + x.sell]) ? derived[x.name + "@" + x.sell] : undefined);
+      const bad = CEF.items.filter((x) => !Number.isFinite(dOf(x)) || Math.abs(dOf(x) - x.pnl) >= 0.01)
+        .map((x) => x.name + "（" + x.sell + "）：原读数 " + x.pnl + " vs 推导 " + (Number.isFinite(dOf(x)) ? dOf(x) : "—"));
+      const dSum = CEF.items.reduce((a, x) => a + (Number.isFinite(dOf(x)) ? dOf(x) : 0), 0);
       check("场内已清仓：券商原读数 ≡ 流水推导（摊薄口径 · " + CEF.items.length + " 只 · 合计 " + money(CEF.total) + "）",
         bad.length === 0 && Math.abs(dSum - CEF.total) < 0.01,
         bad.length ? "对不上：" + bad.join("、")

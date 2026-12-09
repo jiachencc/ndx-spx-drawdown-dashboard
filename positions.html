@@ -3308,15 +3308,43 @@ function renderHoldHist() {
      那条线在 X 轴上占着 11 月那一段，读者会以为现在还持有✗
      历史没有丢：清仓卡里有它的 −2,586（App 原读数），只是不在图上再画一遍 ✓ */
   const heldNow = new Set(((typeof POSITIONS !== "undefined" && POSITIONS.hold) || []).map((h) => h.code));
-  const items = (H.items || []).filter((it) => !(it.closed && heldNow.has(it.code)));
+  const rawItems = (H.items || []).filter((it) => !(it.closed && heldNow.has(it.code)));
+  /* ★ 2026-12-09（用户：「清仓了，但未来还会买入」）：同一只标的可能留下**多段已了结历史**
+     （588170：11-05→11-06 一段、12-04→12-09 一段）—— HOLD_HIST 本来就会输出两条 closed 条目。
+     照原样进图的话：同名两个 chip、读数格多一格、两段还被配成**两种颜色**（看着像两只标的 ✗）。
+     → 按 code 合并成**一个展示项**，折线按 `parts` 逐段各画各的（时间不连续，不能连成一条 ✗），
+       颜色共用、图例与读数格各只一格 ✓ */
+  const partsOf = (x) => x.parts || [x];
+  const items = (() => {
+    const out = [], at = {};
+    rawItems.forEach((it) => {
+      let g = at[it.code];
+      if (!g) {
+        g = at[it.code] = { code: it.code, name: it.name, short: it.short, closed: false, parts: [], realized: 0, invested: 0 };
+        out.push(g);
+      }
+      g.parts.push(it);
+      if (it.closed) { g.realized += it.realized || 0; g.invested += it.invested || 0; }   // 图例「金额＝已实现」→ 多段合计（＝清仓卡行合计 ✓）
+    });
+    /* 收尾：在持段优先（若有），否则取最新了结段；closedDate 取最晚那个（标签打在最右） */
+    out.forEach((g) => {
+      const live = g.parts.filter((p) => !p.closed);
+      const use = live.length ? live[live.length - 1] : g.parts[g.parts.length - 1];
+      g.closed = live.length === 0;
+      g.pts = use.pts; g.phantom = use.phantom;
+      g.closedDate = g.closed ? (g.parts.map((p) => p.closedDate).filter(Boolean).sort().pop() || null) : null;
+    });
+    return out;
+  })();
   /* ⚠ 2026-11-09 修：读数格原来硬编码读 HOLD_HIST ✗ 切到「场外」后它仍显示**场内**的浮盈，
      还带上了场内才有的「已清仓 *」标记（用户实测：华安A 显示 −28,032，实际 −392）✗
      → 把当前数据源挂到 box 上，readout 用它 ✓（也避免每次 pointermove 重建场外数据）*/
   box._items = items;
   hhHidden = hhHidden || new Set();
   /* 横轴日期并集（2026-10-18）：要把 phantom（假设没卖的延续段）也含进去，
-     否则清仓后的几天不会出现在 x 轴上，延续线会被压在最后一格里 */
-  const allDates = [...new Set(items.flatMap((it) => it.pts.map((p) => p[0]).concat((it.phantom || []).map((p) => p[0]))))].sort();
+     否则清仓后的几天不会出现在 x 轴上，延续线会被压在最后一格里
+     ⚠ 2026-12-09：必须按 **parts** 展开 —— 只看 `it.pts` 会漏掉前一段的整段时间轴 ✗ */
+  const allDates = [...new Set(items.flatMap((it) => partsOf(it).flatMap((p) => p.pts.map((q) => q[0]).concat((p.phantom || []).map((q) => q[0])))))].sort();
   /* 时间档位（2026-10-18）：按最后 N 个交易日截取（近1月=21、近3月=63），与主看板走势口径一致。
      ⚠ y 轴必须按**范围内**的值重算 —— 否则近1月的波动会被全程范围压成一条细带（fed-cycle 首月档踩过）。 */
   const span = hhRange === "1m" ? 21 : hhRange === "3m" ? 63 : 0;
@@ -3324,7 +3352,7 @@ function renderHoldHist() {
   const idxOf = new Map(dates.map((d, i) => [d, i]));
   const vis = items.map((it) => !hhHidden.has(it.code));
   const inRange = (p) => idxOf.has(p[0]);
-  const allV = items.flatMap((it) => it.pts.filter(inRange).map(hhNum).concat((it.phantom || []).filter(inRange).map(hhNum))).concat([0]);
+  const allV = items.flatMap((it) => partsOf(it).flatMap((p) => p.pts.filter(inRange).map(hhNum).concat((p.phantom || []).filter(inRange).map(hhNum)))).concat([0]);
   const lo = Math.min(...allV), hi = Math.max(...allV);
   const pad = (hi - lo) * 0.12 || (hhMode === "rate" ? 2 : 1000);
   const yHi = hi + pad, yLo = lo - pad;
@@ -3345,47 +3373,65 @@ function renderHoldHist() {
   if (lo < 0 && hi > 0) s += '<line x1="' + mL + '" y1="' + py(0).toFixed(1) + '" x2="' + (W - mR) + '" y2="' + py(0).toFixed(1) + '" stroke="var(--tx3)" stroke-width="1"/>';
 
   const closedByDate = {};
-  items.filter((x) => x.closed).forEach((x) => { (closedByDate[x.closedDate] = closedByDate[x.closedDate] || []).push(x.code); });
+  items.forEach((x) => partsOf(x).filter((p) => p.closed).forEach((p) => {
+    (closedByDate[p.closedDate] = closedByDate[p.closedDate] || []).push(p.code);
+  }));
   const geo = [];
   items.forEach((it, i) => {
     if (!vis[i]) return;
     const col = HH_COLORS[i % HH_COLORS.length];
     const xy = (p) => px(idxOf.get(p[0])).toFixed(1) + "," + py(hhNum(p)).toFixed(1);
+    /* ⚠ 2026-12-09：这里改成**按段**画（一个合并项可能有 2 段），颜色仍取下面那个 `col`。
+       「若持有」延续线**只画最后一段** —— 前一段的 phantom 会一路算到今天，
+       与后一段的实线同色并排，读者会把两条「假设」并成一条 ✗（科创 11-06 那段的 ±4,397 就是这种）*/
+    partsOf(it).forEach((pt, pi, arr) => {
+    const isLast = pi === arr.length - 1;
+    /* 标签靠哪边（2026-12-09）：**非最后一段**一律靠左 —— 科创 11-06 那段的「清仓 11-06」
+       原来靠右，正好撞进 12-09 那堆「清仓 12-09 / 若持有 …」里，四个标签叠成一团 ✗ */
+    const lblLeft = !isLast;
     /* ①「假设没卖」的延续段（2026-10-18 加）：更淡的点线，从清仓日接上原摊薄成本继续走 ——
        先画它，再画真实曲线盖在上面，视觉层次不会反过来。 */
-    if (it.closed && Array.isArray(it.phantom) && it.phantom.length) {
-      const holdLast = it.pts.at(-1);   // 清仓日那一点 qty=0，但记了当日浮盈（脚本 2026-10-18 改）
-      const seq = (holdLast ? [[holdLast[0], holdLast[1], holdLast[2], holdLast[3], holdLast[4]]].concat(it.phantom) : it.phantom).filter(inRange);
+    if (pi === arr.length - 1 && pt.closed && Array.isArray(pt.phantom) && pt.phantom.length) {
+      const holdLast = pt.pts.at(-1);   // 清仓日那一点 qty=0，但记了当日浮盈（脚本 2026-10-18 改）
+      const seq = (holdLast ? [[holdLast[0], holdLast[1], holdLast[2], holdLast[3], holdLast[4]]].concat(pt.phantom) : pt.phantom).filter(inRange);
       s += '<polyline points="' + seq.map(xy).join(" ") + '" fill="none" style="stroke:' + col + ';stroke-width:1.4;opacity:.42" stroke-dasharray="2 3" stroke-linejoin="round"/>';
       const pe = seq.at(-1);
       s += '<circle cx="' + px(idxOf.get(pe[0])).toFixed(1) + '" cy="' + py(pe[1]).toFixed(1) + '" r="2.6" style="fill:' + col + ';opacity:.5"/>';
     }
-    s += '<polyline points="' + it.pts.filter(inRange).map(xy).join(" ") + '" fill="none" style="stroke:' + col + ';stroke-width:' + (it.closed ? 1.3 : 1.5) + ';opacity:' + (it.closed ? 0.9 : 1) + '"'
-      + (it.closed ? ' stroke-dasharray="4 3"' : "") + ' stroke-linejoin="round"/>';
-    if (it.closed) {
+    s += '<polyline points="' + pt.pts.filter(inRange).map(xy).join(" ") + '" fill="none" style="stroke:' + col + ';stroke-width:' + (pt.closed ? 1.3 : 1.5) + ';opacity:' + (pt.closed ? 0.9 : 1) + '"'
+      + (pt.closed ? ' stroke-dasharray="4 3"' : "") + ' stroke-linejoin="round"/>';
+    if (pt.closed) {
       /* ② 清仓点（2026-10-18 强化）：原来是「曲线末端的空心小圆」，用户反馈「找不到」✗ →
          改成 实心点 + 一条落到 0 轴的竖虚线 + 「清仓 10-09」标签。 */
-      const holdLast = it.pts.at(-1);   // 清仓日那一点 qty=0，但记了当日浮盈（脚本 2026-10-18 改）
+      const holdLast = pt.pts.at(-1);   // 清仓日那一点 qty=0，但记了当日浮盈（脚本 2026-10-18 改）
       if (holdLast) {
         const cx = px(idxOf.get(holdLast[0])), cy = py(hhNum(holdLast));
-        s += '<line x1="' + cx.toFixed(1) + '" y1="' + cy.toFixed(1) + '" x2="' + cx.toFixed(1) + '" y2="' + py(0).toFixed(1) + '" stroke="' + col + '" stroke-width="1" stroke-dasharray="2 2" opacity=".5"/>'
-          + '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="4" style="fill:' + col + ';stroke:var(--card);stroke-width:1.6"/>'
-          /* 同一天清仓的多只只标一个日期（2026-10-18）：港美/中韩都是 10-09，
-             原来各画一遍「清仓 10-09」，两条标签上下叠着互相压线。 */
-          + (closedByDate[it.closedDate] && closedByDate[it.closedDate][0] === it.code
-            ? '<text x="' + (cx > W - 62 ? (cx - 6).toFixed(1) : (cx + 6).toFixed(1)) + '" y="' + (cy - 7).toFixed(1) + '" text-anchor="' + (cx > W - 62 ? "end" : "start") + '" fill="' + col + '" style="font:9px var(--mono);paint-order:stroke;stroke:var(--card);stroke-width:3px">清仓 ' + String(it.closedDate || "").slice(5) + (closedByDate[it.closedDate].length > 1 ? "（" + closedByDate[it.closedDate].length + " 只）" : "") + "</text>"
-            : "");
+        /* ⚠ 2026-12-09：**非最后一段**只点一个小点，不做「竖虚线 + 大字标签」——
+           科创 11-06 那段离 12-09 只隔 20 个交易日，两套标签在右端叠成一团 ✗
+           （它的日期/盈亏在清仓卡的两腿里写着，这里只标记"这一段在这里结束"） */
+        s += (isLast
+          ? '<line x1="' + cx.toFixed(1) + '" y1="' + cy.toFixed(1) + '" x2="' + cx.toFixed(1) + '" y2="' + py(0).toFixed(1) + '" stroke="' + col + '" stroke-width="1" stroke-dasharray="2 2" opacity=".5"/>'
+            + '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="4" style="fill:' + col + ';stroke:var(--card);stroke-width:1.6"/>'
+            /* 同一天清仓的多只只标一个日期（2026-10-18）：港美/中韩都是 10-09，
+               原来各画一遍「清仓 10-09」，两条标签上下叠着互相压线。 */
+            + (closedByDate[pt.closedDate] && closedByDate[pt.closedDate][0] === pt.code
+              ? '<text x="' + ((lblLeft || cx > W - 62) ? (cx - 6).toFixed(1) : (cx + 6).toFixed(1)) + '" y="' + (cy - 7).toFixed(1) + '" text-anchor="' + ((lblLeft || cx > W - 62) ? "end" : "start") + '" fill="' + col + '" style="font:9px var(--mono);paint-order:stroke;stroke:var(--card);stroke-width:3px">清仓 ' + String(pt.closedDate || "").slice(5) + (closedByDate[pt.closedDate].length > 1 ? "（" + closedByDate[pt.closedDate].length + " 只）" : "") + "</text>"
+              : "")
+          : '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="2.4" style="fill:' + col + ';opacity:.7"/>');
       }
-      /* ③ 延续段末端：假设没卖到今天的浮盈 */
-      const pe = (it.phantom || []).filter(inRange).at(-1);
+      /* ③ 延续段末端：假设没卖到今天的浮盈
+         ⚠ 2026-12-09：必须与上面①同一条门槛（只标最后一段）—— 否则线没画、标签却还在，
+           图上会凭空多出一句「若持有 +4,397」（科创 11-06 那段），而那条点线并不存在 ✗ */
+      const pe = (pi === arr.length - 1) ? (pt.phantom || []).filter(inRange).at(-1) : null;
       if (pe) {
         const ex = px(idxOf.get(pe[0]));
         s += '<text x="' + (ex > W - 74 ? (ex - 4).toFixed(1) : ex.toFixed(1)) + '" y="' + (py(hhNum(pe)) + 13).toFixed(1) + '" text-anchor="' + (ex > W - 74 ? "end" : "middle") + '" fill="' + col + '" style="font:9px var(--mono);opacity:.8;paint-order:stroke;stroke:var(--card);stroke-width:3px">若持有 ' + hhV(hhNum(pe)) + "</text>";
       }
     } else {
-      const lp = it.pts.at(-1);
+      const lp = pt.pts.at(-1);
       s += '<circle cx="' + px(idxOf.get(lp[0])).toFixed(1) + '" cy="' + py(hhNum(lp)).toFixed(1) + '" r="3" style="fill:' + col + '"/>';
     }
+    });
     geo.push({ it, col, i });
   });
   /* 十字线（默认隐藏） */
@@ -3431,7 +3477,9 @@ function renderHoldHist() {
 
   /* 读数区**一次性建好**（2026-10-18）：pointermove 里只改 textContent，
      绝不重建 innerHTML —— 与资产走势同一条铁律（那边 2222 行写着「会闪、会冲掉滚动位置」）。 */
-  $("hh-readout").innerHTML = '<span class="hh-date">--</span>' + H.items.map((it, i) => {
+  /* ⚠ 2026-12-09：必须用**合并后**的 items（不是 H.items）—— 否则同标的两段各占一格，
+     格数比图例多、颜色也对不上 ✗ */
+  $("hh-readout").innerHTML = '<span class="hh-date">--</span>' + items.map((it, i) => {
     const col = HH_COLORS[i % HH_COLORS.length];
     return '<span class="hh-cell"><i>' + esc(it.short || it.name.slice(0, 2)) + '</i><b style="color:' + col + '">—</b></span>';
   }).join("");
@@ -3481,8 +3529,12 @@ function renderHoldHistReadout(ev) {
   const spans = box._cells || [];
   H.items.forEach((it, i) => {
     const sp = spans[i]; if (!sp) return;
-    const p = it.pts.find((q) => q[0] === d);
-    const ph = (it.phantom || []).find((q) => q[0] === d);
+    /* ⚠ 2026-12-09：一个格可能对应**多段**（同标的两段已了结）→ 逐段找当天那个点；
+       找不到真实点再找「假设没卖」的延续点 ✓ */
+    const parts = it.parts || [it];
+    let p = null, ph = null;
+    for (const pt of parts) { const q = pt.pts.find((x) => x[0] === d); if (q) { p = q; break; } }
+    if (!p) for (const pt of parts) { const q = (pt.phantom || []).find((x) => x[0] === d); if (q) { ph = q; break; } }
     let v = "—", isPh = false;
     if (p && p[2] > 0) v = hhV(hhNum(p));
     else if (ph) { v = hhV(hhNum(ph)); isPh = true; }
@@ -5524,6 +5576,41 @@ function closedEtfRows() {
       if (!o.first || e.d < o.first) o.first = e.d;
     }
   });
+  /* ★ 2026-12-09 逐段回放（用户：「清仓了，但未来还会买入」）—— 同一只标的可能**了结过多次**
+     （科创半导体ETF华夏 588170：11-05→11-06 一段、12-04→12-09 一段）。
+     清仓卡仍是「一行一只」（与券商「已清仓股票」一只一行一致 ✓），但行内必须拆出**腿**：
+     不拆的话 11-05→12-09 会被读成「连续持有 34 天、合计亏 2,506.10」，
+     而实际只在场 6 天、两段结论还相反（−2,586.10 / ＋80.00）✗
+     ⚠ 只收「期末归零」的段 —— 未归零的尾段（仍在持）直接丢弃，与下面 `qty === 0` 的过滤同源 ✓ */
+  const legsOf = {};
+  Object.keys(by).forEach((k) => {
+    /* log 是「新在上」→ 回放必须按时间**正序**（倒着回放会把卖出记成买入 ✗） */
+    const es = log.filter((e) => String(e.sym || "") === k)
+      .sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
+    let q = 0, leg = null;
+    const out = [];
+    es.forEach((e) => {
+      const n = +e.qty || 0;
+      if (isSellAct(e)) {
+        if (!leg) return;                              // 没有对应买入的卖腿（不该出现）→ 跳过，不硬凑
+        q -= n;
+        leg.cash += netProceedsOf(e);
+        leg.sell = e.d;
+        if (q <= 1e-6) {
+          q = 0;
+          leg.pnl = leg.cash - leg.amt;
+          leg.rate = leg.amt ? leg.pnl / leg.amt * 100 : 0;
+          leg.days = Math.round((Date.parse(leg.sell) - Date.parse(leg.buy)) / 864e5);
+          out.push(leg); leg = null;
+        }
+      } else {
+        if (q === 0) leg = { buy: e.d, sell: null, amt: 0, cash: 0, pnl: 0 };
+        q += n;
+        leg.amt += n * (e.cost || 0) + feeOf(e);
+      }
+    });
+    legsOf[k] = out;
+  });
   /* 主题名（纳指/标普/中韩/日本/港美）：清仓后 POSITIONS.hold 里已经没有它 ✗ → 按名称包含关系反查 ✓ */
   const themeOf = (nm) => { for (const k in MARKET_NAMES) if (nm.indexOf(MARKET_NAMES[k]) >= 0) return MARKET_NAMES[k]; return ""; };
   /* ── 券商原读数（2026-10-10 加 ✓）：平安「已清仓股票」页的**实现盈亏** ＝ 摊薄口径 ✓
@@ -5563,6 +5650,13 @@ function closedEtfRows() {
       rate: o.buyAmt ? (o.cash - o.buyAmt) / o.buyAmt * 100 : 0,
       alsoHeld: o.qty > 0 ? (((typeof POSITIONS !== "undefined" && POSITIONS.hold) || []).filter((h) => h.sym === o.sym)[0] || {}).code || null : null,
       orig: origOf(o.sym),                            // 券商原读数（可能 null，见上方 origOf 注释）
+      /* 腿（2026-12-09）：≥2 段时行内拆开显示；inDays ＝ Σ各腿持有天数 ＝ **真正在场**的天数
+         （不等于 first→last 的日历跨度 —— 588170 是 6 天 vs 34 天，差的就是空仓期）*/
+      legs: legsOf[o.sym] || [],
+      inDays: (legsOf[o.sym] || []).reduce((a, l) => a + (l.days || 0), 0),
+      /* 待在入场：用户已声明会再买（只是事实，不含买点/时机 ✗）—— 见 data.js 的 POSITIONS.reentry
+         ⚠ 按**标的名**取（本卡的 key 就是 sym，与 origOf 同一套匹配）—— 别按 code 取 ✗ */
+      reentry: ((typeof POSITIONS !== "undefined" && POSITIONS.reentry) || {})[o.sym] || null,
     }))
     .sort((a, b) => (a.sell === b.sell ? (a.pnl - b.pnl) : (a.sell < b.sell ? 1 : -1)));   // 新的在前
 }
@@ -5594,11 +5688,14 @@ function renderClosed() {
   const fmt2 = (v) => (v >= 0 ? "+" : "−") + Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const pct = (v, dp) => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(dp === undefined ? 2 : dp) + "%";
   const days = (a, b) => (a && b) ? Math.round((new Date(b) - new Date(a)) / 864e5) : null;
-  /* 统一成一张表（用户要"全部明细合一" ✓），排序按**清仓日倒序**（回看用 ✓） */
+  /* 统一成一张表（用户要"全部明细合一" ✓），排序按**清仓日倒序**（回看用 ✓）
+     ⚠ 2026-12-09：`legs / inDays / reentry` 三个字段**必须一起搬过来** ——
+       这张表是按白名单重建对象的，漏一个就静默丢掉（腿不显示、chip 不出现，且不报错 ✗） */
   const rows = otc.concat(etf.map((r) => ({
       name: r.sym, platform: ETF_PLATFORM, kind: "场内", sym: r.sym,
       buy: r.buy, sell: r.sell, days: r.days, pnl: r.pnl, cost: r.cost, rate: r.rate, cash: r.cash,
       held: r.alsoHeld || null,
+      legs: r.legs || [], inDays: r.inDays, reentry: r.reentry || null,
     }))).sort((a, b) => (a.sell === b.sell ? (a.pnl - b.pnl) : (a.sell < b.sell ? 1 : -1)));
   /* ↑ 括号：`otc.concat(etf.map((r) => ({ … })))` ＝ `}` ＋ `)`(对象) ＋ `)`(map) ＋ `)`(concat) */
   const sumOf = (rs) => rs.reduce((a, r) => a + r.pnl, 0);
@@ -5660,7 +5757,10 @@ function renderClosed() {
   const cellsOf = (r, withCash) => [
     mdOf(r.buy) || "—",
     mdOf(r.sell) || "—",
-    r.days === null ? "—" : String(r.days),
+    /* 多腿标的的「持有天数」印**在场**天数（Σ各腿），不印日历跨度 ——
+       588170 在场 6 天 / 日历跨 34 天（中间空仓 28 天），印后者会把两波读成一波 ✗
+       跨度没丢：腿那几行里两个区间都写着，行尾还有一句「日历跨 N 天」 */
+    (r.legs && r.legs.length > 1 ? String(r.inDays) : (r.days === null ? "—" : String(r.days))),
     /* 场内投入＝Σ(买入金额＋单边费)，是**精确值** → 不挂「≈」（挂上是自降可信度 ✗）；
        场外分两种：广发那块 App 直接给了「历史买入金额」＝精确 ✓（costExact）；
        支付宝那 18 笔 App 不给、只能由「盈亏 ÷ 收益率」反推 → 必须挂 ≈ ✓ */
@@ -5669,14 +5769,27 @@ function renderClosed() {
   ].concat(withCash ? [Number.isFinite(r.cash) ? Math.round(r.cash).toLocaleString("en-US") : "—"] : []);
   const rowHtml = (r, withCash) => {
     const cells = cellsOf(r, withCash);
+    const multi = Array.isArray(r.legs) && r.legs.length > 1;
     return '<div class="closed-item"' + (r.sym ? ' data-sym="' + esc(r.sym) + '"' : "") + ">" +
       '<div class="ci-head"><span class="ci-nm"><b>' + esc(r.name) + "</b>" +
         (r.held ? '<span class="c-code c-held" title="与在持的 ' + esc(r.held) + " 是**同一只基金的不同份额类别 / 不同账户**"
           + "（各自独立结算，勿合并成同一笔 ✗）—— 在持那一份见「场外净值水位」/「场内持仓」卡 ✓\">⇄ 在持同名</span>" : "") +
+        (r.reentry ? '<span class="c-code c-reentry" title="' + esc(r.reentry.note || "已声明会再买") + "（登记于 " + esc(r.reentry.since || "—")
+          + "）。这是**事实陈述**，不含买点 / 时机 / 价位判断 —— 本页不提示买卖信号 ✓"
+          + '">待在入场</span>' : "") +
         "</span>" +
         '<span class="c-v ' + cls(r.pnl) + '">' + fmt2(r.pnl) + "</span></div>" +
       '<div class="ci-cols cols' + cells.length + '">' +
-        cells.map((v) => '<span class="c-f">' + v + "</span>").join("") + "</div></div>";
+        cells.map((v) => '<span class="c-f">' + v + "</span>").join("") + "</div>" +
+      /* 腿（2026-12-09）：同一只标的**了结过多次**时逐段列出 —— 行头那个合计会把
+         「亏 2,586 的一波」和「打平 +80 的一波」压成一个数，看不出这两波的结论是相反的 ✗
+         日期用 MM-DD（与表格其余列同口径，不带年 —— 全部在本年内 ✓） */
+      (multi ? '<div class="ci-legs">' + r.legs.map((l) =>
+          '<div class="ci-leg"><span class="cl-r">' + (mdOf(l.buy) || "—") + "→" + (mdOf(l.sell) || "—") + "</span>"
+          + '<span class="cl-d">' + l.days + " 天</span>"
+          + '<span class="cl-p ' + cls(l.pnl) + '">' + fmt2(l.pnl) + "</span></div>").join("")
+        + '<div class="ci-leg-note">日历跨 ' + r.days + " 天 · 在场 " + r.inDays + " 天（两腿合计）</div></div>" : "") +
+      "</div>";
   };
   /* 段内列名（每段一次，不逐行重复 ✓）：列数与 cellsOf 同源（都看 withCash ✓） */
   const headHtml = (withCash) => {

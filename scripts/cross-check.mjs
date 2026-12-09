@@ -157,8 +157,12 @@ export function crossIssues(model, html, diag = false) {
     for (const code of Object.keys(p.items)) {
       if (c.items[code]) continue;                       // 还在本期 items 里 → 不是清仓（减仓由摊薄口径自洽 ✓）
       const nm = (p.items[code] || {}).name || "";
+      /* ⚠ 2026-12-09 修：必须取**本期或更早**的最后一笔卖出 —— 原来只按日期倒序取 [0]（最新一笔），
+         同一只标的**清仓过两次**之后（588170：11-06 −2,586.10、12-09 +80.00），
+         回看 11-06 那一期会拿到 12-09 那笔 → 残差凭空多 +2,666.10，历史期被判红 ✗
+         语义上「本期它从 items 消失」只能由**本期之前**的卖出造成 ✓ */
       const e = (model.POSITIONS?.log || [])
-        .filter((x) => /卖出|减仓|清仓/.test(String(x.act || "")) && x.sym === nm && Number.isFinite(x.realized))
+        .filter((x) => /卖出|减仓|清仓/.test(String(x.act || "")) && x.sym === nm && Number.isFinite(x.realized) && String(x.d) <= String(c.d))
         .sort((a, b) => (a.d < b.d ? 1 : -1))[0];
       const oc = (otcCleared || []).find((x) => x && x.code === code);
       if (e) clearRealized += e.realized;
