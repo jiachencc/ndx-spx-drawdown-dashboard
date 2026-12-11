@@ -69,6 +69,10 @@
   .sub{font-size:var(--fs-xs);color:var(--tx3);margin-top:4px;line-height:1.7}
   .sec{margin-top:16px}
   .sec-title{font-size:var(--fs-sm);color:var(--tx2);font-weight:600;margin:0 2px 8px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+  /* 2026-12-11：同一 .sec 里，卡片后面的下一个小标题原来紧贴着上一张卡（margin-top:0），
+     而其它小标题是各自 .sec 的首元素、靠 .sec{margin-top} 撑开 —— 两种间隙看起来不一致 ✗
+     给「卡片 → 后续标题」补上和 .sec 相同的间距，#sec-summary 里那两条标题就对齐了 ✓ */
+  .card + .sec-title{margin-top:16px}
   .card{background:var(--card);border:1px solid var(--line-soft);border-radius:14px;padding:12px 12px 10px}
   .num{font-family:var(--mono);font-feature-settings:"tnum"}
   .up{color:var(--up)} .down{color:var(--down)} .warn{color:var(--warn)} .mute{color:var(--tx3)}

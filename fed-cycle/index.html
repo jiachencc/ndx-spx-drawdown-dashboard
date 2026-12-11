@@ -343,8 +343,8 @@ $('sec-summary').innerHTML = '<div class="sec-title">历史规律 <span class="m
   + '「中位」是历次的中位数，「最深」是其中最狠的那一次（不是所有周期都会跌到那么深）。'
   + '费半 1994-05 起才有数据，样本少一次。</div></div>';
 
-/* ── 定投对比一次性 ── */
-$('sec-summary').innerHTML += '<div class="sec-title">定投对比一次性 <span class="mute" style="font-weight:400">同窗口：首次加息日 → 加息后 12 个月</span></div>'
+/* ── 定投 vs 一次性 ── */
+$('sec-summary').innerHTML += '<div class="sec-title">定投 vs 一次性 <span class="mute" style="font-weight:400">同窗口：首次加息日 → 加息后 12 个月</span></div>'
   + '<div class="card">'
   + '<div class="mob-only">' + IDX.map(([k, label, color]) => {
       const s = SUMMARY[k];
@@ -770,12 +770,12 @@ $('sec-cycles').innerHTML = CYCLES.slice().reverse().map((c) => {
         + '<div class="s">3个月末 ' + pct(o.x.mo.m3) + '<br>6个月末 ' + pct(o.x.mo.m6) + '</div></div>').join('') + '</div>'
     : '<div class="under">这个周期还没走完，暂时没有"加息后一年"的数据。</div>';
   const dca = a.filter((o) => o.x.dca && o.x.dca.post && o.x.lump && o.x.lump.post);
-  /* 2026-10-17：这块默认折叠。同一结论（定投对比一次性）在 6 张卡里重复 6 次，
-     上方「定投对比一次性」区块已有全局汇总表；摘要行直接给「几赢几输」，展开才看细节。
+  /* 2026-10-17：这块默认折叠。同一结论（定投 vs 一次性）在 6 张卡里重复 6 次，
+     上方「定投 vs 一次性」区块已有全局汇总表；摘要行直接给「几赢几输」，展开才看细节。
      另：差额单位从「个点」改成 pp —— 三格宽度下「定投赢 9.3 个点」会折成「…个 / 点」，数字被劈开。 */
   const dcaWins = dca.filter((o) => o.x.dca.post.xirr > o.x.lump.post.xirr).length;
   const dcaBlk = dca.length
-    ? '<details class="blk-fold"><summary>如果当时按月定投 <em>定投对比一次性 · ' + dcaWins + ' 赢 ' + (dca.length - dcaWins) + ' 输</em></summary>'
+    ? '<details class="blk-fold"><summary>如果当时按月定投 <em>定投 vs 一次性 · ' + dcaWins + ' 赢 ' + (dca.length - dcaWins) + ' 输</em></summary>'
       + '<div class="kvs">' + dca.map((o) => {
           const d = o.x.dca.post.xirr * 100, l = o.x.lump.post.xirr * 100, diff = d - l;
           return '<div class="kv"><div class="t">' + o.label + '</div>'
