@@ -14,7 +14,7 @@ import fs from 'node:fs';
 const S = JSON.parse(fs.readFileSync('fed-data.json', 'utf8'));
 const CYCLES = [
   { id: '1994', name: '1994 预防式加息', first: '1994-02-04', last: '1995-02-01', hikes: 7,  rate: '3.00% → 6.00%', why: '通胀预期抬头，12 个月连加 7 次，被称"债券大屠杀"', tag: '软着陆' },
-  { id: '1999', name: '1999 泡沫前收紧', first: '1999-06-30', last: '2000-05-16', hikes: 6,  rate: '4.75% → 6.50%', why: '经济过热 + 科网狂潮，末次加息后 10 个月泡沫见顶破裂', tag: '泡沫顶' },
+  { id: '1999', name: '1999 泡沫前收紧', first: '1999-06-30', last: '2000-05-16', hikes: 6,  rate: '4.75% → 6.50%', why: '经济过热 + 科网狂潮；2000-03 见顶（早于末次加息约 7 周），随后泡沫破裂', tag: '泡沫顶' },
   { id: '2004', name: '2004 渐进式加息', first: '2004-06-30', last: '2006-06-29', hikes: 17, rate: '1.00% → 5.25%', why: '每次 25bp 的"可预测"加息，历时 2 年，共 17 次', tag: '慢加息' },
   { id: '2015', name: '2015 正常化', first: '2015-12-16', last: '2018-12-19', hikes: 9,  rate: '0.25% → 2.50%', why: '零利率退出，3 年 9 次，末次加息引发 2018 年末急跌', tag: '慢牛' },
   { id: '2022', name: '2022 抗通胀急加', first: '2022-03-16', last: '2023-07-26', hikes: 11, rate: '0.25% → 5.50%', why: '40 年最陡，含 4 次 75bp；末次加息后指数创历史新高', tag: '急加息' },
@@ -131,7 +131,12 @@ for (const c of CYCLES) {
 }
 /* 汇总：三指数在历次加息段里的胜率与中位数 */
 const summary = {};
-const med = (a) => (!a.length ? null : a.length % 2 ? a[(a.length - 1) / 2] : r1((a[a.length / 2 - 1] + a[a.length / 2]) / 2));
+/* ⚠ 2026-12-11：med() 原来**不排序**，靠调用方先排好；而下面 dx / lx（定投与一次性的 XIRR）
+   当初漏了 .sort() → 取到的是「按周期顺序的中间那一项」而不是中位数 ✗
+   实测后果：标普 11.74（应 12.67）、纳指一次性 12.54（应 11.23）、费半一次性 14.78（应 17.93）
+   → 页面「定投年化更高」的结论在费半那行**方向是反的**（真值是定投低 0.19pp）。
+   现在 med() 内部自排序（对已排序的入参幂等），调用方漏排也不会再错 ✓ */
+const med = (a) => { const s = a.slice().sort((p, q) => p - q); return !s.length ? null : s.length % 2 ? s[(s.length - 1) / 2] : r1((s[s.length / 2 - 1] + s[s.length / 2]) / 2); };
 const px = (a) => a.filter((x) => x !== null && x !== undefined);
 for (const [k, label] of KEY) {
   const done = out.filter((r) => !r.ongoing).map((r) => r.idx[k]).filter(Boolean);
@@ -139,8 +144,8 @@ for (const [k, label] of KEY) {
   const dds = done.map((x) => x.dd).sort((a, b) => a - b);
   const m12 = px(done.map((x) => x.mo.m12)).sort((a, b) => a - b);
   /* 定投 vs 一次性：都以「首次加息 → 加息后 12 个月」为窗口，比 XIRR（资金加权年化） */
-  const dx = px(done.map((x) => (x.dca.post ? x.dca.post.xirr : null)));
-  const lx = px(done.map((x) => (x.lump.post ? x.lump.post.xirr : null)));
+  const dx = px(done.map((x) => (x.dca.post ? x.dca.post.xirr : null))).sort((a, b) => a - b);
+  const lx = px(done.map((x) => (x.lump.post ? x.lump.post.xirr : null))).sort((a, b) => a - b);
   const dcaWorst = px(done.map((x) => (x.dca.seg ? x.dca.seg.worst : null))).sort((a, b) => a - b);
   const paired = done.filter((x) => x.dca.post && x.lump.post);
   summary[k] = {

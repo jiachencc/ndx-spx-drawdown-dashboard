@@ -2671,7 +2671,7 @@ const CYCLES = [
   "last": "2000-05-16",
   "hikes": 6,
   "rate": "4.75% → 6.50%",
-  "why": "经济过热 + 科网狂潮，末次加息后 10 个月泡沫见顶破裂",
+  "why": "经济过热 + 科网狂潮；2000-03 见顶（早于末次加息约 7 周），随后泡沫破裂",
   "tag": "泡沫顶",
   "ongoing": false,
   "idx": {
@@ -47875,8 +47875,8 @@ const SUMMARY = {
   "m12Med": 19.54,
   "m12Up": 4,
   "m12N": 5,
-  "dcaXirrMed": 11.74,
-  "lumpXirrMed": 9.64,
+  "dcaXirrMed": 12.67,
+  "lumpXirrMed": 10,
   "dcaWins": 4,
   "pairedN": 5,
   "dcaWorstMed": -6.78
@@ -47894,7 +47894,7 @@ const SUMMARY = {
   "m12Up": 3,
   "m12N": 4,
   "dcaXirrMed": 15.69,
-  "lumpXirrMed": 12.54,
+  "lumpXirrMed": 11.23,
   "dcaWins": 3,
   "pairedN": 4,
   "dcaWorstMed": -11.52
@@ -47912,7 +47912,7 @@ const SUMMARY = {
   "m12Up": 3,
   "m12N": 4,
   "dcaXirrMed": 17.74,
-  "lumpXirrMed": 14.78,
+  "lumpXirrMed": 17.92,
   "dcaWins": 3,
   "pairedN": 4,
   "dcaWorstMed": -16.68

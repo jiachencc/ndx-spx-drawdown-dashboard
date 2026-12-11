@@ -28,20 +28,8 @@
   <div class="sec" id="sec-summary"></div>
 
   <div class="sec">
-    <div class="sec-title">近三次的共性 <span class="mute" style="font-weight:400">2004–06 · 2015–18 · 2022–23，样本只有 3，当参考不当规律</span></div>
-    <div class="card">
-      <!-- 2026-10-17 压缩：原来 6 条 × 3~5 行 ≈ 25 行连续文字，是全页最重的阅读负担。
-           现在每条只留「结论 + 1 个数字」，完整推导放 title（悬停可见）。 -->
-      <div class="glossary">
-        <div><b>期间不亏但颠簸</b><span>8/9 为正，但过程要扛 15~30% 回撤</span></div>
-        <div><b>结束后一年全涨</b><span>9/9 为正；跌得深的弹得更高</span></div>
-        <div><b>头 3 个月分岔</b><span>1/3 概率先探底，确定性在 6~12 月</span></div>
-        <div><b>高点在周期后段</b><span>末次加息落地后常歇一段</span></div>
-        <div><b>回撤位置无规律</b><span>早/中/末段都出现过，回本要 3 个月~1 年</span></div>
-        <div><b>定投赢在过程</b><span>XIRR 高 2~3pp，最深浮亏几乎减半</span></div>
-      </div>
-      <div class="note">样本只有 3 次，统计上是轶事不是定律；三次起点利率都 ≤1%，本次 3.75% 起步——外推要打折。另「结束后 12 个月」看不到更远的尾部：2004 周期一年 +18%，随后 2008 腰斩。</div>
-    </div>
+    <div class="sec-title">近三次的共性 <span class="mute" id="common-sub" style="font-weight:400"></span></div>
+    <div class="card" id="sec-common"></div>
   </div>
 
   <div class="sec">
@@ -95,6 +83,53 @@ const cls = (v) => (v === null || v === undefined ? '' : v > 0 ? 'up' : 'down');
 const mRow = (t, v, c, sub) => '<div class="mrow"><span>' + t + '</span><b class="' + (c || '') + '">' + v + (sub ? '<em>' + sub + '</em>' : '') + '</b></div>';
 const dot = (color) => '<i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:' + color + ';margin-right:5px"></i>';
 const md = (d) => (d ? d.slice(5).replace('-', '.') : '');
+/* 从 "3.75% → 4.00%" 里读出这次加了多少个基点（写死「25bp」在第二次加息后就会变成谎话 ✗） */
+const bpOf = (rate) => { const m = String(rate || '').match(/([\d.]+)%\s*→\s*([\d.]+)%/); return m ? String(Math.round((parseFloat(m[2]) - parseFloat(m[1])) * 100)) : '—'; };
+
+/* ── 近三次已结束周期的派生统计（2026-12-11 加）──
+   ⚠ 原来「近三次的共性」6 条结论与部署参考卡的依据全是写死的，其中 4 条与本页数据不符：
+     「过程要扛 15~30% 回撤」实际 −7.7%~−40.4%、「XIRR 高 2~3pp」实际 +0.4~+18.8pp、
+     「跌得深的弹得更高」三个指数都不成立、「回本要 3 个月~1 年」实际 1~234 个交易日 ✗
+     写死的结论迟早和表打架（本页「少数派」卡 12-11 已按同一思路改过），所以一律现算 ✓
+     （「早/中/末段都出现过」这条复核后**成立**：最大回撤的低点落在早 2 / 中 3 / 末 4 次，
+       注意口径是「最大回撤的低点」而不是「曲线最低点」—— 两者位置常常完全不同） */
+const LAST3 = CYCLES.filter((c) => !c.ongoing).slice(-3);
+const L3 = LAST3.flatMap((c) => IDX.map(([k, label]) => ({ c, k, label, x: c.idx[k] })).filter((o) => o.x));
+const num = (a) => a.filter((v) => v !== null && v !== undefined && isFinite(v));
+const medOf = (a) => { const s = num(a).sort((p, q) => p - q); return !s.length ? null : s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2; };
+const rngOf = (a) => { const s = num(a); return s.length ? [Math.min.apply(null, s), Math.max.apply(null, s)] : [null, null]; };
+const hasMo = (o, f) => o.x.mo[f] !== null && o.x.mo[f] !== undefined && isFinite(o.x.mo[f]);
+const C3 = (() => {
+  const n = L3.length;
+  const m12 = L3.filter((o) => hasMo(o, 'm12')), m3 = L3.filter((o) => hasMo(o, 'm3'));
+  const m6 = L3.filter((o) => hasMo(o, 'm6')), m1 = L3.filter((o) => hasMo(o, 'm1'));
+  /* 「跌得深的弹得更高」成不成立：每个指数里，回撤最深的那次，后一年是否为三次最高 */
+  const deep = IDX.map(([k]) => {
+    const rows = m12.filter((o) => o.k === k); if (rows.length < 2) return null;
+    const deepest = rows.slice().sort((p, q) => p.x.dd - q.x.dd)[0];
+    const top = rows.slice().sort((p, q) => q.x.mo.m12 - p.x.mo.m12)[0];
+    return deepest.c.id === top.c.id;
+  }).filter((v) => v !== null);
+  /* 最深点落在加息段的哪一段（前 1/3 / 中段 / 末 1/3） */
+  const seg = [0, 0, 0];
+  L3.forEach((o) => { if (o.x.days) seg[o.x.ddDays / o.x.days < 1 / 3 ? 0 : o.x.ddDays / o.x.days < 2 / 3 ? 1 : 2]++; });
+  const xd = L3.filter((o) => o.x.dca && o.x.dca.post && o.x.lump && o.x.lump.post).map((o) => (o.x.dca.post.xirr - o.x.lump.post.xirr) * 100);
+  const wr = L3.filter((o) => o.x.dca && o.x.dca.seg && o.x.dd < 0).map((o) => o.x.dca.seg.worst / o.x.dd);
+  return {
+    n, up: L3.filter((o) => o.x.ret > 0).length,
+    dd: rngOf(L3.map((o) => o.x.dd)), ddMed: medOf(L3.map((o) => o.x.dd)),
+    m12n: m12.length, m12Up: m12.filter((o) => o.x.mo.m12 > 0).length,
+    deepN: deep.length, deepOk: deep.filter(Boolean).length,
+    m3n: m3.length, m3Down: m3.filter((o) => o.x.mo.m3 < 0).length,
+    m6n: m6.length, m6Up: m6.filter((o) => o.x.mo.m6 > 0).length,
+    m1n: m1.length, m1Down: m1.filter((o) => o.x.mo.m1 < 0).length,
+    hiLate: L3.filter((o) => o.x.hi && o.x.days && o.x.hi.days / o.x.days >= 2 / 3).length,
+    seg, rec: rngOf(L3.map((o) => o.x.recover)),
+    xd: rngOf(xd), xdN: xd.length, xdWin: xd.filter((v) => v > 0).length,
+    wr: rngOf(wr),
+    maxStart: Math.max.apply(null, LAST3.map((c) => parseFloat(c.rate)).filter((v) => isFinite(v))),
+  };
+})();
 
 /* ── 头部：页脚已有完整的来源与授权说明，这里只留一行 ── */
 /* 页头日期（2026-10-24 修）：原来只印 META.fetchedAt ＝ **日线序列**的末日（见 scripts/fetch.mjs），
@@ -109,7 +144,7 @@ $('head-sub').innerHTML = '数据截至 ' + headD
 
 /* ── 导语：给第一次打开的人 ── */
 $('sec-intro').innerHTML = '<div class="intro">'
-  + '<b>怎么看这一页</b>：先看「当前周期」（本次加息当日三指数的反应）→ 再看「历史规律」→ 最后「周期详情」，每张卡<b>第一句就是结论</b>。'
+  + '<b>怎么看这一页</b>：先看「当前周期」（最新交易日三指数的反应）→ 再看「历史规律」→ 最后「周期详情」，每张卡<b>第一句就是结论</b>。'
   + '<span class="warn">只讲过去发生过什么</span>：加息周期样本只有 4~5 次，背景各不相同，别当预测用。'
   + '</div>';
 
@@ -153,8 +188,10 @@ if (now) {
     return label + ' 中位 ' + pct(s.m12Med) + '（' + s.m12Up + '/' + s.m12N + ' 上涨）';
   }).join(' · ');
   $('sec-now').innerHTML = '<div class="card now">'
-    + '<div class="now-h"><b>2026-09-16 加息 25bp</b><span class="pill hot">进行中 · T+' + tN + (tN === 0 ? '（加息当日）' : '') + '</span>'
-    + '<span class="pill">' + now.rate + '</span><span class="pill">第 1 次</span></div>'
+    /* 2026-12-11：加息日 / 幅度 / 次数原来写死成「2026-09-16 加息 25bp」「第 1 次」——
+       第二次加息一到就全错 ✗ 现在一律从周期数据现算 ✓ */
+    + '<div class="now-h"><b>' + now.first + ' 加息 ' + bpOf(now.rate) + 'bp</b><span class="pill hot">进行中 · T+' + tN + (tN === 0 ? '（加息当日）' : '') + '</span>'
+    + '<span class="pill">' + now.rate + '</span><span class="pill">第 ' + now.hikes + ' 次</span></div>'
     + '<div class="note" style="border:0;padding-top:7px;margin-top:5px">' + now.why
     + '　<span class="mute">涨跌＝最新报价口径</span></div>'
     + '<div class="now-grid">' + cells + '</div>'
@@ -204,11 +241,27 @@ function renderPlan() {
   const level = bands.filter(t => dd <= t + 1e-9).length;
   const conf = [[w.close > w.ma200, "NDX>MA200"], [w.rsi < R.rsiConfirm, "RSI<" + R.rsiConfirm], [d.vix > R.vixConfirm, "VIX>" + R.vixConfirm], [d.pePct < R.peConfirm, "PE分位<" + R.peConfirm]];
   const confN = conf.filter(c => c[0]).length;
+  /* 2026-12-11：**档位前置**（bandReady）必须与主看板同源 —— 本页原来只算档位与确认数，
+     于是主看板判「回撤已到档，确认不足」时，本页却印「已到档 ✓ 执行」✗（两页直接打架）。
+     evaluateDecision 就在 ../data.js 里，直接调用即可保证口径永远一致 ✓
+     前置按档位分：level 2 要 NDX>MA200、level 3 要 VIX>bandVix、level 4 要 ERP>t4Erp。 */
+  const ev = typeof evaluateDecision === "function" ? evaluateDecision(d) : null;
+  const stateTxt = !ev ? "" : !ev.healthy ? "数据未核验，暂停动作结论"
+    : ev.entry === "eligible" ? "回撤档位与确认条件满足"
+    : ev.entry === "unconfirmed" ? "回撤已到档，确认不足"
+    : ev.entry === "observe" ? "关注区，仅观察" : "待机区，未到加仓档位";
+  const preOk = ev ? ev.bandReady : null;
+  const preTxt = level === 2 ? "NDX>MA200（现 " + w.close.toLocaleString("en-US", { maximumFractionDigits: 2 }) + " / " + w.ma200.toLocaleString("en-US", { maximumFractionDigits: 2 }) + "）"
+    : level === 3 ? "VIX>" + R.bandVix + "（现 " + d.vix + "）"
+    : level === 4 ? "ERP>" + R.t4Erp + "（现 " + (ev ? ev.erp.toFixed(2) : "—") + "%）" : "";
   const fmtW = v => (v / 10000).toFixed(1).replace(/\.0$/, "") + "w";
   const mrow = (t, v, cls, sub) => '<div class="mrow"><span>' + t + '</span><b class="' + (cls || "") + '">' + v + (sub ? "<em>" + sub + "</em>" : "") + "</b></div>";
   const accel = PLAN.total * PLAN.accelPct, per = accel / 3;
-  const bandRows = [["−15%（t2）", dd <= bands[1] + 1e-9], ["−25%（t3）", dd <= bands[2] + 1e-9], ["−35%（t4）", dd <= bands[3] + 1e-9]]
-    .map(([lab, hit]) => mrow("档 " + lab, "投 " + fmtW(per), hit ? "up" : "", hit ? "已到档 ✓ 执行" : "未触发")).join("");
+  /* 档位名与主看板「回撤触发矩阵」同名（主看板刻意不写 t1/t2 这套编号 —— 两套编号撞名易误读）；
+     已到档用**红**（本页红＝跌得深＝机会，与主看板「✓ 已触发」同色），不再用绿 ✗ */
+  const hitSub = !ev ? "已到档" : ev.entry === "eligible" ? "已到档 · 前置已满足" : ev.entry === "unconfirmed" ? "已到档 · 确认不足" : "已到档";
+  const bandRows = [["−15% 加仓档", bands[1]], ["−25% 重仓档", bands[2]], ["−35% 历史级档", bands[3]]]
+    .map(([lab, t]) => { const hit = dd <= t + 1e-9; return mrow("档 " + lab, "投 " + fmtW(per), hit ? "down" : "", hit ? hitSub : "未触发"); }).join("");
   /* 2026-12-11：① 只列**当前在持**的 ETF —— 溢价表里的 160644 港美互联网LOF / 513310 中韩半导体ETF华泰
      都已在 10-09 清仓，摆在「加仓先看溢价」里会误导（该标的根本不在仓）✗
      ② 一律「中文名（代码）」—— 裸代码得让人自己查是哪只 ✗（与持仓页同一规则） */
@@ -222,14 +275,17 @@ function renderPlan() {
   const confTxt = conf.filter(c => c[0]).map(c => c[1]).join("、") || "无";
   $("sec-plan").innerHTML = '<div class="sec-title">当前周期部署参考 <span class="mute" style="font-weight:400">按未进场 ' + fmtW(PLAN.total) + ' 设计 · 规则化执行，非投资建议</span></div>'
     + '<div class="card">'
-    + '<div class="mcard-h">市场状态 <span>' + d.date + ' · 档位 ' + level + '/4 · 入场确认 ' + confN + '/4（' + confTxt + '）</span></div>'
+    + '<div class="mcard-h">市场状态 <span>' + d.date + ' · 档位 ' + level + '/4 · 入场确认 ' + confN + '/4（' + confTxt + '，最低需 ' + R.entryMinConfirm + ' 项）</span></div>'
+    + (stateTxt ? '<div class="note" style="border:0;padding-top:6px;margin-top:0">主看板结论：<b>' + stateTxt + '</b></div>' : "")
     + mrow("A · 底仓（时间分散）", fmtW(PLAN.total * PLAN.basePct) + " ＝ " + fmtW(PLAN.total * PLAN.basePct / PLAN.months) + "/月 × " + PLAN.months + " 个月", "", "固定日期机械执行；周期超 30 个月未结束则降速至 1w/月")
     + '<div class="mcard-h" style="margin-top:8px">B · 档位加速 ' + fmtW(accel) + '（挂在主看板回撤档位，每档一份）</div>'
     + bandRows
+    + (preTxt ? mrow("档位前置", preOk ? "已满足" : "未满足", preOk ? "up" : "", preTxt) : "")
     + mrow("C · 预备队", fmtW(PLAN.total * (1 - PLAN.basePct - PLAN.accelPct)), "", "末次加息后头 3 个月回撤 ≥10% → 按月度里程碑分两次打完；周期超长则顺延")
-    + mrow("止盈沿用主看板规则", "YTD ≥" + R.t1Ytd + "% 停大额加仓 · ≥" + R.t2Ytd + "% 兑现 15–20%", "", "本页 T+1/T+2 规则原样适用")
+    + mrow("止盈沿用主看板规则", "YTD ≥" + R.t1Ytd + "% 停大额加仓 · ≥" + R.t2Ytd + "% 兑现 15–20%", "", "主看板 T+1/T+2 规则原样适用")
     + (prem ? '<div class="note">场内加仓先看溢价（净值滞后一天口径）：<b>' + prem + "</b> —— 溢价明显为正时等回落再买，别「赢指数亏溢价」。</div>" : "")
-    + '<div class="note"><b>依据与边界</b>：近三次周期「期间不亏但回撤 −7.7%~−40.4%」「结束后 12 个月 9/9 为正」「头 3 个月 1/3 先探底」→ 底仓保证在场、档位加速覆盖深蹲、预备队留分岔口。样本 3~5；本轮起点利率 3.75% 高于历史三次的 ≤1%，规律外推要打折。</div>'
+    /* 2026-12-11：依据里的三个数原来写死（「期间不亏」其实有 1 次是亏的：费半 2004 −7.13%）✗ 一律现算 ✓ */
+    + '<div class="note"><b>依据与边界</b>：近三次周期「加息期间 ' + C3.up + '/' + C3.n + ' 为正、回撤 ' + pct(C3.dd[0]) + '~' + pct(C3.dd[1]) + '」「结束后 12 个月 ' + C3.m12Up + '/' + C3.m12n + ' 为正」「头 3 个月 ' + C3.m3Down + '/' + C3.m3n + ' 为负」→ 底仓保证在场、档位加速覆盖深蹲、预备队留分岔口。样本 ' + LAST3.length + '~' + CYCLES.filter((c) => !c.ongoing).length + '；本轮起点利率 ' + (now ? String(now.rate).split(' → ')[0] : '—') + ' 高于这三次的 ≤' + C3.maxStart + '%，规律外推要打折。</div>'
     + "</div>";
 }
 renderPlan();
@@ -287,8 +343,39 @@ $('sec-summary').innerHTML = '<div class="sec-title">历史规律 <span class="m
   + '<div class="note"><b>为什么用「年化」比</b>：定投分批进场，直接比总收益对它不公平；年化把每笔钱的时间算进去才可比。'
   + '<br><b>定投的好处不在收益，在过程好受</b>：期间账户最多亏 '
   + IDX.map(([k, label]) => label + ' ' + pct(SUMMARY[k].dcaWorstMed)).join(' / ')
-  + '，一次性买入则要扛指数 ' + IDX.map(([k]) => pct(SUMMARY[k].ddMed)).join(' / ') + ' 的回撤，约一倍。'
-  + '定投年化略高有「初期钱少」的算法效应，看最后一列更有说服力。</div></div>';
+  + '，一次性买入则要扛指数 ' + IDX.map(([k]) => pct(SUMMARY[k].ddMed)).join(' / ') + ' 的回撤，约为定投浮亏的 '
+  /* 2026-12-11：原来写死「约一倍」「定投年化略高」—— 修正中位数口径后费半那行其实是定投**低** 0.19pp ✗
+     （根因：build.mjs 的 dx/lx 漏了 .sort()，见该文件注释），所以倍数与「几个指数定投更高」都现算 ✓ */
+  + (() => {
+      const r = IDX.map(([k]) => { const a = SUMMARY[k].ddMed, b = SUMMARY[k].dcaWorstMed; return a && b ? Math.abs(a / b) : null; }).filter((v) => v !== null);
+      if (!r.length) return '—';
+      const lo = Math.min.apply(null, r), hi = Math.max.apply(null, r);
+      return lo.toFixed(1) + (hi - lo > 0.05 ? '~' + hi.toFixed(1) : '') + ' 倍';
+    })()
+  + '。中位年化里定投更高的有 ' + IDX.filter(([k]) => SUMMARY[k].dcaXirrMed > SUMMARY[k].lumpXirrMed).length + '/' + IDX.length + ' 个指数；'
+  + '差额里有一部分是「初期钱少」的算法效应，看「定投期间最多亏」那项更有说服力。</div></div>';
+
+/* ── 近三次的共性：6 条结论全部现算（口径与推导见上面 C3 的注释）──
+   2026-10-17 的旧版是 6 条写死的短句，注释还写着「完整推导放 title（悬停可见）」——
+   但 HTML 里根本没有 title ✗（推导既不在页面也不在悬停，手机上更看不到）。现在数字全部现算 ✓ */
+const f1 = (v) => (v === null || v === undefined || !isFinite(v) ? '—' : v.toFixed(1));
+$('common-sub').textContent = LAST3.map((c) => c.id + '–' + String(c.last).slice(2, 4)).join(' · ')
+  + '，样本只有 ' + LAST3.length + '，当参考不当规律';
+$('sec-common').innerHTML = '<div class="glossary">'
+  + '<div><b>期间不亏但颠簸</b><span>' + C3.up + '/' + C3.n + ' 为正，过程要扛 ' + pct(C3.dd[0]) + '~' + pct(C3.dd[1]) + ' 回撤（中位 ' + pct(C3.ddMed) + '）</span></div>'
+  + '<div><b>结束后一年全涨</b><span>' + C3.m12Up + '/' + C3.m12n + ' 为正；'
+  + (C3.deepOk ? '期间跌得最深的那次，有 ' + C3.deepOk + '/' + C3.deepN + ' 个指数后一年弹得最高'
+    : '期间跌得最深的那次，后一年并不是弹得最高的（' + C3.deepOk + '/' + C3.deepN + '）') + '</span></div>'
+  + '<div><b>头 3 个月分岔</b><span>3 个月末 ' + C3.m3Down + '/' + C3.m3n + ' 为负，6 个月末 ' + C3.m6Up + '/' + C3.m6n + ' 为正</span></div>'
+  + '<div><b>高点多在后段</b><span>' + C3.hiLate + '/' + C3.n + ' 的高点落在后 1/3；末次加息后首月 ' + C3.m1Down + '/' + C3.m1n + ' 收跌</span></div>'
+  + '<div><b>回撤位置无规律</b><span>最大回撤的低点：前 1/3 ' + C3.seg[0] + ' 次 · 中段 ' + C3.seg[1] + ' 次 · 末段 ' + C3.seg[2] + ' 次；'
+  + (C3.rec[0] === null ? '回到加息前基准的天数暂无数据' : '回到加息前基准要 ' + C3.rec[0] + '~' + C3.rec[1] + ' 个交易日') + '</span></div>'
+  + '<div><b>定投赢在过程</b><span>年化高出 ' + f1(C3.xd[0]) + '~' + f1(C3.xd[1]) + 'pp（' + C3.xdWin + '/' + C3.xdN + ' 次更高）；'
+  + '最深浮亏是一次性买入的 ' + (C3.wr[0] === null ? '—' : (C3.wr[0] * 100).toFixed(0) + '%~' + (C3.wr[1] * 100).toFixed(0) + '%') + '</span></div>'
+  + '</div>'
+  + '<div class="note">样本只有 ' + LAST3.length + ' 次，统计上是轶事不是定律；这 ' + LAST3.length + ' 次起点利率都 ≤' + C3.maxStart + '%，本次 '
+  + (now ? String(now.rate).split(' → ')[0] : '—') + ' 起步——外推要打折。'
+  + '另「结束后 12 个月」看不到更远的尾部：' + LAST3[0].id + ' 周期一年 ' + pct(LAST3[0].idx.spx ? LAST3[0].idx.spx.mo.m12 : null) + '，随后 2008 腰斩。</div>';
 
 /* ── 总览表 ── */
 $('sec-table').innerHTML = '<div class="mob-only">' + CYCLES.map((c) => '<div class="mcard">'
@@ -536,7 +623,15 @@ window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(draw
  *   ① 加息期间涨了还是跌了  ② 期间最深跌多少  ③ 加息之后一年呢
  * 结论句由数据自动生成（不是手写），避免卡片里堆一屏数字却抓不到重点。 */
 function plainLead(c) {
-  if (c.ongoing) return '刚加了第一次（' + c.rate + '），行情还没走出趋势。历史上真正的观察窗口是之后 6~12 个月，见上方「历史规律」。';
+  if (c.ongoing) {
+    /* 2026-12-11：原来写死「刚加了第一次…行情还没走出趋势」—— 现在已走到 T+60、纳指 −10.2%、
+       费半 −17.4%，这句话已经不成立；第二次加息后连「第一次」都是错的 ✗ 改成按数据说话 ✓ */
+    const t = c.idx.ndx ? c.idx.ndx.curve.length - 1 : 0;
+    const a = IDX.map(([k, label]) => ({ label, x: c.idx[k] })).filter((o) => o.x);
+    return '已加息 ' + c.hikes + ' 次（' + c.rate + '），走到 T+' + t + '（≈' + (t / 21).toFixed(1) + ' 个月）'
+      + (a.length ? '：加息以来 ' + a.map((o) => o.label + ' ' + pct(o.x.ret)).join('、') : '')
+      + '。历史上真正的观察窗口是之后 6~12 个月，见上方「历史规律」。';
+  }
   const a = IDX.map(([k, label]) => ({ label, x: c.idx[k] })).filter((o) => o.x);
   if (!a.length) return '这个周期暂时没有可用的指数日线数据。';
   const many = a.length >= 3;
@@ -612,7 +707,7 @@ $('footer').innerHTML = '<b>数据来源</b><br>'
   + '· 基准日＝首次加息日的<b>前一个交易日</b>收盘；加息段＝基准日 → 末次加息日（进行中的周期取最新交易日）<br>'
   + '· 最大回撤为区间内<b>日线收盘</b>口径；盘中口径会更深<br>'
   + '· <b>定投</b>＝从首次加息日起，每月<b>首个交易日</b>投入固定金额；<b>XIRR</b>＝资金加权年化收益率；"定投最深浮亏"＝期间账户浮亏 ÷ 累计投入的最大值<br>'
-  + '· "回到基准"统计到最深点之后，窗口放宽至<b>加息后 12 个月</b>（只看加息段内会把小跌误记成"未回本"）<br>'
+  + '· <b>回到基准</b>＝从最深点起重新站上「加息前一日收盘」所需交易日数，窗口放宽至<b>加息后 12 个月</b>（只看加息段内会把小跌误记成"未回本"）；「近三次的共性」里的回本天数即此口径<br>'
   + '· 纳指100 日线自 1996-06-06 起，故 1994 周期无数据；费半 1990-01～1994-05-03 为恒值占位数据，已剔除，故 1994 周期亦无数据<br>'
   + '· 标普500 数据源目前更新至 ' + META.fetchedAt + '，与纳指/费半的最新日期可能相差 1 个交易日<br>'
   + '· 页面字体与持仓看板共用同一份内嵌 JetBrains Mono（font.css），完全离线可用<br>'

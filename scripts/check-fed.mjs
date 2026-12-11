@@ -32,6 +32,25 @@ else {
   if (!Array.isArray(k.CYCLES) || k.CYCLES.length < 4) bad.push("CYCLES 不是数组或不足 4 个周期");
   else if (!k.CYCLES.every((x) => x && typeof x === "object")) bad.push("CYCLES 里有非对象项");
   if (!k.SUMMARY || typeof k.SUMMARY !== "object") bad.push("缺 SUMMARY");
+  /* ② 派生值复算（2026-12-11 加）：SUMMARY 里的中位数是 build.mjs 算的，此前门禁只查结构 ✗
+     实际踩到：dx / lx（定投与一次性的 XIRR）当初漏了 .sort()，med() 取到的是「按周期顺序的中间项」
+     而不是中位数 → 页面「定投年化更高」的结论在费半那行**方向是反的**，而结构检查全绿 ✓
+     现在把三指数的 6 个中位数就地复算对一遍（r1 / med 与 build.mjs 逐字同口径），不一致就拦。 */
+  else if (Array.isArray(k.CYCLES)) {
+    const r1 = (v) => (v === null || v === undefined || !Number.isFinite(v) ? null : Math.round(v * 100) / 100);
+    const med = (a) => { const s = a.slice().sort((p, q) => p - q); return !s.length ? null : s.length % 2 ? s[(s.length - 1) / 2] : r1((s[s.length / 2 - 1] + s[s.length / 2]) / 2); };
+    for (const key of ["spx", "ndx", "sox"]) {
+      const S = k.SUMMARY[key];
+      if (!S) { bad.push("SUMMARY 缺 " + key); continue; }
+      const done = k.CYCLES.filter((r) => !r.ongoing).map((r) => r.idx && r.idx[key]).filter(Boolean);
+      const dx = done.filter((x) => x.dca && x.dca.post).map((x) => r1(x.dca.post.xirr * 100));
+      const lx = done.filter((x) => x.lump && x.lump.post).map((x) => r1(x.lump.post.xirr * 100));
+      for (const [name, got, want] of [["dcaXirrMed", med(dx), S.dcaXirrMed], ["lumpXirrMed", med(lx), S.lumpXirrMed]]) {
+        const same = got === want || (got !== null && want !== null && Math.abs(got - want) <= 0.005);
+        if (!same) bad.push("SUMMARY." + key + "." + name + " = " + want + "，按 CYCLES 复算应为 " + got + "（build.mjs 的中位数口径与 fed-data.js 不同步）");
+      }
+    }
+  }
 }
 
 if (!existsSync(P_JSON)) console.log("  （fed-data.json 不存在 —— CI 里正常，跳过新鲜度检查）");
