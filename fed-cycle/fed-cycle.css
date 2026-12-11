@@ -52,9 +52,6 @@
     .card{padding:11px 10px 9px}
     .intro{padding:10px}
     .lead{padding:8px 9px}
-    /* 2026-12-11：叠加范围从 3 个加到 5 个 tab 后，「1年」在 390px 下被挤到第二行**独占一个** ✗
-       让标签单独占一行，5 个 tab 正好排满一行 */
-    #span-chips > span.mute{flex-basis:100%}
   }
   /* 320px 这类极窄屏：压缩横条两侧的固定列宽，「当前周期」的数字降一档，
      否则「28,945.06」这种 9 位的等宽数字会把三格撑破（等宽字不会自动换行） */
@@ -106,10 +103,13 @@
   /* 曲线 */
   /* 2026-12-11：原来 `overflow-x:auto` 靠横滑放 7 个视图 chip，而滚动条又被藏掉 → 手机上根本不知道
      右边还有东西 ✗ 改成**换行**（多占一行，但每个 chip 都看得见、点得到）✓ */
-  .chips{display:flex;gap:6px 8px;flex-wrap:wrap;padding:0 2px 10px}
-  /* 手指点按目标：高度提到 36px（原来约 24px，手机上偏小、容易点错） */
-  .chip{flex-shrink:0;display:inline-flex;align-items:center;min-height:36px;font-size:var(--fs-xs);padding:0 14px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--tx2);cursor:pointer;font-family:var(--mono)}
+  .chips{display:flex;gap:5px 6px;flex-wrap:wrap;padding:0 2px 8px}
+  /* 手指点按目标：高度保持 36px（原来约 24px，手机上偏小、容易点错 ✗）。
+     2026-12-11 只收紧**横向**：padding 14→11、字号 xs→xxs —— 5 个叠加范围 tab 在 390px 下
+     与标签排回一行，7 个视图 tab 也从「4+3」变成更均衡的两行 ✓ */
+  .chip{flex-shrink:0;display:inline-flex;align-items:center;min-height:36px;font-size:var(--fs-xxs);padding:0 11px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--tx2);cursor:pointer;font-family:var(--mono)}
   .chip.on{background:var(--blue-bg);color:var(--spx);border-color:rgba(91,163,255,.35);font-weight:600}
+  #span-chips > span.mute{font-size:var(--fs-xxs);align-self:center;white-space:nowrap}
   .chart{margin-top:2px}
   .chart+.chart{border-top:1px dashed var(--line-soft);margin-top:14px;padding-top:12px}
   .chart-h{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:4px}
