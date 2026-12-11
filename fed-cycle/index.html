@@ -199,6 +199,17 @@ if (now) {
     const s = SUMMARY[k];
     return label + ' 中位 ' + pct(s.m12Med) + '（' + s.m12Up + '/' + s.m12N + ' 上涨）';
   }).join(' · ');
+  /* 2026-12-11：补「历史时长分布 + 本轮所处位置」—— 之前「这轮大概还要多久」在页面上没有
+     可核对的数字，只能靠「近三次的共性」间接推 ✗
+     ⚠ 只陈述**已发生的历史分布**与**本轮当前位置**，不给预测（与主看板「只陈述状态」一致）；
+     数字全部现算，不写死「16 个月 / 9 次」这类会随时间过期的结论 ✓ */
+  const DONE = CYCLES.filter((c) => !c.ongoing);
+  const histDays = num(DONE.map((c) => c.idx.spx && c.idx.spx.days)).sort((a, b) => a - b);
+  const histMedDays = medOf(histDays);
+  const histHikes = num(DONE.map((c) => c.hikes)).sort((a, b) => a - b);
+  const hiStarts = DONE.filter((c) => parseFloat(c.rate) >= 3);
+  const p0 = (v) => (v === null || v === undefined || !isFinite(v) ? '—' : Math.round(v * 100) + '%');
+  const toMonths = (d) => (d ? (d / 21).toFixed(1) : '—');   /* 21 个交易日≈1 个自然月，与本页 T+N 的换算口径一致 */
   $('sec-now').innerHTML = '<div class="card now">'
     /* 2026-12-11：加息日 / 幅度 / 次数原来写死成「2026-09-16 加息 25bp」「第 1 次」——
        第二次加息一到就全错 ✗ 现在一律从周期数据现算 ✓ */
@@ -209,6 +220,16 @@ if (now) {
     + '<div class="now-grid">' + cells + '</div>'
     + '<div class="note"><b>历史上首次加息之后 12 个月：</b>' + hist
     + '<br><span class="warn">历史中位数，样本 4~5 次，不是预测</span></div>'
+    + '<div class="note"><b>加息周期时长（已结束 ' + DONE.length + ' 轮）：</b>'
+    + histDays.join(' / ') + ' 个交易日，中位 ' + histMedDays + '（≈' + toMonths(histMedDays) + ' 个月）'
+    + '<br><b>本轮位置：</b>用时约为中位的 ' + p0(tN / histMedDays) + '、最短的 ' + p0(tN / histDays[0]) + '、最长的 ' + p0(tN / histDays[histDays.length - 1])
+    + '；历史加息 ' + histHikes[0] + '~' + histHikes[histHikes.length - 1] + ' 次（中位 ' + medOf(histHikes) + ' 次）'
+    + (hiStarts.length
+      ? '<br>起点 ≥3% 的 ' + hiStarts.length + ' 次先例（' + hiStarts.map((c) => c.id).join('/') + '）分别持续 '
+        + hiStarts.map((c) => toMonths(c.idx.spx ? c.idx.spx.days : null) + ' 个月').join(' / ')
+        + '，样本仅 ' + hiStarts.length + ' 次'
+      : '')
+    + '<br><span class="warn">以上是历史分布，不是本轮会持续多久的预测</span></div>'
     + '</div>';
 
   /* 本次的起点在历史上属于少数派 —— 这个结论完全来自本页的周期表，不是外部说法
