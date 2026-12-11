@@ -170,15 +170,21 @@ if (now) {
   const tN = now.idx.ndx ? now.idx.ndx.curve.length - 1 : 0;
   /* 优先用最新报价：历史接口有一天延迟，报价能补上加息当日的收盘 */
   const cells = IDX.map(([k, label]) => {
-    const q = META.quotes && META.quotes[k];
+    const q = META.quotes && META.quotes[k], x = now.idx[k];
     if (q) return '<div><div class="k-label">' + label + '</div>'
       /* 几乎收平（2026-10-24 加）：与主看板同一条判据 —— |chg| < 0.005 时印「≈0.00%」走中性色，
          不再用绿色 up 表示「等于 0」✗（10-23 的 NDX 实际 −0.004%） */
       + '<div class="k-val ' + (Math.abs(q.chgPct) < 0.005 ? 'mute' : cls(q.chgPct)) + '"'
       + (Math.abs(q.chgPct) < 0.005 ? ' title="当日几乎收平（|涨跌| < 0.005%）；不是没开盘 ✗"' : '')
       + '>' + (Math.abs(q.chgPct) < 0.005 ? '≈0.00%' : pct(q.chgPct, 2)) + '</div>'
-      + '<div class="k-sub">' + q.price.toLocaleString('en-US', { maximumFractionDigits: 2 }) + '</div></div>';
-    const x = now.idx[k];
+      + '<div class="k-sub">' + q.price.toLocaleString('en-US', { maximumFractionDigits: 2 }) + '</div>'
+      /* 2026-12-11：补「加息以来 / 最深」—— 这张卡原来只有**当日**涨跌，而「当前周期」最该先看到的是
+         加息以来累计了多少、期间最深跌过多少（数据里一直有 ret / dd，却只在总览表里出现）✗
+         ⚠ 标签与数值之间固定断行：三格宽度不同，「加息以来 −7.1%」在标普那格放得下、在纳指/费半
+           那格放不下 → 三格的行数不一样、数值上下错位 ✗ */
+      + '<div class="k-sub">加息以来<br><span class="' + cls(x ? x.ret : null) + '">' + (x ? pct(x.ret) : '—') + '</span>'
+      + '<br>最深 <span class="' + cls(x ? x.dd : null) + '">' + (x ? pct(x.dd) : '—') + '</span></div>'
+      + '</div>';
     return '<div><div class="k-label">' + label + '</div>'
       + (x ? '<div class="k-val ' + cls(x.ret) + '">' + pct(x.ret, 2) + '</div><div class="k-sub">' + x.dataTo + ' 收 ' + x.end.c.toLocaleString('en-US') + '</div>'
            : '<div class="k-val mute">—</div><div class="k-sub">暂无数据</div>')
@@ -208,25 +214,34 @@ if (now) {
   const startRate = String(now.rate || '').split(' → ')[0] || '—';
   const loRates = loStart.map((c) => parseFloat(c.rate)).filter((v) => isFinite(v));
   const loRange = loRates.length ? Math.min.apply(null, loRates).toFixed(2) + '%~' + Math.max.apply(null, loRates).toFixed(2) + '%' : '—';
-  const hiCases = hiStart.map((c) => {
-    const a = c.idx.spx, b = c.idx.ndx;
-    return c.id + ' 标普加息段 ' + pct(a ? a.ret : null)
-      + '、纳指后12月 ' + (b && b.mo.m12 !== null && b.mo.m12 !== undefined ? pct(b.mo.m12) : '无数据');
-  }).join('；');
+  /* 2026-12-11：对比列由「标普 加息段 / 纳指 后12月」改为「标普 加息段 / 标普 后12月」——
+     1994 周期纳指无数据，那一格永远是「—」，最关键的「后一年」在 1994 行是空的 ✗
+     换成标普后两次先例都有数：1994 是 −2.1% → +35.7%，1999 是 +8.5% → −12.4%，
+     结论也从「少数派」升级成「两次先例结局并不一致」。
+     另：原来 note 里把表里的数字又用文字复述一遍（同一个数字在一张卡里出现两次）✗ 现在只给结论。 */
+  const spxOf = (c, f) => { const a = c.idx.spx; const v = a ? f(a) : null; return v === null || v === undefined || !isFinite(v) ? null : v; };
+  const segV = hiStart.map((c) => spxOf(c, (a) => a.ret)), m12V = hiStart.map((c) => spxOf(c, (a) => a.mo.m12));
+  const dirOf = (arr) => {
+    const v = arr.filter((x2) => x2 !== null);
+    if (!v.length) return '';
+    const up = v.filter((x2) => x2 > 0).length, dn = v.filter((x2) => x2 < 0).length;
+    return up && dn ? '有涨有跌' : up ? '全涨' : dn ? '全跌' : '持平';
+  };
+  const concl = hiStart.length >= 2 ? '这 ' + hiStart.length + ' 次先例：加息段' + dirOf(segV) + '，后一年' + dirOf(m12V) + ' —— 结局并不一致。' : '';
   $('sec-now').innerHTML += '<div class="card" style="margin-top:10px">'
     + '<div class="now-h"><b>这次的起点，在历史上是少数派</b></div>'
     + '<div class="note" style="border:0;padding-top:6px">'
     + '本次起点 <b>' + startRate + '</b>：历史上只有 ' + hiStart.length + ' 次从 3% 以上起步，其余 ' + loStart.length + ' 次起点在 ' + loRange + '。'
     + '</div><div class="cmp">'
-    + '<div class="h"></div><div class="h" style="color:var(--spx)">标普 加息段</div><div class="h" style="color:var(--ndx)">纳指 后12月</div>'
+    + '<div class="h"></div><div class="h" style="color:var(--spx)">标普 加息段</div><div class="h" style="color:var(--spx)">标普 后12月</div>'
     + hiStart.map((c) => {
-        const a = c.idx.spx, b = c.idx.ndx;
+        const a = c.idx.spx;
+        const r = a ? a.ret : null, m = a && a.mo.m12 !== null && a.mo.m12 !== undefined ? a.mo.m12 : null;
         return '<div class="id">' + c.id + ' · ' + c.rate.split(' → ')[0] + '</div>'
-          + '<div class="v ' + cls(a ? a.ret : null) + '">' + pct(a ? a.ret : null) + '</div>'
-          + '<div class="v ' + cls(b && b.mo.m12 !== null && b.mo.m12 !== undefined ? b.mo.m12 : null) + '">'
-          + (b && b.mo.m12 !== null && b.mo.m12 !== undefined ? pct(b.mo.m12) : '—') + '</div>';
+          + '<div class="v ' + cls(r) + '">' + pct(r) + '</div>'
+          + '<div class="v ' + cls(m) + '">' + pct(m) + '</div>';
       }).join('')
-    + '</div><div class="note">' + (hiCases || '本页没有 3% 以上起步的先例') + '。'
+    + '</div><div class="note">' + (concl || '本页没有 3% 以上起步的先例')
     + '样本仅 ' + hiStart.length + ' 次，不足以推断 2026。<span class="mute">「3% 以上」是本页口径，非公认分类</span></div>'
     + '</div>';
 }
@@ -301,21 +316,26 @@ $('sec-summary').innerHTML = '<div class="sec-title">历史规律 <span class="m
         + mRow('加息期间上涨', s.upCount + '/' + s.n + ' 次')
         + mRow('典型涨跌', pct(s.retMed), cls(s.retMed))
         + mRow('最好 / 最差', pct(s.retMax) + ' / ' + pct(s.retMin))
-        + mRow('期间最多跌', pct(s.ddMed), 'down')
+        + mRow('期间最多跌 · 中位', pct(s.ddMed), 'down')
+        /* 2026-12-11：补「最深一次」（SUMMARY.ddWorst 早就有，页面一直没用）——
+           只给中位数会让人以为「最差也就这样」，而 2022 那次费半是 −40.4% ✗ */
+        + mRow('期间最多跌 · 最深一次', pct(s.ddWorst), 'down')
         + mRow('加息后一年', pct(s.m12Med), cls(s.m12Med), s.m12Up + '/' + s.m12N + ' 上涨')
         + '</div>';
     }).join('') + '</div>'
   + '<div class="desk-only scroll"><table class="tbl">'
-  + '<tr><th>指数</th><th>统计次数</th><th>加息期间上涨</th><th>典型涨跌</th><th>最好~最差</th><th>期间最多跌</th><th>加息后一年</th></tr>'
+  + '<tr><th>指数</th><th>统计次数</th><th>加息期间上涨</th><th>典型涨跌</th><th>最好~最差</th><th>期间最多跌（中位）</th><th>期间最多跌（最深）</th><th>加息后一年</th></tr>'
   + IDX.map(([k, label]) => {
       const s = SUMMARY[k];
       return '<tr><td>' + label + '</td><td>' + s.n + ' 次</td><td>' + s.upCount + '/' + s.n + '</td>'
         + '<td class="' + cls(s.retMed) + '">' + pct(s.retMed) + '</td>'
         + '<td class="mute">' + pct(s.retMin) + ' ~ ' + pct(s.retMax) + '</td>'
         + '<td class="down">' + pct(s.ddMed) + '</td>'
+        + '<td class="down">' + pct(s.ddWorst) + '</td>'
         + '<td class="' + cls(s.m12Med) + '">' + pct(s.m12Med) + ' <span class="mute">(' + s.m12Up + '/' + s.m12N + ')</span></td></tr>';
     }).join('')
-  + '</table></div><div class="note">「期间最多跌」按<b>每日收盘</b>计算，比按月更深，更接近真实持仓的体感。'
+  + '</table></div><div class="note">「期间最多跌」按<b>每日收盘</b>计算，比按月更深，更接近真实持仓的体感；'
+  + '「中位」是历次的中位数，「最深」是其中最狠的那一次（不是所有周期都会跌到那么深）。'
   + '费半 1994-05 起才有数据，样本少一次。</div></div>'
   /* ── 定投 vs 一次性 ── */
   + '<div class="sec-title">定投 vs 一次性 <span class="mute" style="font-weight:400">同窗口：首次加息日 → 加息后 12 个月</span></div>'
@@ -751,6 +771,23 @@ $('sec-cycles').innerHTML = CYCLES.slice().reverse().map((c) => {
       + '最深浮亏：定投 ' + dca.map((o) => pct(o.x.dca.seg.worst)).join(' / ')
       + '；一次性买入则要扛指数 ' + dca.map((o) => pct(o.x.dd)).join(' / ') + '。</div></details>'
     : '';
+  /* 2026-12-11：补「路径细节」—— hi / ddAt / ddDays / recover 四个字段数据里一直有、页面从没用过，
+     于是「高点在周期后段」「回本要多久」这类结论只能写死，读者也无从核对 ✗
+     默认折叠（与定投那块同一套样式），展开才看细节，不撑长卡片 ✓ */
+  const pathBlk = '<details class="blk-fold"><summary>路径细节 <em>最高点 / 最深回撤 / 回到基准</em></summary>'
+    + '<div class="under">'
+    + a.map((o) => {
+        const x = o.x;
+        const hiN = x.hi ? x.hi.days : null;
+        const ddN = (x.ddDays === null || x.ddDays === undefined) ? null : x.ddDays - 1;
+        const rec = (x.recover === null || x.recover === undefined) ? '尚未回到基准' : x.recover + ' 个交易日';
+        /* hiN < 0 ＝ 最高点就是基准日（加息前一日），1994 标普就是这样 */
+        const hiTxt = hiN === null ? '—' : hiN < 0 ? '加息前一日' : 'T+' + hiN + (x.days ? '（占周期 ' + Math.round(hiN / x.days * 100) + '%）' : '');
+        return o.label + '：最高点 ' + hiTxt
+          + ' · 最深回撤 ' + (ddN === null ? '—' : 'T+' + ddN + '（' + x.ddAt + '）')
+          + ' · 回到基准 ' + rec;
+      }).join('<br>')
+    + '<br>T+N 从首次加息日算起；「回到基准」＝从最深点起重新站上<b>加息前一日收盘</b>所需交易日数，窗口放宽到加息后 12 个月。</div></details>';
   return '<div class="cyc-card">'
     + '<div class="cyc-head"><h3>' + c.name + '</h3>'
       + (c.ongoing ? '<span class="pill hot">进行中</span>' : '') + (c.tag ? '<span class="pill">' + c.tag + '</span>' : '') + '</div>'
@@ -761,6 +798,7 @@ $('sec-cycles').innerHTML = CYCLES.slice().reverse().map((c) => {
     + '<div class="blk"><div class="blk-h">加息期间涨跌 <em>从加息前一天算到末次加息</em></div>' + bars
       + (a.length ? '<div class="under">期间最多跌过：' + a.map((o) => o.label + ' ' + pct(o.x.dd)).join('　·　') + '</div>' : '') + '</div>'
     + '<div class="blk"><div class="blk-h">加息结束之后一年 <em>从末次加息那天起算</em></div>' + postBlk + '</div>'
+    + pathBlk
     + dcaBlk
     + '</div>';
 }).join('');
