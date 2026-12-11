@@ -57,7 +57,7 @@
       </div>
       <!-- 图例上移（2026-10-17）：原来在图下去、三张图之后，看第一张时根本不知道哪条线是哪个周期 -->
       <div class="legend" id="legend"></div>
-      <div class="chart-readout" id="chart-hint"></div>
+      <div class="chart-readout" id="chart-hint" style="display:none"></div>
       <div id="charts"></div>
     </div>
   </div>
@@ -558,14 +558,16 @@ function renderCharts() {
     }).join('');
     $('legend').innerHTML = '';
     $('legend').style.display = 'none';   /* 叠加视图的图例已下放到每张图里，这个占位要收起来 */
-    /* 2026-12-11：选「1年」时，1999 那轮加息段只有 222~229 个交易日（不到 252），曲线画不到右边缘 ——
-       不说明的话容易被当成数据缺失 ✗ 只在**真有周期不够长**时才补这句（首月/首季/半年都不触发） */
+    /* 2026-12-11：原来这里常驻一句「拖动曲线 / ←→、Shift / 竖线＝1月/3月/…」——
+       默认读数已直接显示、图上轴下方本来就画着 1月/3月/… 标签，整句是重复占地方 ✗ 删掉。
+       只保留一条**真有情况才出现**的说明：选「1年」时 1994/1999 的加息段不到 252 个交易日，
+       曲线画不到右边缘，不说明会被当成数据缺失 ✓ */
     const shortNames = allSpan
       ? [...new Set(done.filter((c) => IDX.some(([k]) => c.idx[k] && c.idx[k].curve.length - 1 < allSpan)).map((c) => c.id))]
       : [];
-    $('chart-hint').textContent = '拖动曲线（或聚焦后按 ←/→，Shift 一次 5 格），读同一时点各周期的涨跌 · 竖线＝'
-      + T0_MARKS(Math.max.apply(null, IDX.map(([k]) => xMaxOf(k)))).map((m) => m[1]).join('/')
-      + (shortNames.length ? ' · ' + shortNames.join('/') + ' 的加息段不足 ' + allSpan + ' 个交易日，只画到自己的末次加息日' : '');
+    const hint = $('chart-hint');
+    hint.textContent = shortNames.length ? shortNames.join('/') + ' 的加息段不足 ' + allSpan + ' 个交易日，只画到自己的末次加息日' : '';
+    hint.style.display = shortNames.length ? '' : 'none';
     $$('.cbox').forEach((el) => {
       const k = el.dataset.idx;
       const series = allSeriesOf(k);
@@ -584,7 +586,8 @@ function renderCharts() {
     box.innerHTML = '<div class="chart"><div class="chart-h"><b>' + c.name + '</b><span>' + c.first + (c.last ? ' → ' + c.last : ' → 进行中') + ' · 全程＝加息期间＋结束后 12 个月</span></div><div class="cbox" data-cyc="' + c.id + '" tabindex="0"></div><div class="chart-readout"></div></div>';
     $('legend').style.display = '';
     $('legend').innerHTML = IDX.map(([k, label, color]) => { const x = c.idx[k]; return x ? '<span><i style="border-color:' + color + '"></i>' + label + ' 加息期间 ' + pct(x.ret) + '</span>' : '<span class="mute">' + label + ' 无数据</span>'; }).join('');
-    $('chart-hint').textContent = '拖动曲线（或聚焦后按 ←/→，Shift 一次 5 格）· 分界线左＝加息期间，右＝结束后（1/3/6/9/12 月自动吸附）';
+    $('chart-hint').textContent = '';       /* 清掉上一个视图留下的文字，免得隐藏里还存着旧说明 */
+    $('chart-hint').style.display = 'none';   /* 单周期视图没有「横轴范围」档位，这条说明用不上 */
     const el = $('charts').querySelector('.cbox');
     const m0 = raw[0].marks && Object.keys(raw[0].marks).length ? raw[0] : null;
     el._draw = { cyc: c.id, title: c.name, yMin, yMax, xMax,

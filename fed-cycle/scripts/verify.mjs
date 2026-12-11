@@ -72,7 +72,8 @@ console.log('\n=== 检查 ===');
 const allHtml = Object.values(byId).map((e) => e._h).join('') + allBoxes.map((b) => b._h).join('');
 console.log('  「—」以外的占位符: ' + (/undefined|NaN|\[object/.test(allHtml) ? '✗ 有' : '✓ 无'));
 /* sec-plan 不列：本沙箱**不加载 ../data.js**（部署参考卡依赖它），那一格在这里恒为空 ✗ 是预期 */
-console.log('  各分区是否都有内容: ' + ['head-sub', 'sec-now', 'sec-summary', 'sec-common', 'sec-table', 'sec-cycles', 'footer', 'chart-hint'].map((k) => k + (byId[k] && byId[k]._h ? '✓' : (byId[k] && byId[k].textContent ? '✓' : '✗'))).join(' '));
+/* chart-hint / span-chips 不列：前者默认隐藏、只有选「1年」才显示；后者是静态 HTML，沙箱里没有对应节点 */
+console.log('  各分区是否都有内容: ' + ['head-sub', 'sec-now', 'sec-summary', 'sec-common', 'sec-table', 'sec-cycles', 'footer', 'view-chips'].map((k) => k + (byId[k] && byId[k]._h ? '✓' : (byId[k] && byId[k].textContent ? '✓' : '✗'))).join(' '));
 console.log('  图表数: ' + allBoxes.length + '（全部叠加模式＝3 个指数）');
 
 /* ── 数据新鲜度（2026-09-27 加）──
