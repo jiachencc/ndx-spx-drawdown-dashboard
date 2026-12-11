@@ -52,6 +52,7 @@
       </div>
       <!-- 图例上移（2026-10-17）：原来在图下去、三张图之后，看第一张时根本不知道哪条线是哪个周期 -->
       <div class="legend" id="legend"></div>
+      <div class="chart-readout" id="chart-hint"></div>
       <div id="charts"></div>
     </div>
   </div>
@@ -429,10 +430,15 @@ function chartBox(el, seriesList, yMin, yMax, xMax, opts) {
   const rowsRight = [mL + 35, mL - 2];   /* 每行最右占位：row0 顶开 T+0 文字（至 mL+32），row1 可从轴起 */
   const place = (n, lab) => {
     const x = px(n), half = wLab(lab) / 2;
+    /* 2026-12-11：标签一律居中时，贴右边缘那条（「36月」）会被画布切掉一半 ✗
+       放不下就改成右对齐贴边；占位按文字实际占的区间记 */
+    const end = x + half > W - mR + 1;
+    const xx = end ? Math.min(x, W - mR) : x;
+    const left = end ? xx - half * 2 : xx - half;
     for (let r = 0; r < 2; r++) {
-      if (x - half >= rowsRight[r]) {
-        rowsRight[r] = x + half;
-        svg += '<text x="' + x.toFixed(1) + '" y="' + (H - 5 - r * 13) + '" text-anchor="middle" fill="var(--tx3)" style="font:12px var(--mono)">' + lab + '</text>';
+      if (left >= rowsRight[r]) {
+        rowsRight[r] = left + half * 2;
+        svg += '<text x="' + xx.toFixed(1) + '" y="' + (H - 5 - r * 13) + '" text-anchor="' + (end ? 'end' : 'middle') + '" fill="var(--tx3)" style="font:12px var(--mono)">' + lab + '</text>';
         return;
       }
     }
@@ -484,9 +490,17 @@ function allSeriesOf(k) {
   const done = CYCLES.filter((c) => !c.ongoing), live = CYCLES.filter((c) => c.ongoing);
   return [
     ...done.map((c, i) => { const x = c.idx[k]; return x ? { pts: x.curve, color: PALETTE[i % PALETTE.length], alpha: .85, label: c.id } : null; }),
-    ...live.map((c, i) => { const x = c.idx[k]; return x ? { pts: x.curve, color: PALETTE[(done.length + i) % PALETTE.length], alpha: .95, dash: true, label: c.id + "（进行中）" } : null; }),
+    ...live.map((c, i) => { const x = c.idx[k]; return x ? { pts: x.curve, color: PALETTE[(done.length + i) % PALETTE.length], alpha: .95, dash: true, label: c.id + "（进行中）", end: x.dataTo } : null; }),
   ].filter(Boolean);
 }
+/* 单周期视图的全程序列：加息期间（T+0 起）＋ 结束后 12 个月。
+   ⚠ 2026-12-11 修两处错位：
+   ① post 点的 n 原来写成 curve.length + p.n —— 比「数组下标」大 1（curve 末点 n＝length−1，
+      post[1] 本该接在 n＝length）→ 折线在末次加息日与次日之间**空一格**，而且读数圆点按数组下标
+      取点、折线按 n 画，结束后那一整段两者差 1 个交易日 ✗
+   ② xMax 原来取末点的 n（同样大 1）→ 拖到最右端那一格**没有任何数据**，读数直接全空 ✗
+   现在 n 与数组下标严格一致（marks 本来就是 curve.length − 1 + i，与 post[i] 天然对齐 ✓） */
+const cycPts = (x) => x.curve.concat((x.post || []).slice(1).map((p) => ({ n: x.curve.length - 1 + p.n, v: p.v, d: p.d })));
 function renderCharts() {
   const done = CYCLES.filter((c) => !c.ongoing);
   const box = $('charts');
@@ -495,61 +509,91 @@ function renderCharts() {
   if (view === 'all') {
     /* 每个指数一张图，叠加历次周期 —— 看"同一个指数在历次加息中的路径差异"。
        2026（进行中）也叠进来，用虚线区分（见 allSeriesOf）。 */
-    const fullMax = Math.max.apply(null, done.map((c) => Math.max.apply(null, IDX.map(([k]) => (c.idx[k] ? c.idx[k].curve.length : 0)))));
-    const xMax = allSpan ? Math.min(allSpan, fullMax) : fullMax;
+    /* 2026-12-11：xMax 改为**按指数各算**（原来两个错）：
+       ① 原来取 curve.length（比最大 n 大 1）→ 最右一格没有数据、读数全空 ✗
+       ② 原来取三个指数的最大值 → 标普那张图里，标普 2015 只到 T+757，最右一格（T+758）
+          仍然是空的，拖到最右只剩一句「—（止于 T+757）」✗
+       现在每张图的右边缘正好落在**它自己**最后一个数据点上 ✓ */
+    const fullMaxOf = (k) => Math.max.apply(null, done.map((c) => (c.idx[k] ? c.idx[k].curve.length - 1 : 0)));
+    const xMaxOf = (k) => (allSpan ? Math.min(allSpan, fullMaxOf(k)) : fullMaxOf(k));
     /* y 轴按**当前横轴范围**取值域（2026-10-17）：首月档下若仍用全程的 ±50%，波动会被压成一条细带 */
-    const yRangeOf = (series) => {
+    const yRangeOf = (series, xMax) => {
       const vs = series.flatMap((s) => s.pts.filter((p) => p.n <= xMax).map((p) => p.v)).concat([0]);
       return [Math.floor(Math.min.apply(null, vs) / 10) * 10, Math.ceil(Math.max.apply(null, vs) / 10) * 10];
     };
+    /* 2026-12-11：图例改为**每张图各一份** —— 原来全页共用标普那份 6 项，而纳指/费半图上其实只有
+       5 条线（1994 周期这两个指数无数据），图例与图对不上 ✗ */
+    const legendOf = (series) => series.map((s) => '<span><i style="border-color:' + s.color + '"></i>' + s.label + (s.end ? ' · 至 ' + md(s.end) : '') + '</span>').join('')
+      + '<span class="mute">虚线＝进行中</span>';
     box.innerHTML = IDX.map(([k, label, color]) => {
       const series = allSeriesOf(k);
       return '<div class="chart"><div class="chart-h"><b style="color:' + color + '">' + label + '</b><span>' + series.length + ' 个周期叠加</span></div>'
-        + '<div class="cbox" data-idx="' + k + '"></div><div class="chart-readout">拖动曲线，读同一时点各周期的涨跌 · 竖线＝1/3/6/9/12 月</div></div>';
+        + '<div class="legend">' + legendOf(series) + '</div>'
+        + '<div class="cbox" data-idx="' + k + '" tabindex="0"></div><div class="chart-readout"></div></div>';
     }).join('');
-    $('legend').innerHTML = allSeriesOf(IDX[0][0]).map((s) => '<span><i style="border-color:' + s.color + '"></i>' + s.label + '</span>').join('')
-      + '<span class="mute">虚线＝进行中</span>';
+    $('legend').innerHTML = '';
+    $('legend').style.display = 'none';   /* 叠加视图的图例已下放到每张图里，这个占位要收起来 */
+    $('chart-hint').textContent = '拖动曲线（或聚焦后按 ←/→，Shift 一次 5 格），读同一时点各周期的涨跌 · 竖线＝'
+      + T0_MARKS(Math.max.apply(null, IDX.map(([k]) => xMaxOf(k)))).map((m) => m[1]).join('/');
     $$('.cbox').forEach((el) => {
       const k = el.dataset.idx;
       const series = allSeriesOf(k);
-      const [yMin, yMax] = yRangeOf(series);
-      el._draw = { k, yMin, yMax, xMax };
+      const xMax = xMaxOf(k);
+      const [yMin, yMax] = yRangeOf(series, xMax);
+      el._draw = { k, title: IDX.find((r) => r[0] === k)[1], yMin, yMax, xMax };
     });
   } else {
     const c = CYCLES.find((x) => x.id === view);
     const raw = IDX.map(([k]) => c.idx[k]).filter(Boolean);
-    /* 全程序列：加息期间（T+0 起）＋ 结束后 12 个月（post 接在末次加息日之后） */
-    const all = raw.map((x) => ({ pts: x.curve.concat((x.post || []).slice(1).map((p) => ({ n: x.curve.length + p.n, v: p.v, d: p.d }))) }));
-    const xMax = Math.max.apply(null, all.map((s) => s.pts[s.pts.length - 1].n));
+    /* 全程序列：加息期间（T+0 起）＋ 结束后 12 个月（post 接在末次加息日之后，见 cycPts） */
+    const all = raw.map((x) => ({ pts: cycPts(x) }));
+    const xMax = Math.max.apply(null, all.map((s) => s.pts.length - 1));
     const vs = all.flatMap((s) => s.pts.map((p) => p.v)).concat([0]);
     const yMin = Math.floor(Math.min.apply(null, vs) / 10) * 10, yMax = Math.ceil(Math.max.apply(null, vs) / 10) * 10;
-    box.innerHTML = '<div class="chart"><div class="chart-h"><b>' + c.name + '</b><span>' + c.first + (c.last ? ' → ' + c.last : ' → 进行中') + ' · 全程＝加息期间＋结束后 12 个月</span></div><div class="cbox" data-cyc="' + c.id + '"></div><div class="chart-readout">拖动曲线 · 分界线左＝加息期间，右＝结束后（1/3/6/9/12 月自动吸附）</div></div>';
+    box.innerHTML = '<div class="chart"><div class="chart-h"><b>' + c.name + '</b><span>' + c.first + (c.last ? ' → ' + c.last : ' → 进行中') + ' · 全程＝加息期间＋结束后 12 个月</span></div><div class="cbox" data-cyc="' + c.id + '" tabindex="0"></div><div class="chart-readout"></div></div>';
+    $('legend').style.display = '';
     $('legend').innerHTML = IDX.map(([k, label, color]) => { const x = c.idx[k]; return x ? '<span><i style="border-color:' + color + '"></i>' + label + ' 加息期间 ' + pct(x.ret) + '</span>' : '<span class="mute">' + label + ' 无数据</span>'; }).join('');
+    $('chart-hint').textContent = '拖动曲线（或聚焦后按 ←/→，Shift 一次 5 格）· 分界线左＝加息期间，右＝结束后（1/3/6/9/12 月自动吸附）';
     const el = $('charts').querySelector('.cbox');
     const m0 = raw[0].marks && Object.keys(raw[0].marks).length ? raw[0] : null;
-    el._draw = { cyc: c.id, yMin, yMax, xMax,
+    el._draw = { cyc: c.id, title: c.name, yMin, yMax, xMax,
       marks: m0 ? Object.entries(m0.marks).map(([m, i]) => [m0.curve.length - 1 + i, m + "月"]) : null,
       split: m0 ? m0.curve.length - 1 : null };
   }
   drawCharts();
 }
 function drawCharts() {
-  const done = CYCLES.filter((c) => !c.ongoing);
   $$('.cbox').forEach((el) => {
     const d = el._draw; if (!d) return;
     if (d.k) {
       const series = allSeriesOf(d.k);
-      el.innerHTML = chartBox(el, series, d.yMin, d.yMax, d.xMax, { xStep: 120, title: d.k });
+      el.innerHTML = chartBox(el, series, d.yMin, d.yMax, d.xMax, { xStep: 120, title: d.title });
       el._labels = series; el._mode = "all";
     } else {
       const c = CYCLES.find((x) => x.id === d.cyc);
       const series = IDX.map(([k, label, color]) => {
         const x = c.idx[k]; if (!x) return null;
-        return { pts: x.curve.concat((x.post || []).slice(1).map((p) => ({ n: x.curve.length + p.n, v: p.v, d: p.d }))), color, strong: true, label };
+        return { pts: cycPts(x), color, strong: true, label };
       }).filter(Boolean);
-      el.innerHTML = chartBox(el, series, d.yMin, d.yMax, d.xMax, { xStep: Math.max(20, Math.round(d.xMax / 6)), title: c.name, marks: d.marks, split: d.split });
+      el.innerHTML = chartBox(el, series, d.yMin, d.yMax, d.xMax, { xStep: Math.max(20, Math.round(d.xMax / 6)), title: d.title, marks: d.marks, split: d.split });
       el._labels = series; el._mode = "cyc"; el._marks = d.marks; el._split = d.split;
     }
+  });
+  /* 2026-12-11：画完就把读数停在**进行中周期的最新一根**（没有进行中周期时停在末端）——
+     原来初始只有一句提示文字，不碰屏幕就什么都读不到 ✗（违反「信息不依赖悬停/拖动」），
+     而停在最右端（T+758）时 2026 早已没数据、默认读数里根本看不到它 ✓ */
+  $$('.cbox').forEach((el) => {
+    if (!el._geo || !el._labels) return;
+    const live = el._labels.filter((s) => s.dash && s.pts.length).map((s) => s.pts[s.pts.length - 1].n);
+    let n0;
+    if (live.length) n0 = Math.max.apply(null, live);   /* 叠加视图：停在进行中周期的最新一根 */
+    else {                                              /* 单周期视图：停在三条序列**都有数据**的最后一格 */
+      n0 = el._geo.xMax;
+      while (n0 > 0 && !el._labels.every((s) => s.pts[n0])) n0--;
+    }
+    /* 不吸附：T+60 距「3月」里程碑(63) 只有 3 格，一吸附默认读数就跳到 T+63，
+       进行中的 2026 反而显示成「—（止于 T+60）」✗ */
+    paintReadout(el, Math.min(el._geo.xMax, n0), false);
   });
 }
 $('view-chips').innerHTML = '<button class="chip on" data-v="all">全部叠加</button>' + CYCLES.map((c) => '<button class="chip" data-v="' + c.id + '">' + c.id + (c.ongoing ? '（进行中）' : '') + '</button>').join('');
@@ -568,13 +612,51 @@ $('span-chips').addEventListener('click', (e) => {
   renderCharts();
 });
 renderCharts();
-/* 十字线读数：拖动/移动按最近交易日取值，里程碑 ≤4 个交易日内自动吸附。
-   单周期视图分两段表述：分界线左＝加息期间（T+N），右＝结束后（N 交易日 / 吸附到整月）。 */
+/* 十字线读数：按最近交易日取值，里程碑 ≤4 个交易日内自动吸附。
+   单周期视图分两段表述：分界线左＝加息期间（T+N），右＝结束后（N 交易日 / 吸附到整月）。
+   2026-12-11 拆成 paintReadout(el, n)：拖动、键盘、画完后的默认读数都走同一套，
+   免得三处各写一遍又对不上 ✓ */
+function paintReadout(el, n, snap) {
+  const g = el._geo; if (!g || !el._labels) return;
+  const ro = el.parentElement ? el.parentElement.querySelector(".chart-readout") : null;
+  const marks = el._marks || T0_MARKS(g.xMax);
+  const snapOn = snap !== false;
+  /* 2026-10-17 修（用户反馈「2026 最后一个点选不中，只到 10.15」）：
+     根因不是命中范围，而是**里程碑吸附** —— 最后一格 n=xMax 距「1月」里程碑(21) 只有 1 个交易日，
+     落在 ±4 吸附窗里就被吸回 21，读数永远显示倒数第二根的日期。末点不参与吸附。 */
+  const ms = (snapOn && n < g.xMax) ? marks.find(([m]) => Math.abs(m - n) <= 4) : null;
+  let t = n, head;
+  if (el._mode === "cyc" && el._split !== null && el._split !== undefined) {
+    if (ms) { t = ms[0]; head = "<b>结束后 " + ms[1] + "</b>"; }
+    else if (snapOn && Math.abs(n - el._split) <= 4) { t = el._split; head = "<b>末次加息日</b>"; }
+    else if (n <= el._split) head = "加息期间 <b>T+" + n + "</b>（≈" + (n / 21).toFixed(1) + " 个月）";
+    else head = "<b>结束后 T+" + (n - el._split) + "</b>（≈" + ((n - el._split) / 21).toFixed(1) + " 个月）";
+  } else if (ms) { t = ms[0]; head = "<b>T+" + t + "</b>（" + ms[1] + "）"; }
+  else head = "<b>T+" + n + "</b>（≈" + (n / 21).toFixed(1) + " 个月）";
+  el._n = t;   /* 键盘 ←/→ 从当前读数接着走 */
+  const x = g.mL + t / g.xMax * (g.W - g.mL - g.mR);
+  const line = el.querySelector(".xh");
+  if (line) { line.style.display = ""; line.setAttribute("x1", x.toFixed(1)); line.setAttribute("x2", x.toFixed(1)); }
+  const parts = el._labels.map((s, i) => {
+    const p = s.pts[t], dot = el.querySelector('.xhd[data-i="' + i + '"]');
+    if (dot) {
+      if (p) { dot.style.display = ""; dot.setAttribute("cx", x.toFixed(1)); dot.setAttribute("cy", (g.mT + (g.yMax - p.v) / ((g.yMax - g.yMin) || 1) * (g.H - g.mT - g.mB)).toFixed(1)); }
+      else dot.style.display = "none";
+    }
+    if (p) return '<b style="color:' + s.color + '">' + s.label + "</b> " + pct(p.v);
+    /* 2026-12-11：该时点这条序列没有数据。原来整行消失 —— 读者会以为漏了指标 ✗
+       末端只差几天的（例：2026 费半数据到 T+59，而标普/纳指到 T+60）如实写「—（止于 T+59）」；
+       序列早就走完的（全程视图里拖到 T+700，2026 只有 61 根）仍然不占位 ✓ */
+    const lastN = s.pts.length ? s.pts[s.pts.length - 1].n : -1;
+    return (lastN >= 0 && t - lastN <= 5) ? '<b style="color:' + s.color + '">' + s.label + "</b> —（止于 T+" + lastN + "）" : null;
+  }).filter(Boolean);
+  const date = el._mode === "cyc" && el._labels[0] && el._labels[0].pts[t] ? " · " + el._labels[0].pts[t].d.slice(5).replace("-", ".") : "";
+  if (ro) ro.innerHTML = head + date + (parts.length ? "　" + parts.join(" · ") : "");
+}
 function chartScrub(e) {
   const el = e.target.closest ? e.target.closest(".cbox") : null;
   if (!el || !el._geo || !el._labels) return;
-  const g = el._geo, ro = el.parentElement.querySelector(".chart-readout");
-  const rect = el.getBoundingClientRect();
+  const g = el._geo, rect = el.getBoundingClientRect();
   /* 2026-10-17 修（用户反馈「2026 最后一个点选不中，读数停在 10.15」）：
      ① 原来直接拿 layout 宽度 g.W 换算，但 getBoundingClientRect 是**视觉坐标** ——
         页面一旦缩放（手机双指/系统字号），两者不等，越靠右偏得越多；改用 rect.width 归一化。
@@ -584,36 +666,21 @@ function chartScrub(e) {
   const xIn = (e.clientX - rect.left) / scale;
   let n = Math.round((xIn - g.mL) / ((g.W - g.mL - g.mR) || 1) * g.xMax);
   if (xIn >= g.W - g.mR - 10) n = g.xMax;
-  n = Math.max(0, Math.min(g.xMax, n));
-  const marks = el._marks || T0_MARKS(g.xMax);
-  /* 2026-10-17 修（用户反馈「2026 最后一个点选不中，只到 10.15」）：
-     根因不是命中范围，而是**里程碑吸附** —— 最后一格 n=xMax(22) 距「1月」里程碑(21) 只有 1 个交易日，
-     落在 ±4 吸附窗里就被吸回 21，读数永远显示倒数第二根的日期。末点不参与吸附。 */
-  const ms = n >= g.xMax ? null : marks.find(([m]) => Math.abs(m - n) <= 4);
-  let t = n, head;
-  if (el._mode === "cyc" && el._split !== null && el._split !== undefined) {
-    if (ms) { t = ms[0]; head = "<b>结束后 " + ms[1] + "</b>"; }
-    else if (Math.abs(n - el._split) <= 4) { t = el._split; head = "<b>末次加息日</b>"; }
-    else if (n <= el._split) head = "加息期间 <b>T+" + n + "</b>（≈" + (n / 21).toFixed(1) + " 个月）";
-    else head = "<b>结束后 T+" + (n - el._split) + "</b>（≈" + ((n - el._split) / 21).toFixed(1) + " 个月）";
-  } else if (ms) { t = ms[0]; head = "<b>T+" + t + "</b>（" + ms[1] + "）"; }
-  else head = "<b>T+" + n + "</b>（≈" + (n / 21).toFixed(1) + " 个月）";
-  const x = g.mL + t / g.xMax * (g.W - g.mL - g.mR);
-  const line = el.querySelector(".xh");
-  if (line) { line.style.display = ""; line.setAttribute("x1", x.toFixed(1)); line.setAttribute("x2", x.toFixed(1)); }
-  const parts = el._labels.map((s) => {
-    const p = s.pts[t], dot = el.querySelector('.xhd[data-i="' + el._labels.indexOf(s) + '"]');
-    if (dot) {
-      if (p) { dot.style.display = ""; dot.setAttribute("cx", x.toFixed(1)); dot.setAttribute("cy", (g.mT + (g.yMax - p.v) / ((g.yMax - g.yMin) || 1) * (g.H - g.mT - g.mB)).toFixed(1)); }
-      else dot.style.display = "none";
-    }
-    return p ? '<b style="color:' + s.color + '">' + s.label + "</b> " + pct(p.v) : null;
-  }).filter(Boolean);
-  const date = el._mode === "cyc" && el._labels[0] && el._labels[0].pts[t] ? " · " + el._labels[0].pts[t].d.slice(5).replace("-", ".") : "";
-  if (ro) ro.innerHTML = head + date + (parts.length ? "　" + parts.join(" · ") : "");
+  paintReadout(el, Math.max(0, Math.min(g.xMax, n)));
 }
 $("charts").addEventListener("pointerdown", chartScrub);
 $("charts").addEventListener("pointermove", chartScrub);
+/* 键盘 ←/→（2026-12-11 加）：图表此前只能靠指针拖动，键盘用户完全读不到数 ✗
+   Shift 一次走 5 格；键盘走格**不吸附**里程碑，否则 ←/→ 会在竖线附近粘住 */
+$("charts").addEventListener("keydown", (e) => {
+  if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+  const el = e.target.closest ? e.target.closest(".cbox") : null;
+  if (!el || !el._geo) return;
+  e.preventDefault();
+  const step = e.shiftKey ? 5 : 1;
+  const cur = el._n === undefined ? el._geo.xMax : el._n;
+  paintReadout(el, Math.max(0, Math.min(el._geo.xMax, cur + (e.key === "ArrowLeft" ? -step : step))), false);
+});
 /* 宽度变化后重绘（图表按像素绘制，不能用 CSS 缩放） */
 let rt = null;
 window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(drawCharts, 150); });

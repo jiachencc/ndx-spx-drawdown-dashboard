@@ -101,8 +101,9 @@
   .scroll::-webkit-scrollbar{display:none}
 
   /* 曲线 */
-  .chips{display:flex;gap:8px;overflow-x:auto;padding:0 2px 10px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-  .chips::-webkit-scrollbar{display:none}
+  /* 2026-12-11：原来 `overflow-x:auto` 靠横滑放 7 个视图 chip，而滚动条又被藏掉 → 手机上根本不知道
+     右边还有东西 ✗ 改成**换行**（多占一行，但每个 chip 都看得见、点得到）✓ */
+  .chips{display:flex;gap:6px 8px;flex-wrap:wrap;padding:0 2px 10px}
   /* 手指点按目标：高度提到 36px（原来约 24px，手机上偏小、容易点错） */
   .chip{flex-shrink:0;display:inline-flex;align-items:center;min-height:36px;font-size:var(--fs-xs);padding:0 14px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--tx2);cursor:pointer;font-family:var(--mono)}
   .chip.on{background:var(--blue-bg);color:var(--spx);border-color:rgba(91,163,255,.35);font-weight:600}
@@ -111,8 +112,11 @@
   .chart-h{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:4px}
   .chart-h b{font-size:var(--fs-sm)}
   .chart-h span{font-size:var(--fs-xxs);color:var(--tx3);font-family:var(--mono);letter-spacing:.3px}
-  /* 图表交互：touch-action:none 让横向拖动归图表（不触发页面滚动），读数条常驻占位防跳动 */
-  .cbox{touch-action:none;cursor:crosshair}
+  /* 图表交互（2026-12-11 改）：原来 touch-action:none 把**纵向**滚动也一起吞掉 —— 三张图在手机上
+     约 640px 高，手指落在图上就滚不动页 ✗ 现在 pan-y：横向拖动仍归图表（浏览器会在纵向手势时
+     发 pointercancel，读数停在原处即可），纵向照常滚页 ✓ */
+  .cbox{touch-action:pan-y;cursor:crosshair}
+  .cbox:focus-visible{outline:1px solid var(--line);outline-offset:2px;border-radius:6px}
   .chart-readout{font-size:var(--fs-xxs);color:var(--tx3);font-family:var(--mono);font-feature-settings:"tnum";text-align:center;min-height:18px;margin-top:4px;line-height:1.55}
   .chart-readout b{color:var(--tx2);font-weight:600}
   svg{display:block;width:100%;height:auto}

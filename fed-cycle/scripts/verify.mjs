@@ -8,7 +8,10 @@ const pageJs = html.match(/<script>([\s\S]*?)<\/script>\s*<\/body>/)[1];
 const mk = () => {
   const e = { style: {}, dataset: {}, children: [], textContent: '', _h: '', clientWidth: 360,
     classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
-    addEventListener() {}, setAttribute() {}, getAttribute() { return null; } };
+    addEventListener() {}, setAttribute() {}, getAttribute() { return null; },
+    /* 2026-12-11：页面现在**加载时**就会调 paintReadout（默认读数），它会 querySelector('.xh') /
+       取 parentElement —— 桩里没有这两个就当场抛错 ✗ 补上（返回 null 即「没找到」，页面本来就容错） */
+    querySelector() { return null; }, querySelectorAll() { return []; }, parentElement: null };
   Object.defineProperty(e, 'innerHTML', { configurable: true, get() { return e._h; }, set(e2) { this._h = e2; } });
   return e;
 };
@@ -19,7 +22,9 @@ const getById = (id) => {
   if (id === 'charts') {
     Object.defineProperty(charts, 'innerHTML', { configurable: true, get() { return charts._h; }, set(v) {
       charts._h = v;
-      const boxes = [...v.matchAll(/<div class="cbox" data-(idx|cyc)="([^"]+)"><\/div>/g)].map((m) => {
+      /* 2026-12-11：cbox 上多了 tabindex="0"（键盘可达），原来的正则要求 data-* 后面紧跟 "><\/div>"，
+         于是匹配不到任何图 → 「图表数 0」的假红 ✗ 改成允许 data-* 之后还有别的属性 */
+      const boxes = [...v.matchAll(/<div class="cbox" data-(idx|cyc)="([^"]+)"[^>]*><\/div>/g)].map((m) => {
         const b = mk();
         b.dataset = m[1] === 'idx' ? { idx: m[2] } : { cyc: m[2] };
         allBoxes.push(b); return b;
@@ -66,7 +71,8 @@ const card = byId['sec-cycles']._h.split('<div class="cyc-card">').find(x=>x.inc
 console.log('\n=== 检查 ===');
 const allHtml = Object.values(byId).map((e) => e._h).join('') + allBoxes.map((b) => b._h).join('');
 console.log('  「—」以外的占位符: ' + (/undefined|NaN|\[object/.test(allHtml) ? '✗ 有' : '✓ 无'));
-console.log('  各分区是否都有内容: ' + ['head-sub', 'sec-now', 'sec-summary', 'sec-table', 'sec-cycles', 'footer', 'legend'].map((k) => k + (byId[k] && byId[k]._h ? '✓' : '✗')).join(' '));
+/* sec-plan 不列：本沙箱**不加载 ../data.js**（部署参考卡依赖它），那一格在这里恒为空 ✗ 是预期 */
+console.log('  各分区是否都有内容: ' + ['head-sub', 'sec-now', 'sec-summary', 'sec-common', 'sec-table', 'sec-cycles', 'footer', 'chart-hint'].map((k) => k + (byId[k] && byId[k]._h ? '✓' : (byId[k] && byId[k].textContent ? '✓' : '✗'))).join(' '));
 console.log('  图表数: ' + allBoxes.length + '（全部叠加模式＝3 个指数）');
 
 /* ── 数据新鲜度（2026-09-27 加）──
