@@ -804,8 +804,10 @@ $('sec-cycles').innerHTML = CYCLES.slice().reverse().map((c) => {
     + '<br>T+N 从首次加息日算起；「回到基准」＝从最深点起重新站上<b>加息前一日收盘</b>所需交易日数，窗口放宽到加息后 12 个月。</div></details>';
   return '<div class="cyc-card">'
     + '<div class="cyc-head"><h3>' + c.name + '</h3>'
-      + (c.ongoing ? '<span class="pill hot">进行中</span>' : '') + (c.tag ? '<span class="pill">' + c.tag + '</span>' : '') + '</div>'
-    + '<div class="cyc-meta">' + c.first + (c.last ? ' → ' + c.last : ' → 进行中') + '　加息 ' + c.hikes + ' 次　利率 ' + c.rate
+      /* 2026-12-11：2026 周期 ongoing=true 且 tag 也写成「进行中」→ 标题栏两个一模一样的胶囊 ✗
+         同一张卡里「进行中」一共出现 4 次（两个胶囊 + meta 行 + why 结尾），只留这一个 */
+      + (c.ongoing ? '<span class="pill hot">进行中</span>' : '') + (c.tag && c.tag !== '进行中' ? '<span class="pill">' + c.tag + '</span>' : '') + '</div>'
+    + '<div class="cyc-meta">' + c.first + (c.last ? ' → ' + c.last : ' → 至今') + '　加息 ' + c.hikes + ' 次　利率 ' + c.rate
       + (c.idx.spx && c.idx.spx.days ? '　历时 ' + c.idx.spx.days + ' 个交易日' : '') + '</div>'
     + '<div class="cyc-why">' + c.why + '</div>'
     + '<div class="lead">' + plainLead(c) + '</div>'
