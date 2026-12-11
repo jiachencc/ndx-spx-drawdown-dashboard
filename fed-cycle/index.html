@@ -341,9 +341,10 @@ $('sec-summary').innerHTML = '<div class="sec-title">历史规律 <span class="m
     }).join('')
   + '</table></div><div class="note">「期间最多跌」按<b>每日收盘</b>计算，比按月更深，更接近真实持仓的体感；'
   + '「中位」是历次的中位数，「最深」是其中最狠的那一次（不是所有周期都会跌到那么深）。'
-  + '费半 1994-05 起才有数据，样本少一次。</div></div>'
-  /* ── 定投 vs 一次性 ── */
-  + '<div class="sec-title">定投 vs 一次性 <span class="mute" style="font-weight:400">同窗口：首次加息日 → 加息后 12 个月</span></div>'
+  + '费半 1994-05 起才有数据，样本少一次。</div></div>';
+
+/* ── 定投 vs 一次性 ── */
+$('sec-summary').innerHTML += '<div class="sec-title">定投 vs 一次性 <span class="mute" style="font-weight:400">同窗口：首次加息日 → 加息后 12 个月</span></div>'
   + '<div class="card">'
   + '<div class="mob-only">' + IDX.map(([k, label, color]) => {
       const s = SUMMARY[k];
