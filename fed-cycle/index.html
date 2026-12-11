@@ -53,8 +53,9 @@
     <div class="sec-title">走势对比 <span class="mute" style="font-weight:400">所有周期起点对齐到 T+0</span></div>
     <div class="card">
       <div class="chips" id="view-chips"></div>
-      <!-- 叠加视图的横轴缩放（2026-10-17 加）：2026 周期只有 23 个交易日，
-           全程轴是 342 天，它只占最左 6.7% —— 加「首月/首季」才能和历次同期并排比较。 -->
+      <!-- 叠加视图的横轴缩放（2026-10-17 加，12-11 更新注释）：2026 周期当时只有 23 个交易日、
+           全程轴 342 天、只占最左 6.7%；截至 12-10 已走到 61 根，全程仍不到历次的一半 ——
+           「首月/首季」保留，用来和历次同期并排比（别再把 23 当当前值 ✗）。 -->
       <div class="chips" id="span-chips">
         <span class="mute" style="font-size:11px;align-self:center;margin-right:2px;">叠加范围</span>
         <button class="chip on" data-span="0">全程</button>
@@ -161,23 +162,34 @@ if (now) {
     + '<br><span class="warn">历史中位数，样本 4~5 次，不是预测</span></div>'
     + '</div>';
 
-  /* 本次的起点在历史上属于少数派 —— 这个结论完全来自本页的周期表，不是外部说法 */
+  /* 本次的起点在历史上属于少数派 —— 这个结论完全来自本页的周期表，不是外部说法
+     ⚠ 2026-12-11：原文写死「3.75% / 两次 / 1994 软着陆」，而表里 1994 标普加息段其实是 −2.1%、
+       纳指那一格还是「—」（无数据）—— 文字和表打架。现在起点、次数、先例的数字一律现算 ✓ */
   const hiStart = CYCLES.filter((c) => c.id !== '2026' && parseFloat(c.rate) >= 3);
   const loStart = CYCLES.filter((c) => c.id !== '2026' && parseFloat(c.rate) < 3);
+  const startRate = String(now.rate || '').split(' → ')[0] || '—';
+  const loRates = loStart.map((c) => parseFloat(c.rate)).filter((v) => isFinite(v));
+  const loRange = loRates.length ? Math.min.apply(null, loRates).toFixed(2) + '%~' + Math.max.apply(null, loRates).toFixed(2) + '%' : '—';
+  const hiCases = hiStart.map((c) => {
+    const a = c.idx.spx, b = c.idx.ndx;
+    return c.id + ' 标普加息段 ' + pct(a ? a.ret : null)
+      + '、纳指后12月 ' + (b && b.mo.m12 !== null && b.mo.m12 !== undefined ? pct(b.mo.m12) : '无数据');
+  }).join('；');
   $('sec-now').innerHTML += '<div class="card" style="margin-top:10px">'
     + '<div class="now-h"><b>这次的起点，在历史上是少数派</b></div>'
     + '<div class="note" style="border:0;padding-top:6px">'
-    + '本次起点 <b>3.75%</b>：历史上只有两次从 3% 以上起步，其余 ' + loStart.length + ' 次都是 0~1%。'
+    + '本次起点 <b>' + startRate + '</b>：历史上只有 ' + hiStart.length + ' 次从 3% 以上起步，其余 ' + loStart.length + ' 次起点在 ' + loRange + '。'
     + '</div><div class="cmp">'
     + '<div class="h"></div><div class="h" style="color:var(--spx)">标普 加息段</div><div class="h" style="color:var(--ndx)">纳指 后12月</div>'
     + hiStart.map((c) => {
         const a = c.idx.spx, b = c.idx.ndx;
         return '<div class="id">' + c.id + ' · ' + c.rate.split(' → ')[0] + '</div>'
-          + '<div class="v ' + cls(a.ret) + '">' + pct(a.ret) + '</div>'
-          + '<div class="v ' + cls(b ? b.mo.m12 : null) + '">' + pct(b ? b.mo.m12 : null) + '</div>';
+          + '<div class="v ' + cls(a ? a.ret : null) + '">' + pct(a ? a.ret : null) + '</div>'
+          + '<div class="v ' + cls(b && b.mo.m12 !== null && b.mo.m12 !== undefined ? b.mo.m12 : null) + '">'
+          + (b && b.mo.m12 !== null && b.mo.m12 !== undefined ? pct(b.mo.m12) : '—') + '</div>';
       }).join('')
-    + '</div><div class="note">两次先例结局<b>完全相反</b>：1994 软着陆，1999 科网泡沫顶（纳指其后 12 个月 −47.9%）。'
-    + '样本仅 2 次，不足以推断 2026。<span class="mute">「3% 以上」是本页口径，非公认分类</span></div>'
+    + '</div><div class="note">' + (hiCases || '本页没有 3% 以上起步的先例') + '。'
+    + '样本仅 ' + hiStart.length + ' 次，不足以推断 2026。<span class="mute">「3% 以上」是本页口径，非公认分类</span></div>'
     + '</div>';
 }
 
@@ -197,8 +209,16 @@ function renderPlan() {
   const accel = PLAN.total * PLAN.accelPct, per = accel / 3;
   const bandRows = [["−15%（t2）", dd <= bands[1] + 1e-9], ["−25%（t3）", dd <= bands[2] + 1e-9], ["−35%（t4）", dd <= bands[3] + 1e-9]]
     .map(([lab, hit]) => mrow("档 " + lab, "投 " + fmtW(per), hit ? "up" : "", hit ? "已到档 ✓ 执行" : "未触发")).join("");
-  const prem = Object.entries((typeof POSITIONS !== "undefined" && POSITIONS.premiums) || {})
-    .map(([code, v]) => code + " " + (v.pct >= 0 ? "+" : "") + v.pct.toFixed(1) + "%").join(" · ");
+  /* 2026-12-11：① 只列**当前在持**的 ETF —— 溢价表里的 160644 港美互联网LOF / 513310 中韩半导体ETF华泰
+     都已在 10-09 清仓，摆在「加仓先看溢价」里会误导（该标的根本不在仓）✗
+     ② 一律「中文名（代码）」—— 裸代码得让人自己查是哪只 ✗（与持仓页同一规则） */
+  const premOf = (typeof POSITIONS !== "undefined" && POSITIONS.premiums) || {};
+  const prem = (typeof POSITIONS !== "undefined" && POSITIONS.hold || [])
+    .map((h) => {
+      const v = premOf[h.code];
+      if (!v || !isFinite(v.pct)) return null;
+      return h.sym + "（" + h.code + "）" + (v.pct >= 0 ? "+" : "") + v.pct.toFixed(1) + "%";
+    }).filter(Boolean).join(" · ");
   const confTxt = conf.filter(c => c[0]).map(c => c[1]).join("、") || "无";
   $("sec-plan").innerHTML = '<div class="sec-title">当前周期部署参考 <span class="mute" style="font-weight:400">按未进场 ' + fmtW(PLAN.total) + ' 设计 · 规则化执行，非投资建议</span></div>'
     + '<div class="card">'
@@ -349,8 +369,9 @@ function chartBox(el, seriesList, yMin, yMax, xMax, opts) {
     svg += '<polyline points="' + pts.map((p) => px(p.n).toFixed(1) + ',' + py(p.v).toFixed(1)).join(' ') + '" fill="none" stroke="' + s.color + '" stroke-width="' + (s.strong ? 2.2 : (s.dash ? 1.3 : 1.5)) + '" stroke-linejoin="round"'
       + (s.dash ? ' stroke-dasharray="5 3"' : '') + ' opacity="' + (s.alpha || 1) + '"/>';
   });
-  /* 进行中周期的末端点（2026-10-17）：2026 只有 22 根、叠在 342 根长的轴里只占最左一小段，
-     不标末端几乎看不出来 —— 画一个实心点表示「数据到此为止」。 */
+  /* 进行中周期的末端点（2026-10-17 加，12-11 更新注释）：当时 2026 只有 22 根、叠在 342 根轴上
+     只占最左一小段，不标末端几乎看不出来 —— 画一个实心点表示「数据到此为止」；
+     现在 61 根，这个点仍是「数据截止」的标记，不随长度取消 ✓ */
   seriesList.filter((s) => s.dash && s.pts && s.pts.length).forEach((s) => {
     const pts = s.pts.filter((p) => p.n <= xMax);
     if (!pts.length) return;
@@ -451,7 +472,8 @@ $('view-chips').addEventListener('click', (e) => {
   Array.prototype.forEach.call($('view-chips').children, (x) => x.classList.toggle('on', x === b));
   renderCharts();
 });
-/* 叠加范围切换（2026-10-17）：全程 / 首月 / 首季 —— 首月档下 2026 的 23 个点才占总宽度的 1/1 */
+/* 叠加范围切换（2026-10-17 加，12-11 更新注释）：全程 / 首月 / 首季 —— 当初加它是因为
+   2026 只有 23 个点、在全程轴里挤成一小段；现在 61 根，首月/首季仍用于和历次同期并排比 ✓ */
 $('span-chips').addEventListener('click', (e) => {
   const b = e.target.closest('.chip'); if (!b) return;
   allSpan = +b.dataset.span || 0;
