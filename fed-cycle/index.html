@@ -37,6 +37,13 @@
     <div class="card scroll" id="sec-table"></div>
   </div>
 
+  <!-- 2026-12-11：逐周期明细看完后紧接一张「跨周期中位路径」汇总。
+       不塞进上面那张表：那张每格是「某周期某指数」的单期值，和这里的跨期中位是两种口径 ✗ -->
+  <div class="sec">
+    <div class="sec-title">阶段路径 · 中位数 <span class="mute" style="font-weight:400">加息段内 / 加息结束后，到该时点的累计涨跌</span></div>
+    <div class="card" id="sec-stages"></div>
+  </div>
+
   <div class="sec">
     <div class="sec-title">走势对比 <span class="mute" style="font-weight:400">所有周期起点对齐到 T+0</span></div>
     <div class="card">
@@ -446,6 +453,45 @@ $('sec-table').innerHTML = '<div class="mob-only">' + CYCLES.map((c) => '<div cl
         + '</tr>';
     }).join('')
   + '</table></div>';
+
+/* ── 阶段路径中位数（2026-12-11 加）──
+   「历次周期总览」每格是**单期**值；这里取已结束周期在 1/3/6/12 个月的**跨期中位**，
+   两种口径分开摆，读者才不会把「某一轮」当成「典型路径」✗
+   · 加息段内＝从首次加息日起算（curve[n].v，n≈21×月数）
+   · 加息结束后＝从末次加息日起算（mo.m1/m3/m6/m12，与 kv 数字同源）
+   样本不足 5 次时标 n/5（1994 无纳指/费半；1999 加息段只有 223~230 根，够不到 12 个月） */
+const SDONE = CYCLES.filter((c) => !c.ongoing);
+const STAGES = [[1, 21], [3, 63], [6, 126], [12, 252]];
+const stageVals = (phase) => IDX.map(([k, label, color]) => ({
+  k, label, color,
+  cells: STAGES.map(([m, n]) => {
+    const vals = SDONE.map((c) => {
+      const x = c.idx[k]; if (!x) return null;
+      if (phase === 'in') return x.curve.length > n ? x.curve[n].v : null;   /* curve[n] 是第 n 根，n+1 个点 */
+      return x.mo['m' + m];
+    }).filter((v) => v !== null && v !== undefined && isFinite(v));
+    return { m, v: medOf(vals), n: vals.length };
+  }),
+}));
+const STAGE_IN = stageVals('in'), STAGE_OUT = stageVals('out');
+const stageCell = (c) => pct(c.v) + (c.n < SDONE.length ? '<span class="dd">' + c.n + '/' + SDONE.length + '</span>' : '');
+$('sec-stages').innerHTML = '<div class="mob-only">' + STAGE_IN.map((o, i) => {
+  const out = STAGE_OUT[i];
+  return '<div class="mcard"><div class="mcard-h">' + dot(o.color) + o.label + '<span>' + SDONE.length + ' 轮</span></div>'
+    + o.cells.map((c) => mRow('加息段内 ' + c.m + '月', pct(c.v), cls(c.v), c.n < SDONE.length ? c.n + '/' + SDONE.length : '')).join('')
+    + out.cells.map((c) => mRow('加息结束 ' + c.m + '月', pct(c.v), cls(c.v), c.n < SDONE.length ? c.n + '/' + SDONE.length : '')).join('')
+    + '</div>';
+}).join('') + '</div>'
+  + '<div class="desk-only scroll"><table class="tbl">'
+  + '<tr><th>指数</th><th>加息 1月</th><th>3月</th><th>6月</th><th>12月</th><th>结束 1月</th><th>3月</th><th>6月</th><th>12月</th></tr>'
+  + STAGE_IN.map((o, i) => '<tr><td>' + o.label + '</td>'
+      + o.cells.map((c) => '<td class="' + cls(c.v) + '">' + stageCell(c) + '</td>').join('')
+      + STAGE_OUT[i].cells.map((c) => '<td class="' + cls(c.v) + '">' + stageCell(c) + '</td>').join('')
+      + '</tr>').join('')
+  + '</table></div>'
+  + '<div class="note">两组口径不同：<b>加息段内</b>从首次加息日算起，<b>加息结束</b>从末次加息日算起；'
+  + '都是到该时点的<b>累计涨跌</b>（相对各自起点），取已结束 ' + SDONE.length + ' 轮的中位数。'
+  + '样本不足时标 n/' + SDONE.length + '；这里只说历史上走到过哪，不是本轮会怎么走。</div>';
 
 /* ── T+N 曲线 ──
  * 按容器实际像素绘制（1 单位 = 1 像素），文字才是恒定 10px；
