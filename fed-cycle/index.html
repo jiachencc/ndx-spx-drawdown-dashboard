@@ -43,12 +43,17 @@
       <div class="chips" id="view-chips"></div>
       <!-- 叠加视图的横轴缩放（2026-10-17 加，12-11 更新注释）：2026 周期当时只有 23 个交易日、
            全程轴 342 天、只占最左 6.7%；截至 12-10 已走到 61 根，全程仍不到历次的一半 ——
-           「首月/首季」保留，用来和历次同期并排比（别再把 23 当当前值 ✗）。 -->
+           「首月/首季」保留，用来和历次同期并排比（别再把 23 当当前值 ✗）。
+           2026-12-11 补「半年 / 1年」：data-span 是**从 T+0 起算的交易日数**，
+           21/63/126/252 正好对应图上竖线的 1月/3月/6月/12月（见 T0_MARKS），不是日历月天数。
+           半年档对当前最实用：2026 的 61 根在图里占近一半，而全程档只占 8%，同期对比看得清。 -->
       <div class="chips" id="span-chips">
         <span class="mute" style="font-size:11px;align-self:center;margin-right:2px;">叠加范围</span>
         <button class="chip on" data-span="0">全程</button>
         <button class="chip" data-span="21">首月</button>
         <button class="chip" data-span="63">首季</button>
+        <button class="chip" data-span="126">半年</button>
+        <button class="chip" data-span="252">1年</button>
       </div>
       <!-- 图例上移（2026-10-17）：原来在图下去、三张图之后，看第一张时根本不知道哪条线是哪个周期 -->
       <div class="legend" id="legend"></div>
@@ -553,8 +558,14 @@ function renderCharts() {
     }).join('');
     $('legend').innerHTML = '';
     $('legend').style.display = 'none';   /* 叠加视图的图例已下放到每张图里，这个占位要收起来 */
+    /* 2026-12-11：选「1年」时，1999 那轮加息段只有 222~229 个交易日（不到 252），曲线画不到右边缘 ——
+       不说明的话容易被当成数据缺失 ✗ 只在**真有周期不够长**时才补这句（首月/首季/半年都不触发） */
+    const shortNames = allSpan
+      ? [...new Set(done.filter((c) => IDX.some(([k]) => c.idx[k] && c.idx[k].curve.length - 1 < allSpan)).map((c) => c.id))]
+      : [];
     $('chart-hint').textContent = '拖动曲线（或聚焦后按 ←/→，Shift 一次 5 格），读同一时点各周期的涨跌 · 竖线＝'
-      + T0_MARKS(Math.max.apply(null, IDX.map(([k]) => xMaxOf(k)))).map((m) => m[1]).join('/');
+      + T0_MARKS(Math.max.apply(null, IDX.map(([k]) => xMaxOf(k)))).map((m) => m[1]).join('/')
+      + (shortNames.length ? ' · ' + shortNames.join('/') + ' 的加息段不足 ' + allSpan + ' 个交易日，只画到自己的末次加息日' : '');
     $$('.cbox').forEach((el) => {
       const k = el.dataset.idx;
       const series = allSeriesOf(k);
