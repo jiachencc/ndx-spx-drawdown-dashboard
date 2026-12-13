@@ -2300,7 +2300,9 @@
   #snap-attr table.sa-mx th.mx-selc { color: var(--tx); text-decoration: underline; }
   /* 选中行底色：期列（sticky ✓ 有不透明打底 ✓）用**叠加层** ✗ 不能覆盖底色 ✓；其余格照旧 ✓ */
   #snap-attr table.sa-mx tbody tr.mx-hlr > td.mx-d { background-image: linear-gradient(rgba(147, 163, 187, .14), rgba(147, 163, 187, .14)); }
-  #snap-attr table.sa-mx tbody tr.mx-hlr > td.mx-sum { background: rgba(147, 163, 187, .14); }
+  /* ⚠ 2026-12-14 改 background 简写 → background-image 叠加层：合计列现在是 sticky（见下方贴右那条）✓，
+     简写会把不透明打底一并清掉 ✗ → 滑过去的数字会透出来叠在合计列上 ✗（与期列同一坑，见上） */
+  #snap-attr table.sa-mx tbody tr.mx-hlr > td.mx-sum { background-image: linear-gradient(rgba(147, 163, 187, .14), rgba(147, 163, 187, .14)); }
 
   /* ── 「← 返回 / ← 收起」小按钮（**页面级** ✓，2026-10-10 从 `#snap-attr .sa-back` 改过来）──────
      ⚠ 起因就是用户报的那个 bug：「逐渠道明细 后面那个 收起 UI 有 bug」✓
@@ -2482,8 +2484,43 @@
      （1440px 下表格本来就不横向滚动 ✓ → 这条在那里不产生任何视觉变化 ✓，只在窄屏生效 ✓。） */
   #snap-attr table.sa-mx th.mx-d, #snap-attr table.sa-mx td.mx-d {
     position: sticky; left: 0; z-index: 2; background-color: var(--card);
+    /* 与合计列那条对称（2026-12-14）：横滑之后这一列会盖住标普列的左半边 →
+       没有边界线时被切掉的数字同样像"写坏了" ✗（inset box-shadow：不占布局宽 ✓、跟主题走 ✓） */
+    box-shadow: inset -1px 0 0 var(--line-soft);
   }
   #snap-attr table.sa-mx thead th.mx-d { z-index: 3; }
+  /* ── 「合计」列贴右固定（2026-12-14，用户：「要划到最后」）────────────────────────────
+     390px 下整列被推出屏幕 ✗ —— 而它是全表唯一回答"这期到底盈亏多少"的那一列 ✓。
+     做法与期列（left:0 ✓）完全对称：sticky ＋ **不透明**打底（sticky 会盖住从它下面滑过去的格子 ✓）。
+     ⚠ 只认 .mx-sum 一个类 —— 全期行的主题格已改成 .mx-tot（不带 mx-sum）✗，
+       否则那五格会一起贴到右边、叠成一坨 ✗（这就是 2026-12-14 改类名的唯一理由）。
+     （宽屏下表格本就不横向滚动 → 这条不产生任何视觉变化 ✓，只在窄屏生效 ✓。） */
+  #snap-attr table.sa-mx th.mx-sum, #snap-attr table.sa-mx tbody td.mx-sum {
+    position: sticky; right: 0; z-index: 2; background-color: var(--card);
+    /* 左侧那条细线是**必需的**（2026-12-14 实测 390px 截图）：钉住的这一列会盖住日经列的右半边 →
+       被切掉的那半截数字（"…+11,84"）在没有边界线时读起来像"数字被写坏了" ✗。
+       加一条 --line-soft 细线（inset box-shadow：不占布局宽 ✓、跟主题走 ✓）就一眼看出是"被压在下面" ✓。 */
+    box-shadow: inset 1px 0 0 var(--line-soft);
+  }
+  #snap-attr table.sa-mx thead th.mx-sum { z-index: 3; }
+  /* ── 「合计」列的字色（2026-12-14）──────────────────────────────────────────────
+     它原来是**最不醒目**的一列：这些格没有底色（底色只给主题格 ✗），却照样吃到
+     `tbody td.mx-c{color:#e2e9f5!important}` 那条"修主题泄漏"的规则 ✗ → 浅色卡上近白压白 ≈ 看不清 ✓
+     （截图取证：合计整列最淡、恰好是最该先看到的一列 ✓）。
+     这里把 up/down 语义色还给这一列（--up/--down 是**主题感知**的，浅深两色板都达标 ✓）。 */
+  #snap-attr table.sa-mx tbody td.mx-sum.up { color: var(--up) !important; }
+  #snap-attr table.sa-mx tbody td.mx-sum.down { color: var(--down) !important; }
+  /* ── 「全期」行：全表的结论行（2026-12-14 挪到表头正下方 ＋ 提亮）───────────────────────
+     它原来看起来像"禁用行"：主题格与合计格都只吃到那条近白色规则 ✗（.up/.down 被压掉 ✓）→
+     −77,358 与各列生涯贡献是全期最该一眼看到的数，却在最淡、最末的位置 ✗。
+     现在：淡底（--card2，主题感知 ✓）＋ 加粗 ＋ 语义色；「全期/自账户起点」标签也提一档到 --tx2 ✓。 */
+  #snap-attr table.sa-mx tbody tr.mx-foot > td { background-color: var(--card2); font-weight: 700; }
+  #snap-attr table.sa-mx tbody tr.mx-foot > td.mx-d { color: var(--tx2); }
+  #snap-attr table.sa-mx tbody tr.mx-foot > td.up { color: var(--up) !important; }
+  #snap-attr table.sa-mx tbody tr.mx-foot > td.down { color: var(--down) !important; }
+  /* 期初结转与第一条逐期行之间的分界 —— 结论行上移之后，"表末"那道自然分段没有了 ✗，这里补回来 ✓
+     （期初行自己那条 dashed 现在分的是"全期 / 期初"两行，语义不同 ✓） */
+  #snap-attr table.sa-mx tbody tr.mx-carry + tr[data-i] > td { border-top: 1px solid var(--line-soft); }
   #snap-attr .sa-detail { margin: 6px 0 0; border-top: 1px dashed var(--line-soft); padding-top: 6px; }
   #snap-attr .sd-head { font-size: var(--fs-xs); color: var(--tx2); padding: 2px 0 4px; display: flex; gap: 8px; flex-wrap: wrap; align-items: baseline; }
   #snap-attr .sd-hint { color: var(--tx3); font-size: var(--fs-xxs); font-weight: 400; }
