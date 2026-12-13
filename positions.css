@@ -3151,6 +3151,11 @@
    35 行纯数字扫下来看不出「哪几期最重」✗ 加一条按幅值比例的细条（正绿负红）→ 一眼定位 ✓
    ⚠ 细条宽度按 |贡献| ÷ 本只最大的 |贡献|，不按百分比 —— 百分比在分母为负时无意义 ✗ */
 .sd-cv { display: block; }
+/* 贡献格的上半行：数字 ＋ 相对值并排（2026-12-14 加）。用 flex 而不是把 % 换一行 ——
+   34 行 × 多一行 ≈ 多出 400px 高，而这一列最缺的是**横向**空间又不是纵向 ✗ */
+.sd-cvt { display: flex; justify-content: flex-end; align-items: baseline; gap: 5px; }
+.sd-cp { font-style: normal; font-weight: 400; color: var(--tx3); font-size: var(--chk-fs-mini);
+  font-family: var(--mono); font-feature-settings: "tnum"; }
 .sd-cbar { display: block; height: 3px; margin-top: 2px; border-radius: 2px;
   background: rgba(147, 163, 187, .12); overflow: hidden; }
 .sd-cbar > i { display: block; height: 100%; border-radius: 2px; opacity: .75; }
@@ -3176,15 +3181,26 @@
    用列 class 而不是 :nth-child —— 合计行有 colspan="4"，用序号必错位 ✗ */
 @media (max-width: 430px) {
   #snap-attr table.sd-tbl { min-width: 0; }
+  /* ③ 手机（≤430px）：只留 期 / 事件 / 本期贡献 / 累计 —— 目标是**零横滑**
+     （2026-12-14 从"隐藏份数/单价"再加两列：换成隐藏 份数/市值。理由：390px 可视宽 332，
+       留下四列才装得下；而"什么时候、做了什么、这期赚亏多少、累计到多少"正是看这张表要问的全部 ✓。
+       份数在「事件」里仍有（单笔事件写着「买入 8,000 份」✓），市值看上方走势图末点 ✓。） */
   #snap-attr table.sd-tbl .c-qty,
-  #snap-attr table.sd-tbl .c-px { display: none; }
-  #snap-attr table.sd-tbl th, #snap-attr table.sd-tbl td { padding: 3px 5px; }
+  #snap-attr table.sd-tbl .c-val { display: none; }
+  /* ⚠ 合计行那格 colspan="2" 必须一起藏掉（2026-12-14 实测踩到）：
+     它跨的两列已经 display:none，可 colspan 仍会在表里**多占一个匿名列** ——
+     390px 下实测撑出 128px，把整张表顶到 399px（容器 332）→ 又变成横滑 ✗。
+     藏掉之后合计行正好剩 4 格，与 期/事件/贡献/累计 四列一一对上 ✓ */
+  #snap-attr table.sd-tbl .c-gap { display: none; }
+  /* 内边距收到 3px（2026-12-14）：四列在 390px 下正好差 15px 装不下 ——
+     每列省 4px（左右各 2px）就够 ✓（桌面仍是 5px，不受影响 ✓） */
+  #snap-attr table.sd-tbl th, #snap-attr table.sd-tbl td { padding: 3px 3px; }
   /* 事件列给更多宽度（它承担了份数+单价的信息）
      ⚠ 2026-12-14 由 `max-width: 9em` 改成 120px：9em 是按 td 的 9px 字号算的 → 只有 **81px**，
        比它要装的东西（「11.16–11.19 买入 6 笔」≈ 76px ＋ 左右各 5px 内边距）还窄 ✗；
        而当时 span 还是纯 inline、auto 布局根本不认 td 的 max-width，所以这条从未生效过 ✓
        —— 现在 span 改成 block ＋ ellipsis 了，它**真会生效**，必须给到够宽 ✓ */
-  #snap-attr table.sd-tbl td:nth-child(2) { max-width: 120px; }
+  #snap-attr table.sd-tbl td:nth-child(2) { max-width: 96px; }
 }
 
 /* ---- 场外「逐期轨迹」的汇总块（2026-11-05，代替明细表）----

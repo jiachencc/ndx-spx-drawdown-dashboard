@@ -2101,7 +2101,13 @@ function saDetailView(C) {
         + (x.realized !== null ? "（已实现 " + fmtAmt(x.realized) + "）" : "");
     }
     const days = [...new Set(ev.map((x) => x.d).filter(Boolean))].sort();
-    const span = days.length > 1 ? days[0] + "–" + days[days.length - 1]
+    /* 同月的两端省一次「MM.」：11.16–11.19 → **11.16–19**（2026-12-14）——
+       390px 下事件列只有 ~109px，"11.16–11.19 买入 6 笔" 差 11px 装不下 ✗ 会被截成 "…买入 6 …" ✓
+       （期列已写着本期日期 11.19，省掉的月份不会被误解 ✓） */
+    const span = days.length > 1
+      ? (days[0].slice(0, 3) === days[days.length - 1].slice(0, 3)
+        ? days[0] + "–" + days[days.length - 1].slice(3)
+        : days[0] + "–" + days[days.length - 1])
       : (days.length === 1 && days[0] !== rowD ? days[0] : "");
     const cnt = new Map();
     ev.forEach((x) => cnt.set(x.act, (cnt.get(x.act) || 0) + 1));
@@ -2111,6 +2117,15 @@ function saDetailView(C) {
   const kindMark = (k) => (k === "close" ? '<em class="sd-k">清仓</em>'
     : (k === "na" ? '<em class="sd-k na">⚠ 不可归因</em>' : ""));
   const pctTxt = (v, base) => (base ? (v / base * 100).toFixed(0) + "%" : "—");
+  /* 该期贡献 ÷ **期初**市值（2026-12-14 加，用户选了「贡献加百分比」）——
+     绝对额不可比：持仓从 6.8 万涨到 24 万，同样亏 1 万，前期是重伤、后期是轻伤 ✗
+     → 有了相对值才看得出"哪几期亏得狠" ✓。
+     分母用**期初**市值（A.val）而不是期末 ✓：期末已被本期涨跌带偏，会自己抵消掉一部分 ✗。
+     期初市值为 0（没有持仓）→ 返回 ""（调用处不印，避免印出 −∞ / 0%）*/
+  const pctOfBase = (v, A) => {
+    const b = A ? C.num(A.val) : 0;
+    return b > 0 ? fmtPct(v / b, 1) : "";
+  };
   /* 一行（成员 / 轨迹里的某一期 ✓）——clickCode 非空则可点 ✓（下钻到该只的轨迹 ✓，门禁 ④l 靠它 ✓） */
   const rowHtml = (nm, v, wTop, pct, km, clickCode) => '<div class="sd-row' + (clickCode ? " sd-click" : "") + '"'
     + (clickCode ? ' data-hold="' + esc(clickCode) + '" tabindex="0" role="button" aria-label="'
@@ -2168,6 +2183,9 @@ function saDetailView(C) {
     const chrono = hist.slice().reverse();              // 本视图按**旧 → 新**渲染 ✓
     const total = totalOf(code);
     const carryV = C.num(C.carryItems[code]);
+    /* 期初结转的**整元值** —— 期初行的「累计」与合计行的「＋ 期初」必须印同一个整数 ✓
+       （2026-12-14：两处各走一次 fmtAmt 会因取整方式不同差 1 元 ✗，同一张表里出现 6,472 / 6,473 更让人怀疑数据 ✓） */
+    const carryR = Math.round(carryV);
     const carryIt = C.carryItems[code];
     const top = Math.max.apply(null, hist.map((x) => Math.abs(x.v)).concat([Math.abs(carryV), 1]));
     const back = (saSel && saSel.k === "hold" && saSel.back) ? saSel.back : null;
@@ -2225,32 +2243,41 @@ function saDetailView(C) {
       runCum += h2.v;
       /* 按**列**判断箭头 ✗→✓：首版用行级一个标志，结果「成本因四舍五入差 1 元」会让**份数**列也挂上
          「44,000 → 44,000」这种没意义的箭头 ✗（实测 09.08 行 ✓）。
-         成本阈值 2 元 ✓：手填快照的 1 元左右抖动要忽略 ✗，真交易是 5 / 200 / 上千 ✓ 不会漏 ✓。 */
+         ⚠ 2026-12-14：成本列已删（四列压两列），这里只剩份数的 chgQ ✓
+         —— 份数阈值 0.005 份：手填快照的抖动用这个就够，真交易是上千份 ✓ 不会漏 ✓ */
       const chgQ = !!(A && B) && Math.abs((A.qty || 0) - (B.qty || 0)) > 0.005;
-      const chgC = !!(A && B) && Math.abs((A.cost || 0) - (B.cost || 0)) > 2;
       /* 行内 chip（2026-12-14 改）：由 evShortOf 归纳 —— 单笔「日期 ＋ 动作 ＋ 份数」、
          多笔「动作 ＋ N 笔」（跨日补日期区间 ✓）；对账单全文仍在悬停里 ✓（title 用 txt ✓）。
          原来是逐条铺开，6 笔买入那期把这一列撑到 619px → 整表横滑 ✗（见 eventsOf 上方的说明） */
       const rowD = mdOf(h2.d);
       const evShort = evShortOf(ev, rowD);
+      /* 列结构 2026-12-14 收成六列（用户选了「四列压成两列」）——
+         原来 份数 / 单价 / 持仓成本 / 市值 四列，可其中两列是**推算出来的**
+         （单价 ＝ 市值 ÷ 份数、摊薄成本 ＝ 持仓成本 ÷ 份数，表头注里一直这么写着 ✓）→
+         4 列的信息量实际只有 2 列。现在只留 份数 / 市值，单价与摊薄成本交给
+         上方那张图的两条线 ＋ 悬停 ✓（省下的宽度正好给「贡献」后面的百分比 ✓）。 */
+      const pctV = pctOfBase(h2.v, A);
       rows.push('<tr' + (ev.length ? ' class="sd-traded"' : "") + "><td>" + rowD + kindMark(h2.kind) + "</td>"
         + "<td>" + (ev.length ? '<span class="sd-ev" title="' + esc(ev.map((x) => x.txt).join("\n")) + '">' + esc(evShort) + "</span>"
           : '<span class="mut">—</span>') + "</td>"
         + '<td class="r num c-qty">' + (B ? pair(A && A.qty, B.qty, fmtQty, chgQ) : "—") + "</td>"
-        + '<td class="r num c-px">' + (B ? fpx(pxs(B)) : "—") + "</td>"
-        + '<td class="r num">' + (B ? pair(A && A.cost, B.cost, fmtYuan, chgC) : "—") + "</td>"
-        + '<td class="r num">' + (B ? fmtYuan(B.val) : "—") + "</td>"
-        /* 本期贡献：数字 ＋ 一条按幅值比例的细条（正负分色）→ 35 行扫下来能看出哪几期最重 ✓ */
-        + '<td class="r num ' + cls(h2.v) + '"><span class="sd-cv">' + fmtAmt(h2.v) + "</span>"
+        + '<td class="r num c-val">' + (B ? fmtYuan(B.val) : "—") + "</td>"
+        /* 本期贡献：数字 ＋ 相对值 ＋ 一条按幅值比例的细条（正负分色）→ 34 行扫下来能看出哪几期最重 ✓ */
+        + '<td class="r num ' + cls(h2.v) + '"><span class="sd-cvt"><b class="sd-cv">' + fmtAmt(h2.v) + "</b>"
+        + (pctV ? '<i class="sd-cp">' + pctV + "</i>" : "") + "</span>"
         + '<span class="sd-cbar"><i style="width:' + Math.min(100, Math.abs(h2.v) / maxAbs * 100).toFixed(1)
         + "%;background:" + (h2.v >= 0 ? "var(--up)" : "var(--down)") + '"></i></span></td>'
         + '<td class="r num mut">' + fmtAmt(runCum) + "</td></tr>");
     };
     if (C.carryItems[code] !== undefined) {
+      /* 期初结转行（2026-12-14）：原来「本期贡献」和「累计」各印一次同一个数 ✗
+         —— 它本来就不是"一期"，谈不上"本期贡献"；它的唯一含义是**累计的起点** ✓
+         → 贡献格记「—」（并说明理由），数字只留在「累计」列 ✓ */
       rows.push('<tr class="carry"><td>期初结转</td><td>账户起点 → ' + mdOf(C.baseD) + "</td>"
-        + '<td class="r c-qty"></td><td class="r c-px"></td><td class="r"></td><td class="r"></td>'
-        + '<td class="r num ' + cls(carryV) + '">' + fmtAmt(carryV) + "</td>"
-        + '<td class="r num mut">' + fmtAmt(C.num(C.carryItems[code])) + "</td></tr>");
+        + '<td class="r c-qty"></td><td class="r c-val"></td>'
+        + '<td class="r num"><span class="mut" title="期初结转不是一期 —— 它是「账户起点 → '
+        + esc(mdOf(C.baseD)) + "」这段的累计结果，只定下面「累计」的起点 ✓（合计 ＝ 它 ＋ 各期）\">—</span></td>"
+        + '<td class="r num mut">' + fmtAmt(carryR) + "</td></tr>");
     }
     if (!sdFoldTrace) {
       enriched.forEach(pushRow);
@@ -2261,13 +2288,15 @@ function saDetailView(C) {
         runCum += run.sum;              /* 折叠段的累计：把这段的和并进游标 ✓ */
         const last = run.list[run.list.length - 1];
         const B = last.h2.rawB;
+        /* 折叠段的百分比：分母取**这一段第一期**的期初市值（＝段首的起点，不是段末 ✓） */
+        const pctRun = pctOfBase(run.sum, run.list[0].h2.rawA);
         rows.push('<tr class="fold" title="' + esc("被折掉的期：" + run.list.map((x) => mdOf(x.h2.d)).join(" · ")) + '">'
           + "<td>" + mdOf(run.list[0].h2.d) + " → " + mdOf(last.h2.d) + "</td>"
           + '<td><span class="mut">无操作 ' + run.list.length + " 期</span></td>"
-          + (B ? '<td class="r num c-qty">' + fmtQty(B.qty) + '</td><td class="r num c-px">' + fpx(pxs(B)) + "</td>"
-            + '<td class="r num">' + fmtYuan(B.cost) + '</td><td class="r num">' + fmtYuan(B.val) + "</td>"
-            : '<td class="r c-qty"></td><td class="r c-px"></td><td class="r"></td><td class="r"></td>')
-          + '<td class="r num ' + cls(run.sum) + '"><span class="sd-cv">' + fmtAmt(run.sum) + "</span>"
+          + (B ? '<td class="r num c-qty">' + fmtQty(B.qty) + '</td><td class="r num c-val">' + fmtYuan(B.val) + "</td>"
+            : '<td class="r c-qty"></td><td class="r c-val"></td>')
+          + '<td class="r num ' + cls(run.sum) + '"><span class="sd-cvt"><b class="sd-cv">' + fmtAmt(run.sum) + "</b>"
+          + (pctRun ? '<i class="sd-cp">' + pctRun + "</i>" : "") + "</span>"
           + '<span class="sd-cbar"><i style="width:' + Math.min(100, Math.abs(run.sum) / maxAbs * 100).toFixed(1)
           + "%;background:" + (run.sum >= 0 ? "var(--up)" : "var(--down)") + '"></i></span></td>'
           + '<td class="r num mut">' + fmtAmt(runCum) + "</td></tr>");
@@ -2280,9 +2309,23 @@ function saDetailView(C) {
       });
       flushRun();
     }
-    rows.push('<tr class="sum"><td>合计</td><td>＋ 期初结转</td><td class="r" colspan="4"></td>'
-      + '<td class="r num ' + cls(total) + '">' + fmtAmt(total) + "</td>"
-      + '<td class="r num mut">' + fmtAmt(total) + "</td></tr>");
+    /* 合计行（2026-12-14 改）：原来「本期贡献」和「累计」印的是**同一个数**（都 ＝ 生涯累计）✗，
+       事件列那句「＋ 期初结转」也抽象 ✗。现在三个数各不相同、且读出来就是一道算式：
+         合计 | ＋ 期初 +6,472 |（份数 / 市值空）| −25,349 | −18,877
+       其中「本期贡献」列＝**各期之和**（不含期初 —— 期初那行本来就没有"本期贡献" ✓，列的含义才自洽 ✓），
+       「累计」列＝末期累计（生涯）。
+       ⚠ 三个数必须**先取整再相减**（2026-12-14 实测踩到）：直接 fmtAmt 三个浮点数时，
+         显示成 +6,472 / −25,350 / −18,877 —— 加起来差 1 元 ✗ 一道"算式"加不平，比不写还糟 ✓ */
+    const totR = Math.round(total);
+    const carR = carryR;
+    const perR = totR - carR;
+    rows.push('<tr class="sum" title="' + esc("合计 ＝ 各期「本期贡献」之和 " + fmtAmt(perR) + "（不含期初结转）\n"
+      + "累计 ＝ 生涯累计 " + fmtAmt(totR) + " ＝ 期初结转 " + fmtAmt(carR) + " ＋ 各期之和 " + fmtAmt(perR)) + '">'
+      + "<td>合计</td>"
+      + '<td><span class="mut">＋ 期初 ' + fmtAmt(carR) + "</span></td>"
+      + '<td class="r c-gap" colspan="2"></td>'
+      + '<td class="r num ' + cls(perR) + '">' + fmtAmt(perR) + "</td>"
+      + '<td class="r num mut">' + fmtAmt(totR) + "</td></tr>");
     /* ⑥ 同节奏纳指（只做参照 ✓）：口径与边界全写进 title，不让人猜 ✓ */
     const bench = sameRhythmBench(code, C.baseD, lastD);
     const themeOfCode = exch
@@ -2328,8 +2371,8 @@ function saDetailView(C) {
     return '<div class="sa-detail" data-hold-total="' + total.toFixed(2) + '" data-hold-n="' + hist.length + '">'
       + '<div class="sd-head"><button type="button" class="sa-back" data-nav="' + (back ? "cell" : "period") + '">← 返回</button>'
       + "<b>" + esc(nm) + "</b> · 逐期轨迹（" + hist.length + " 期 ＋ 期初结转）· <b>生涯累计 " + fmtAmt(total) + "</b>"
-      + '<span class="sd-hint">表按 <b>旧 → 新</b> 排 ✓（与上面的图同向）；份数 / 成本只在有交易的那期写「A → B」✓；'
-      + "有交易的行淡染 ✓；单价 = 市值 ÷ 份数、每股摊薄成本 = 持仓成本 ÷ 份数 ✓</span>"
+      + '<span class="sd-hint">表按 <b>旧 → 新</b> 排 ✓；份数只在有交易的那期写「A → B」✓；有交易的行淡染 ✓；'
+      + "贡献后面的 % ＝ 该期贡献 ÷ 期初市值 ✓；单价与摊薄成本见上图两条线 ✓</span>"
       + '<button type="button" class="sd-fold' + (sdFoldTrace ? " on" : "") + '" data-fold="1"'
       + ' aria-pressed="' + (sdFoldTrace ? "true" : "false") + '"'
       + ' title="把连续没有交易的期并成一行（贡献取该段之和，合计不变 ✓）；默认不折 ✓">'
@@ -2356,8 +2399,8 @@ function saDetailView(C) {
          → 只给一块汇总：几期、生涯累计、最好/最差那一期、申赎合计 ✓ */
       + (exch
         ? '<div class="sd-tbl-wrap"><table class="sd-tbl"><thead><tr><th>期</th><th>事件</th>'
-          + '<th class="c-qty">份数</th><th class="c-px">单价</th>'
-          + "<th>持仓成本</th><th>市值</th><th>本期贡献</th><th>累计</th></tr></thead><tbody>"
+          + '<th class="c-qty">份数</th><th class="c-val">市值</th>'
+          + "<th>本期贡献</th><th>累计</th></tr></thead><tbody>"
           + rows.join("") + "</tbody></table></div>"
         : otcTraceSummary())
       + "</div>";
