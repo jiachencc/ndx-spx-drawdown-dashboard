@@ -2372,7 +2372,17 @@
   #snap-attr table.sd-tbl tr.sd-traded { background: var(--card2); }
   #snap-attr table.sd-tbl tr.carry td { color: var(--tx2); }
   #snap-attr table.sd-tbl tr.sum td { border-top: 1px solid var(--line); border-bottom: 0; color: var(--tx2); }
-  #snap-attr table.sd-tbl td .sd-ev { font-family: var(--sans); }
+  /* 事件格（2026-12-14，用户：「事件有的太长了」）——
+     文案侧已把多笔归纳成「动作 ＋ N 笔」✓（见 eventsOf / evShortOf），这里再加一道**硬上限**兜底：
+     以后哪一期笔数再暴涨，也只会在格子里截断（全文在 title 里 ✓），不会再把这列撑宽 →
+     整张表被推出容器 → 所有行都得横滑才看全 ✗（实测 11.13→11.19 那期 6 笔曾把列撑到 619px）。
+     ⚠ 截断必须**同时**写在 td（max-width）与 span（block ＋ overflow）两处：
+       只给 span 一个固定 max-width 的话，窄屏下 td 的 max-width 会比它更小 →
+       span 会溢出到右边那一列上（实测 390px：「买入 13,000」直接压在「107,117」上 ✗）。 */
+  #snap-attr table.sd-tbl td:nth-child(2) { max-width: 220px; }
+  #snap-attr table.sd-tbl td .sd-ev { font-family: var(--sans);
+    display: block; max-width: 100%; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; }
   #snap-attr table.sd-tbl tr.fold td { color: var(--tx3); }
   /* 图上命中带（2026-10-12：点某一期 → 去那一期 ✓）—— 与列头图同一条规矩：
      可点是**整列**（.sd-band ✓），2px 的点子不参与命中 ✗。
@@ -3169,8 +3179,12 @@
   #snap-attr table.sd-tbl .c-qty,
   #snap-attr table.sd-tbl .c-px { display: none; }
   #snap-attr table.sd-tbl th, #snap-attr table.sd-tbl td { padding: 3px 5px; }
-  /* 事件列给更多宽度（它承担了份数+单价的信息）*/
-  #snap-attr table.sd-tbl td:nth-child(2) { max-width: 9em; }
+  /* 事件列给更多宽度（它承担了份数+单价的信息）
+     ⚠ 2026-12-14 由 `max-width: 9em` 改成 120px：9em 是按 td 的 9px 字号算的 → 只有 **81px**，
+       比它要装的东西（「11.16–11.19 买入 6 笔」≈ 76px ＋ 左右各 5px 内边距）还窄 ✗；
+       而当时 span 还是纯 inline、auto 布局根本不认 td 的 max-width，所以这条从未生效过 ✓
+       —— 现在 span 改成 block ＋ ellipsis 了，它**真会生效**，必须给到够宽 ✓ */
+  #snap-attr table.sd-tbl td:nth-child(2) { max-width: 120px; }
 }
 
 /* ---- 场外「逐期轨迹」的汇总块（2026-11-05，代替明细表）----

@@ -2053,22 +2053,60 @@ function saDetailView(C) {
   /* 生涯累计 ＝ 期初结转那段 ＋ 各期贡献之和 ✓（两段同源 ✓，不是另算一套 ✗） */
   const totalOf = (code) => C.num(C.carryItems[code]) + C.live.reduce((a, p) => a + C.num(p.items[code]), 0);
   /* 该只在本期（prevD, d] 的流水事件：场内按名称/代码匹配 POSITIONS.log ✓（建仓/加仓/减仓/清仓 ＋ 已实现 ✓）；
-     场外按代码查 OTC_LOG —— 那张表只有申购/定投、**没有赎回**，所以只能报"本期 N 笔申购 · 共 X 元" */
+     场外按代码查 OTC_LOG —— 那张表只有申购/定投、**没有赎回**，所以只能报"本期 N 笔申购 · 共 X 元"
+     ★ 2026-12-14 改为**结构化返回**（用户点开纳指ETF广发：「事件有的太长了」）：
+       原来每条只给一个字符串，格子只能整串铺出来 —— 11.13 → 11.19 那期有 6 笔买入，
+       6 个「日期 ＋ 动作 ＋ 份数」串成一行把「事件」列撑到 **619px**，整张表 1116px
+       （容器只有 690px）→ 必须横滑才看得全 ✗，而且那一行把别行的事件也挤成空白 ✗。
+       现在每条给 {d, act, qty, realized, note, txt}：悬停仍用 txt（全文一字不删 ✓），
+       格子里只做归纳（见下方 evShortOf ✓）。 */
   const eventsOf = (code, prevD, d) => {
     const out = [];
     if (isOnExchange(code)) {
       const nm = C.nameOf(code);
       (((typeof POSITIONS !== "undefined" && POSITIONS.log) || [])).forEach((e) => {
         if (!(e.d > prevD && e.d <= d) || (e.sym !== nm && e.sym !== code)) return;
-        out.push(e.d.slice(5).replace("-", ".") + " " + (e.act || "成交") + (e.qty ? " " + fmtQty(e.qty) + " 份" : "")
-          + (Number.isFinite(e.realized) ? "（已实现 " + fmtAmt(e.realized) + "）" : "")
-          + (e.note ? " · " + e.note : ""));
+        out.push({ d: e.d.slice(5).replace("-", "."), act: e.act || "成交", qty: +e.qty || 0,
+          realized: Number.isFinite(e.realized) ? e.realized : null, note: e.note || "" });
       });
     } else {
       const arr = (((typeof OTC_LOG !== "undefined" && OTC_LOG && OTC_LOG[code]) || [])).filter((e) => e.d > prevD && e.d <= d);
-      if (arr.length) out.push("本期 " + arr.length + " 笔申购 · 共 " + fmtYuan(arr.reduce((a, e) => a + C.num(e.amt), 0)) + " 元");
+      if (arr.length) {
+        const sum = arr.reduce((a, e) => a + C.num(e.amt), 0);
+        out.push({ otc: true, n: arr.length, sum: sum,
+          txt: "本期 " + arr.length + " 笔申购 · 共 " + fmtYuan(sum) + " 元" });
+      }
     }
+    /* 悬停全文：与改前**逐字节一致** ✓（`e.qty ?` 的真值判断也照旧 —— 它本来就只在有份数时才写「份」） */
+    out.forEach((x) => {
+      if (x.txt) return;
+      x.txt = x.d + " " + x.act + (x.qty ? " " + fmtQty(x.qty) + " 份" : "")
+        + (x.realized !== null ? "（已实现 " + fmtAmt(x.realized) + "）" : "")
+        + (x.note ? " · " + x.note : "");
+    });
     return out;
+  };
+  /* 事件格**短写法**（2026-12-14，同一起因）——
+     · 单笔：照旧「日期 ＋ 动作 ＋ 份数」，但日期等于本期日期时省掉（期列已经写着那天 ✓）
+     · 多笔：只给「动作 ＋ N 笔」，跨日的补一个日期区间（11.16–11.19 ✓ 让"不是同一天买的"看得出来）
+     · **份数不进正文**：右边「份数」列已把本期净增份数写全（151,400 → 177,400 ✓），
+       再抄一遍只是把列撑宽 ✗；逐笔的份数 / 单价 / 已实现全在悬停里 ✓
+     · 场外本来就只有一句汇总（「本期 N 笔申购 · 共 X 元」）→ 原样返回 ✓ */
+  const evShortOf = (ev, rowD) => {
+    if (!ev.length) return "";
+    if (ev.length === 1) {
+      const x = ev[0];
+      if (x.otc) return x.txt;
+      return (x.d === rowD ? "" : x.d + " ") + x.act + (x.qty ? " " + fmtQty(x.qty) + " 份" : "")
+        + (x.realized !== null ? "（已实现 " + fmtAmt(x.realized) + "）" : "");
+    }
+    const days = [...new Set(ev.map((x) => x.d).filter(Boolean))].sort();
+    const span = days.length > 1 ? days[0] + "–" + days[days.length - 1]
+      : (days.length === 1 && days[0] !== rowD ? days[0] : "");
+    const cnt = new Map();
+    ev.forEach((x) => cnt.set(x.act, (cnt.get(x.act) || 0) + 1));
+    const acts = [...cnt].map(([a, n]) => (n > 1 ? a + " " + n + " 笔" : a)).join(" ／ ");
+    return (span ? span + " " : "") + acts;
   };
   const kindMark = (k) => (k === "close" ? '<em class="sd-k">清仓</em>'
     : (k === "na" ? '<em class="sd-k na">⚠ 不可归因</em>' : ""));
@@ -2190,13 +2228,13 @@ function saDetailView(C) {
          成本阈值 2 元 ✓：手填快照的 1 元左右抖动要忽略 ✗，真交易是 5 / 200 / 上千 ✓ 不会漏 ✓。 */
       const chgQ = !!(A && B) && Math.abs((A.qty || 0) - (B.qty || 0)) > 0.005;
       const chgC = !!(A && B) && Math.abs((A.cost || 0) - (B.cost || 0)) > 2;
-      /* 行内 chip：只留「日期 ＋ 动作 ＋ 份数」✓（对账单全文进悬停 ✓）；
-         本期事件全在同一天时去掉重复日期前缀 ✓（否则读成「09.28 买入…／09.28 买入…」像出错 ✓）。 */
-      const evHeads = ev.map((t) => t.split(" · ")[0]);
-      const evSameDay = evHeads.length > 1 && evHeads.every((t) => t.slice(0, 5) === evHeads[0].slice(0, 5));
-      const evShort = evHeads.map((t) => (evSameDay ? t.slice(6) : t)).join(" ／ ");
-      rows.push('<tr' + (ev.length ? ' class="sd-traded"' : "") + "><td>" + mdOf(h2.d) + kindMark(h2.kind) + "</td>"
-        + "<td>" + (ev.length ? '<span class="sd-ev" title="' + esc(ev.join("\n")) + '">' + esc(evShort) + "</span>"
+      /* 行内 chip（2026-12-14 改）：由 evShortOf 归纳 —— 单笔「日期 ＋ 动作 ＋ 份数」、
+         多笔「动作 ＋ N 笔」（跨日补日期区间 ✓）；对账单全文仍在悬停里 ✓（title 用 txt ✓）。
+         原来是逐条铺开，6 笔买入那期把这一列撑到 619px → 整表横滑 ✗（见 eventsOf 上方的说明） */
+      const rowD = mdOf(h2.d);
+      const evShort = evShortOf(ev, rowD);
+      rows.push('<tr' + (ev.length ? ' class="sd-traded"' : "") + "><td>" + rowD + kindMark(h2.kind) + "</td>"
+        + "<td>" + (ev.length ? '<span class="sd-ev" title="' + esc(ev.map((x) => x.txt).join("\n")) + '">' + esc(evShort) + "</span>"
           : '<span class="mut">—</span>') + "</td>"
         + '<td class="r num c-qty">' + (B ? pair(A && A.qty, B.qty, fmtQty, chgQ) : "—") + "</td>"
         + '<td class="r num c-px">' + (B ? fpx(pxs(B)) : "—") + "</td>"
