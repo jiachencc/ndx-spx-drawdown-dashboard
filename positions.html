@@ -7590,14 +7590,12 @@ function closeTipPop() { if (tipPop) { tipPop.remove(); tipPop = null; } }
    靠 \n 换行分隔，读起来像一段散文 ✗ → 改成**键值两列**：左侧「评级 / 年化 / 口径 / 数据 / 极值」，
    右侧一句短的；数字用等宽、左列带竖线做视觉锚点 ✓
    ⚠ 新开一个函数而不是改 tipBtn：全页 20+ 处调用都传纯文本，改签名会波及一片 ✗ */
-/* 表格版 ⓘ 浮层（2026-11-22 加，用户：「i 里面的内容格式化 重新设计」）——
-   加仓阶梯那个 ⓘ 原来是 552px 的纯文本：9 只基金全名 + 7 段长句，挤在 340px 宽里读不动 ✗
-   → sections 渲成「小标题 + 三列表格」（名称 / 前高→市值 / 浮盈），notes 渲成键值两列 ——
-     同一份信息，眼睛走三列就能对齐比较，不用在长句里找数字 ✓ */
-function tipBtnTable(cfg, label) {
-  return '<button type="button" class="tip" data-tip-table="' + esc(JSON.stringify(cfg)) + '"'
-    + ' title="' + esc(label || "说明") + '" aria-label="' + esc(label || "说明") + '">i</button>';
-}
+/* ⚠ 2026-12-14 **表格版浮层（tipBtnTable / data-tip-table）已整体退役** ——
+   用户对加仓阶梯那个 ⓘ 的原话：「我说的是不要悬浮窗，直接在这个页面可以点击展开」。
+   它本来只服务「回到前高」这一处（sections 三列表格 + notes 键值两列），
+   现在同一份内容改成卡片里的 <details> 就地展开（见 ladderHtml 的 pjSec / pjNotes）✓
+   → 函数、渲染分支、.tip-sec/.tip-tbl 那组样式一并删掉，免得留一套没人调用的死代码 ✗
+   （键值两列仍然保留：data-tip-rows 走 tipBtnRows，全页多处在用 ✓） */
 function tipBtnRows(rows, label, head) {
   return '<button type="button" class="tip" data-tip-rows="' + esc(JSON.stringify(rows)) + '"'
     + (head ? ' data-tip-head="' + esc(head) + '"' : "")
@@ -7624,25 +7622,6 @@ document.addEventListener("click", (e) => {
   tipPop.setAttribute("role", "note");
   /* 2026-11-22：加了键值结构化模式（data-tip-rows）—— 有就用 <dl> 两列渲染，否则照旧纯文本 ✓ */
   let tipBody = esc(t.dataset.tip || "");
-  /* 表格模式（data-tip-table，2026-11-22）：{ head?, sections:[{t, rows:[[名, 中, 右], …]}], notes:[{k, v}] } */
-  if (t.dataset.tipTable) {
-    try {
-      const cfg = JSON.parse(t.dataset.tipTable);
-      const secs = (cfg.sections || []).map((sc) =>
-        '<div class="tip-sec"><div class="tip-sec-t">' + esc(sc.t) + "</div>"
-        + '<table class="tip-tbl">' + (sc.rows || []).map((r) =>
-          /* 名称列会被 ellipsis 截断（「华安纳斯达克100ETF联接(QD…」）→ 挂 title 看全名 ✓ */
-          "<tr>" + r.map((c, i) => '<td class="tip-td' + i + '"'
-            + (i === 0 ? ' title="' + esc(c) + '"' : "") + ">" + esc(c) + "</td>").join("") + "</tr>"
-        ).join("") + "</table></div>").join("");
-      const notes = (cfg.notes || []).length
-        ? '<dl class="tip-dl">' + cfg.notes.map((it) =>
-          "<dt>" + esc(it.k) + "</dt><dd>" + esc(it.v) + "</dd>").join("") + "</dl>"
-        : "";
-      tipBody = secs + notes;
-      if (cfg.head) t.dataset.tipHead = cfg.head;   // 复用上面的 head 渲染（写在 body 之前）
-    } catch (err) { /* 解析失败就退回纯文本 */ }
-  }
   if (t.dataset.tipRows) {
     try {
       const rowsArr = JSON.parse(t.dataset.tipRows);
@@ -7657,17 +7636,27 @@ document.addEventListener("click", (e) => {
   document.body.appendChild(tipPop);
   /* 贴按钮弹出（2026-09-30，与 index.html 的 .hint-pop 同一套行为）：
      优先放在按钮**下方** 8px 处；下方盛不下（含 8px 边距）就翻到按钮**上方**；
-     左右按按钮中心对齐后再夹进视口（12px 边距）—— 所以贴边上的按钮也不会把弹层顶出屏幕。 */
+     左右按按钮中心对齐后再夹进视口（12px 边距）—— 所以贴边上的按钮也不会把弹层顶出屏幕。
+     ⚠ 2026-12-14：分组可折叠之后**高度不再是一次算完就固定**（收起约 150px，全展开可能翻倍）——
+       原来只量一次高度来定上下：收起时下方放得下 → 一旦点开就把浮层顶出屏幕底部 ✗
+       → 先按 CSS 上限（46vh）量一次"最大形态"，据此选方向；
+         再把 max-height 夹到**那一侧真正放得下的高度** ——
+         之后不管展开哪几组，都只在这块地方里滚动，浮层本身不会被推出视口 ✓ */
   const r = t.getBoundingClientRect();
   const w = Math.min(340, window.innerWidth - 24);
   tipPop.style.width = w + "px";
-  const ph = tipPop.offsetHeight;
+  const cap = Math.round(window.innerHeight * 0.46);        // 与 CSS 的 46vh 一致，量"最大形态"用
+  tipPop.style.maxHeight = cap + "px";
+  const phMax = tipPop.offsetHeight;
   let left = r.left + r.width / 2 - w / 2;
   left = Math.max(12, Math.min(window.innerWidth - w - 12, left));
-  let top = r.bottom + 8;
-  if (top + ph + 8 > window.innerHeight) top = Math.max(8, r.top - ph - 8);
+  const down = window.innerHeight - (r.bottom + 8) - 8;     // 向下可用（去掉 8px 间距与 8px 边距）
+  const up = r.top - 16;                                    // 向上可用（同上，含 8px 边距）
+  const flip = down < phMax && up > down;                   // 下方盛不下且上面更宽 → 翻上去
+  tipPop.style.maxHeight = Math.max(110, Math.min(cap, flip ? up : down)) + "px";
+  const ph = tipPop.offsetHeight;
   tipPop.style.left = left + "px";
-  tipPop.style.top = top + "px";
+  tipPop.style.top = (flip ? Math.max(8, r.top - ph - 8) : r.bottom + 8) + "px";
 });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeTipPop(); });
 window.addEventListener("resize", closeTipPop);   /* 位置是算出来的：窗口一变就可能落到屏幕外，直接关掉 */
@@ -10855,6 +10844,11 @@ function ladderHtml() {
     return '<div class="ldb-row">'
       + '<div class="ldb-head">'
       + '<span class="ldb-nm">' + NAME[c] + "</span>"
+      /* ⚠ 2026-12-14 加「已清仓」灰标记（用户：「已清仓」就用已清仓的灰标记）——
+         科创半导体 12-09 已清仓，但这一行仍留在阶梯里（它是**规则表**：重新入场时按它看档位）；
+         不加标记时「下次 −48% 还差 5.9pp」看起来像在给一个不持有的标的派动作 ✗
+         → 灰色小标记，色阶压到 --tx3（灰 = 既定事实，不是警告色：清仓本身不是异常）✓ */
+      + (it.closed ? '<span class="ldb-closed" title="已清仓 —— 阶梯规则保留，重新入场时按它看在第几档">已清仓</span>' : "")
       + '<span class="ldb-dd-lb" title="' + ddTitle + '">距52周高点</span>'
       + '<b class="ldb-dd">' + neg1(dd) + "</b>"
       /* ⚠ 2026-11-25：「已投 82%」→「第 4 / 5 档」（用户：「我只想看当前回撤到哪个档位」）——
@@ -10967,35 +10961,41 @@ function ladderHtml() {
     oRows.push({ name: f.name, hi, val, pl: val - cost });
   });
   const allVal = pjVal + oVal, allCost = pjCost + oCost, allNow = nowVal + oNow;
-  /* ⚠ 2026-11-22 改成**结构化**（用户：「i 里面的内容格式化 重新设计」）——
-     原来是一段 552px 高的纯文本：9 只基金全名 + 7 段长句挤在 340px 宽里，
-     数字散在句子中间，想比「哪只回前高后赚得多」得逐行读 ✗
-     → sections 走**三列表格**（名称 / 前高→市值 / 浮盈），同列可比；
-       notes 走**键值两列**（口径 / 取值 / 会变 / 两个 +X / 场外 / 同档历史 / 中位），
-       扫一列短键就知道有哪几类说明 ✓ */
-  const tipCfg = {
-    head: "回到前高 · 合并情景（各只回到各自的 52 周最高价，不是某个真实历史时刻）",
-    sections: [
-      { t: "场内 " + pjRows.length + " 只 · 收盘价口径",
-        rows: pjRows.map((r) => [r.name, r.hi + " → " + fmtAbs2(r.val), signed(r.pl)]) },
-    ].concat(oRows.length ? [{
-      t: "场外 " + oRows.length + " 只 · 单位净值口径",
-      rows: oRows.map((r) => [r.name, r.hi + " → " + fmtAbs2(r.val), signed(r.pl)]),
-    }] : []),
-    notes: [
-      { k: "口径", v: "两边都是「各自回到自己的 52 周最高价」的合并情景，不是某个真实历史时刻"
-        + "（场内三个前高分别在 10-12 / 09-22 / 06-25，场外各只也不同）。不含现金、不扣卖出佣金。" },
-      { k: "取值", v: "场内用收盘价（hi52）、场外用单位净值（nav.hi）—— 都取收盘/净值口径，不用盘中价，两边可并排比。" },
-      { k: "会变", v: "份数与成本取当前持仓 —— 后续再加仓，这个数会跟着变（批次越多，回前高的绝对收益越大）。" },
-      { k: "两个 +X", v: "「市值 +X」与上面那行「浮盈 +Y」不是同一个数：前者是「市值增加」（含把当前浮亏填平的那部分），"
-        + "后者是「市值 − 成本」。两者之差正好等于当前浮亏。" },
-      { k: "⚠ 场外", v: "前高市值按**实际市值比例**换算（items.val × hi / 净值），所以 021000 那 400 在途也一并算进去了 ✓"
-        + "（原来用 qty × hi，那 400 没计入 → 整表少算 494 元，2026-11-24 修正）。" },
-      { k: "同档历史", v: "来自 DD_HIST.ndx（FRED 纳指100 · 1995 以来 8,000+ 根，2026-11-27 起换的成本口径），不是这些 ETF / 基金的价格统计 —— "
-        + "它只回答「这个跌幅档历史上一般多久收复」，不是对你的预测（溢价与跟踪误差会让实际更快或更慢）。" },
-    ].concat(st ? [{ k: "⚠ 中位", v: "样本只有 " + st.n + " 次，且都是纳指本身的历史 —— 75% 分位 "
-      + st.p75 + " 个交易日（≈ " + wk(st.p75) + " 周），中位数不等于「大多数都能这么快」，别当承诺。" }] : []),
-  };
+  /* ── 逐只明细**直接摊在卡里**（2026-12-14，用户：「我说的是不要悬浮窗，直接在这个页面可以点击展开」）——
+     原来同一份数字塞进 ⓘ 浮层（340px 宽 × 46vh）：收起前得先滚一屏才读完，
+     而且它和卡上「场内 / 场外 / 合计」那三行是**两套界面**，比一眼要来回跳 ✗
+     → 场内 / 场外 这两行本身当 <details> 标题：**点一下就地展开**逐只明细，再点收起 ✓
+       · 合计行不可展开 —— 它就是上面两行的和，展开只是把同样的数再抄一遍 ✗
+       · 口径说明同样收成一组（7 条长句，默认收起，标题带条数）
+       · 全收起时这块只占 5 行；展开只在卡片内部长高，不遮任何东西 ✓
+     ⚠ 用原生 <details>/<summary>：键盘 Tab/Enter、读屏的展开语义全自带，JS 只负责拼字符串 ✓ */
+  const pjSec = (label, hint, val, pl, cost, rows) =>
+    '<details class="ldb-proj-sec">'
+    + '<summary class="ldb-proj-r"><span class="ldb-proj-n" title="' + esc(hint) + '">'
+    + '<i class="pj-chev">▸</i>' + label + "</span>"
+    + '<b class="ldb-proj-v">' + fmtAbs2(val) + "</b>"
+    + '<span class="ldb-proj-pl ' + (pl >= 0 ? "up" : "down") + '">' + signed(pl)
+    + (cost ? "（" + signedPct((pl / cost) * 100) + "）" : "") + "</span></summary>"
+    + '<table class="ldb-proj-tbl">' + rows.map((r) =>
+      "<tr><td>" + r.name + "</td><td>" + r.hi + " → " + fmtAbs2(r.val) + "</td>"
+      + '<td class="' + (r.pl >= 0 ? "up" : "down") + '">' + signed(r.pl) + "</td></tr>").join("")
+    + "</table></details>";
+  /* ⚠ 说明里的 **加粗** 原来在浮层里是**原样显示星号**的（浮层按纯文本 esc 出来）——
+     现在直接进 innerHTML，先 esc 再只认 **…** 这一种标记，既保住转义又让重点真的有重点 ✓ */
+  const rich = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+  const pjNotes = [
+    { k: "口径", v: "两边都是「各自回到自己的 52 周最高价」的合并情景，不是某个真实历史时刻"
+      + "（场内的前高分别在 10-12 / 09-22 / 06-25，场外各只也不同）。不含现金、不扣卖出佣金。" },
+    { k: "取值", v: "场内用收盘价（hi52）、场外用单位净值（nav.hi）—— 都取收盘/净值口径，不用盘中价，两边可并排比。" },
+    { k: "会变", v: "份数与成本取当前持仓 —— 后续再加仓，这个数会跟着变（批次越多，回前高的绝对收益越大）。" },
+    { k: "两个 +X", v: "「市值 +X」与上面那行「浮盈 +Y」不是同一个数：前者是「市值增加」（含把当前浮亏填平的那部分），"
+      + "后者是「市值 − 成本」。两者之差正好等于当前浮亏。" },
+    { k: "⚠ 场外", v: "前高市值按**实际市值比例**换算（items.val × hi / 净值），所以 021000 那 400 在途也一并算进去了 ✓"
+      + "（原来用 qty × hi，那 400 没计入 → 整表少算 494 元，2026-11-24 修正）。" },
+    { k: "同档历史", v: "来自 DD_HIST.ndx（FRED 纳指100 · 1995 以来 8,000+ 根，2026-11-27 起换的成本口径），不是这些 ETF / 基金的价格统计 —— "
+      + "它只回答「这个跌幅档历史上一般多久收复」，不是对你的预测（溢价与跟踪误差会让实际更快或更慢）。" },
+  ].concat(st ? [{ k: "⚠ 中位", v: "样本只有 " + st.n + " 次，且都是纳指本身的历史 —— 75% 分位 "
+    + st.p75 + " 个交易日（≈ " + wk(st.p75) + " 周），中位数不等于「大多数都能这么快」，别当承诺。" }] : []);
   /* 一行 = 标签 / 前高市值 / 浮盈（含收益率）；三行并排才好比「场内 vs 场外」 */
   const pjRow = (label, val, pl, cost, sum) =>
     '<div class="ldb-proj-r' + (sum ? " sum" : "") + '">'
@@ -11005,12 +11005,14 @@ function ladderHtml() {
     + (cost ? "（" + signedPct((pl / cost) * 100) + "）" : "") + "</span></div>";
   const proj = pjCodes.length && pjRows.length === pjCodes.length
     ? '<div class="ldb-proj">'
-      /* ⚠ 2026-11-22：ⓘ 从「填平浮亏」那行**挪到标题行**（用户：「下面的 i 有点突兀」）——
-         它修饰的是整块「回前高」估算（口径 + 逐只明细），跟在某个具体数字后面像在解释那个数 ✗ */
+      /* ⚠ 头部只留一行「标题 ＋ 一个合并情景标记」：
+         「各只回到各自的前高、不是某个真实历史时刻」这个限定词必须**收起时也看得见**，
+         所以做成标签挂 title；完整的铺陈在下面「口径与说明」第一条 ✓ */
       + '<div class="ldb-proj-h"><span class="ldb-proj-lb">回到 52 周前高（估 · 市值 / 浮盈）</span>'
-      + tipBtnTable(tipCfg, "回到前高：口径与逐只明细") + "</div>"
-      + pjRow("场内 " + pjRows.length + " 只", pjVal, pjPl, pjCost, false)
-      + (oRows.length ? pjRow("场外 " + oRows.length + " 只", oVal, oVal - oCost, oCost, false) : "")
+      + '<span class="ldb-proj-sc" title="各只回到各自的 52 周最高价 —— 这不是某个真实历史时刻的账户，'
+      + '只是把「还差多远」换算成「到了值多少」">合并情景</span></div>'
+      + pjSec("场内 " + pjRows.length + " 只", "点开看逐只 · 收盘价口径（hi52）", pjVal, pjPl, pjCost, pjRows)
+      + (oRows.length ? pjSec("场外 " + oRows.length + " 只", "点开看逐只 · 单位净值口径（nav.hi）", oVal, oVal - oCost, oCost, oRows) : "")
       + (oRows.length ? pjRow("合计", allVal, allVal - allCost, allCost, true) : "")
       /* ⚠ 2026-11-22 拆开说（用户：「比现在多 +109,282 是怎么算的 是不是有问题」）——
          数是**对的**：771,792（回前高后市值）− 662,510（当前市值）= +109,282。
@@ -11021,6 +11023,10 @@ function ladderHtml() {
       + '<span class="ldb-proj-brk">＝ 填平浮亏 <b>' + fmtAbs2(allCost - allNow) + "</b> ＋ 转为浮盈 <b>"
       + signed(allVal - allCost) + "</b></span></div>"
       + (etaTxt ? '<div class="ldb-proj-eta">' + etaTxt + "</div>" : "")
+      + '<details class="ldb-proj-sec ldb-proj-notes">'
+      + '<summary class="ldb-proj-sum"><i class="pj-chev">▸</i>口径与说明 ' + pjNotes.length + " 条</summary>"
+      + '<dl class="ldb-proj-dl">' + pjNotes.map((it) =>
+        "<dt>" + esc(it.k) + "</dt><dd>" + rich(it.v) + "</dd>").join("") + "</dl></details>"
       + "</div>"
     : "";
   /* 溢价与指数跌幅（2026-11-22）：给卡底那条「价格口径」用 —— 全从数据算，不写死 */

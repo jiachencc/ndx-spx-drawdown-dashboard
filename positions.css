@@ -852,18 +852,6 @@
   .tip-pop .tip-dl dt { color: var(--tx3); font-size: 10.5px; white-space: nowrap;
     padding-left: 6px; border-left: 2px solid var(--line); line-height: 1.5; }
   .tip-pop .tip-dl dd { margin: 0; color: var(--tx2); line-height: 1.55; }
-  /* 表格模式（2026-11-22）：分组小标题 + 三列表格 —— 名称 / 前高→市值 / 浮盈，
-     同列右对齐、等宽，一眼横向比得出谁赚得多 ✓ */
-  .tip-pop .tip-sec { margin-top: 7px; }
-  .tip-pop .tip-sec:first-child { margin-top: 0; }
-  .tip-pop .tip-sec-t { font-size: 9.5px; color: var(--tx3); margin-bottom: 2px; letter-spacing: .02em; }
-  .tip-pop .tip-tbl { width: 100%; border-collapse: collapse; font-size: 10px;
-    font-family: var(--mono); font-feature-settings: "tnum"; }
-  .tip-pop .tip-tbl td { padding: 1.5px 0; line-height: 1.5; }
-  .tip-pop .tip-tbl .tip-td0 { color: var(--tx2); max-width: 118px; overflow: hidden;
-    text-overflow: ellipsis; white-space: nowrap; padding-right: 6px; }
-  .tip-pop .tip-tbl .tip-td1 { color: var(--tx3); text-align: right; white-space: nowrap; padding-right: 7px; }
-  .tip-pop .tip-tbl .tip-td2 { color: var(--tx); text-align: right; white-space: nowrap; font-weight: 700; }
   /* 徽标：一个词说明一档事实（假设 / 已是最低 / 你持有），比整句说明省 80% 宽度 */
   .pill { display: inline-block; padding: 0 5px; margin-left: 4px; border: 1px solid var(--line); background: var(--card2);
     border-radius: 999px; font-size: var(--fs-xxs); font-weight: 400; color: var(--tx2); white-space: nowrap; }
@@ -2800,6 +2788,11 @@
 /* 数字前的口径标签（2026-11-12 加）：原来 −6.3% 是裸数字，读者要靠猜 ✗
    —— 10px 灰字，与「已投 73%」同一层级；不进一级色（§4.2 色阶倒挂）✓ */
 .ldb-dd-lb { font-size: var(--fs-xxs); color: var(--tx3); white-space: nowrap; cursor: help; }
+/* 「已清仓」灰标记（2026-12-14，用户：「已清仓」就用已清仓的灰标记）——
+   清仓是**既定事实**、不是异常 → 灰（--tx3），不用警告色（琥珀留给「已越出阶梯设计」那种真异常）✓
+   ⚠ 不参与 flex 弹性（flex:0 0 auto）：名称列已经会 ellipsis 收缩，标记必须整词显示 ✗ */
+.ldb-closed { flex: 0 0 auto; font-size: 9px; line-height: 1.5; padding: 0 4px; border-radius: 3px;
+  border: 1px solid var(--line); background: var(--card2); color: var(--tx3); white-space: nowrap; }
 .ldb-dd { font-family: var(--mono); font-size: var(--fs-sm); font-weight: 700; color: var(--down);
   font-feature-settings: "tnum"; }
 .ldb-cum { font-size: var(--fs-xxs); color: var(--tx3); white-space: nowrap; }
@@ -2980,7 +2973,9 @@
 .ldb-proj-r .ldb-proj-v { font-size: var(--fs-xs); }
 .ldb-proj-r.sum { margin-top: 5px; padding-top: 5px;
   border-top: 1px dashed rgba(90, 169, 255, .22); }
-.ldb-proj-r.sum .ldb-proj-n { color: var(--tx2); }
+/* ⚠ 「合计」没有箭头（不可展开），但它是同一列 —— 补一个箭头宽的内缩，
+   否则整行标签会比上面两行**左移 11px**，三行看起来参差不齐 ✗ */
+.ldb-proj-r.sum .ldb-proj-n { color: var(--tx2); padding-left: 11px; }
 .ldb-proj-v { font-family: var(--mono); font-size: var(--fs-sm); font-weight: 700; color: var(--tx2);
   font-feature-settings: "tnum"; }
 .ldb-proj-pl { font-family: var(--mono); font-size: var(--fs-xs); font-weight: 700;
@@ -2989,11 +2984,50 @@
 .ldb-proj-pl.down { color: var(--down); }
 .ldb-proj-sub { margin-top: 3px; font-size: var(--fs-xxs); color: var(--tx3); }
 .ldb-proj-sub b { color: var(--tx2); font-family: var(--mono); font-feature-settings: "tnum"; }
-.ldb-proj-sub .tip { margin-left: 4px; }
 /* 第三行：历史修复速度（与上面两行**不同源**，故用虚线隔开 + 更弱的色，避免被读成"同一件事的延伸"） */
 .ldb-proj-eta { margin-top: 5px; padding-top: 5px; border-top: 1px dashed rgba(90, 169, 255, .22);
   font-size: var(--fs-xxs); color: var(--tx3); line-height: 1.5; }
 .ldb-proj-eta b { color: var(--tx2); font-family: var(--mono); font-feature-settings: "tnum"; }
+/* ── 场内 / 场外 **就地展开**（2026-12-14，用户：「不要悬浮窗，直接在这个页面可以点击展开」）──
+   原来逐只明细在 ⓘ 浮层里（点开一层、看数、关掉，才能回到卡片继续比）✗
+   → 这两行**既是汇总也是 <summary>**：三列网格与「合计」行完全同一套（标签/市值/浮盈），
+     点它就地长出逐只明细表，明细与汇总在同一个位置，不用换个界面 ✓
+   ⚠ summary 默认是 list-item，会自带三角并把网格挤歪 → 这里显式 list-style:none ＋ 关掉
+     Safari 的 ::-webkit-details-marker，展开指示改用标签前那颗 .pj-chev ✓ */
+.ldb-proj-sec { margin-top: 4px; }
+.ldb-proj-sec > .ldb-proj-r { margin-top: 0; cursor: pointer; user-select: none; list-style: none; }
+.ldb-proj-sec > .ldb-proj-r::-webkit-details-marker { display: none; }
+.ldb-proj-sec > .ldb-proj-r:hover .ldb-proj-n { color: var(--tx); }
+.ldb-proj-sec > .ldb-proj-r:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; border-radius: 4px; }
+.pj-chev { font-style: normal; display: inline-block; width: 8px; margin-right: 3px;
+  font-size: 10px; color: var(--tx3); transition: transform .12s ease; }
+.ldb-proj-sec[open] > .ldb-proj-r .pj-chev { transform: rotate(90deg); }
+.ldb-proj-tbl { width: 100%; border-collapse: collapse; margin: 2px 0 3px;
+  font-family: var(--mono); font-size: var(--fs-xxs); font-feature-settings: "tnum"; }
+.ldb-proj-tbl td { padding: 1.5px 0; line-height: 1.5; }
+.ldb-proj-tbl td:first-child { color: var(--tx2); max-width: 150px; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; padding-right: 6px; }
+.ldb-proj-tbl td:nth-child(2) { color: var(--tx3); text-align: right; white-space: nowrap; padding-right: 8px; }
+.ldb-proj-tbl td:last-child { text-align: right; white-space: nowrap; font-weight: 700; color: var(--tx2); }
+.ldb-proj-tbl td.up { color: var(--up); }
+.ldb-proj-tbl td.down { color: var(--down); }
+/* 口径说明同一套折叠：标题比上面两条汇总更弱（它是注释，不是数据），虚线把它和数字分开 */
+.ldb-proj-sum { margin-top: 5px; padding-top: 5px; border-top: 1px dashed rgba(90, 169, 255, .22);
+  font-size: var(--fs-xxs); color: var(--tx3); cursor: pointer; user-select: none;
+  list-style: none; display: flex; align-items: center; }
+.ldb-proj-sum::-webkit-details-marker { display: none; }
+.ldb-proj-sum:hover, .ldb-proj-sum:focus-visible { color: var(--tx2); }
+.ldb-proj-sum:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; border-radius: 4px; }
+.ldb-proj-dl { margin: 4px 0 1px; display: grid; grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 8px; align-items: baseline; }
+.ldb-proj-dl dt { font-size: var(--fs-xxs); color: var(--tx3); white-space: nowrap;
+  padding-left: 5px; border-left: 2px solid var(--line); line-height: 1.5; }
+.ldb-proj-dl dd { margin: 0; font-size: var(--fs-xxs); color: var(--tx3); line-height: 1.55; }
+.ldb-proj-dl b { color: var(--tx2); font-weight: 700; }
+/* 「合并情景」标记（2026-12-14）：说明收起来之后，「不是某个真实历史时刻」这句限定词
+   必须**一直看得见** —— 做成标题行右侧的小标签，完整解释挂 title ✓ */
+.ldb-proj-sc { font-size: 9.5px; color: var(--tx3); border: 1px solid var(--line);
+  border-radius: 3px; padding: 0 4px; white-space: nowrap; cursor: help; }
 
 /* 图例 */
 .ld-legend2 { display: flex; align-items: center; gap: 5px; flex-wrap: wrap;
