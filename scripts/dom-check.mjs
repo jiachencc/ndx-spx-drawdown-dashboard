@@ -3198,6 +3198,47 @@ check("页面无 JS 报错", errors.length === 0, errors.slice(0, 3).join(" | ")
   idom.window.close();
 }
 
+/* ── 加仓阶梯卡：「块不允许**静默**消失」──────────────────────────────────────
+   ⚠ 2026-12-14 补（用户：「我记得之前有一个涨回高点，怎么没见了」）——
+   12-09 清仓科创半导体后，`proj` 的守卫写成 `pjRows.length === CODES.length`：
+   pjRows 只装有持仓的（3），CODES 含已清仓的那只（4）→ 3 ≠ 4，
+   整块「回到前高」连提示都没有地消失，**五天里没有任何门禁发现** ✗
+   → 这里只断言两件结构性的事：① 卡片一定渲染出阶梯行；
+     ② 「回到前高」该不该出现，按**有持仓且跌得起**的只数判定，不看 CODES 长度 ✓
+   具体金额不在这里核对 —— 它们由上面的总资产/浮盈恒等式覆盖 ✓ */
+{
+  const card = win.document.getElementById("ladder-card");
+  const rowsN = card ? card.querySelectorAll(".ldb-row").length : 0;
+  check("加仓阶梯：卡片渲染出阶梯行（" + rowsN + " 行）",
+    !!card && rowsN > 0,
+    card ? "innerHTML " + card.innerHTML.length + " 字符" : "找不到 #ladder-card");
+  /* ⚠ 判定条件全部从页面自己取（POSITIONS.hold / LADDER.levels / TREND.items），
+     不在这里再抄一份代码列表 —— 抄一份就会和页面里的 CODES 各自漂移 ✗ */
+  const facts = (() => {
+    try {
+      return JSON.parse(win.eval("JSON.stringify((() => {"
+        + "const held = (typeof POSITIONS !== \"undefined\" ? (POSITIONS.hold || []) : []).map((h) => h.code);"
+        + "const lv = (typeof LADDER !== \"undefined\" && LADDER.levels) ? Object.keys(LADDER.levels) : [];"
+        + "const T = (typeof TREND !== \"undefined\" && TREND.items) || {};"
+        + "const inLv = held.filter((c) => lv.indexOf(c) >= 0);"
+        + "const lack = inLv.filter((c) => !(T[c] && Number.isFinite(T[c].hi52) && Number.isFinite(T[c].px)));"
+        + "return { held, inLv, lack };"
+        + "})())"));
+    } catch (e) { return null; }
+  })();
+  const proj = card ? card.querySelector(".ldb-proj") : null;
+  const want = facts ? facts.inLv.length : -1;
+  check("加仓阶梯：「回到前高」块必须出现（有持仓且跌得起的 " + want + " 只）",
+    !!facts && (facts.lack.length ? !proj : !!proj),
+    !facts ? "取不到 POSITIONS/LADDER/TREND"
+      : facts.lack.length ? "有只缺前高价，按设计不出块：" + facts.lack.join("/")
+        : (proj ? "已渲染 ✓" : "缺失 —— 守卫是不是又拿去比 CODES.length 了 ✗"));
+  const lb = proj && proj.querySelector(".ldb-proj-n") ? proj.querySelector(".ldb-proj-n").textContent.replace(/\s+/g, "") : "";
+  check("加仓阶梯：「回到前高」只数＝有持仓只数，不把清仓标的算进去",
+    !proj || lb.indexOf("场内" + want + "只") >= 0,
+    "标签「" + lb + "」（应为「场内" + want + "只」）");
+}
+
 let failed = 0;
 for (const c of checks) {
   if (!c.ok) failed++;

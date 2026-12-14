@@ -10895,6 +10895,13 @@ function ladderHtml() {
   const holdOf = (code) => (typeof POSITIONS !== "undefined" ? (POSITIONS.hold || []).find((h) => h.code === code) : null);
   let pjCost = 0, pjVal = 0, nowVal = 0;
   const pjRows = [];
+  /* ⚠ 2026-12-14 修一处静默变空（用户：「我记得之前有一个涨回高点，怎么没见了」）——
+     守卫原来写 `pjRows.length === CODES.length`，但 CODES 有 4 只（含 12-09 已清仓的科创半导体），
+     而 pjRows 只装**有持仓**的（清仓那只本来就该 0 成本 0 市值、不进合计）→ 3 ≠ 4，
+     整块「回到前高」连提示都没有地消失了 ✗
+     守卫的本意是「有持仓的每一只都必须拿得到前高价，缺一只合计会静默低估」，
+     所以分母改用**有持仓的代码数**；清仓标的不再参与这个判断 ✓ */
+  const pjCodes = CODES.filter((c) => holdOf(c));
   CODES.forEach((c) => {
     const h = holdOf(c), it = T[c] || {};
     if (!h || !Number.isFinite(it.hi52) || !Number.isFinite(it.px)) return;
@@ -10996,13 +11003,13 @@ function ladderHtml() {
     + '<b class="ldb-proj-v">' + fmtAbs2(val) + "</b>"
     + '<span class="ldb-proj-pl ' + (pl >= 0 ? "up" : "down") + '">' + signed(pl)
     + (cost ? "（" + signedPct((pl / cost) * 100) + "）" : "") + "</span></div>";
-  const proj = pjRows.length === CODES.length
+  const proj = pjCodes.length && pjRows.length === pjCodes.length
     ? '<div class="ldb-proj">'
       /* ⚠ 2026-11-22：ⓘ 从「填平浮亏」那行**挪到标题行**（用户：「下面的 i 有点突兀」）——
          它修饰的是整块「回前高」估算（口径 + 逐只明细），跟在某个具体数字后面像在解释那个数 ✗ */
       + '<div class="ldb-proj-h"><span class="ldb-proj-lb">回到 52 周前高（估 · 市值 / 浮盈）</span>'
       + tipBtnTable(tipCfg, "回到前高：口径与逐只明细") + "</div>"
-      + pjRow("场内 " + CODES.length + " 只", pjVal, pjPl, pjCost, false)
+      + pjRow("场内 " + pjRows.length + " 只", pjVal, pjPl, pjCost, false)
       + (oRows.length ? pjRow("场外 " + oRows.length + " 只", oVal, oVal - oCost, oCost, false) : "")
       + (oRows.length ? pjRow("合计", allVal, allVal - allCost, allCost, true) : "")
       /* ⚠ 2026-11-22 拆开说（用户：「比现在多 +109,282 是怎么算的 是不是有问题」）——
