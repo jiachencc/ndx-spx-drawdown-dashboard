@@ -3744,11 +3744,34 @@ function renderTrendLegend() {
   } else if (trendView === "dd") {
     html = item("dn", "回撤", "红色实线＋面积＝资金流调整后单位净值相对历史峰值的回撤（0 在顶，越深越亏）；圆点为各期快照");
   } else {
+    /* ⚠ 2026-12-14 灰线补「差额」结论（用户选「同节奏纳指补差额」）——
+       原来图例只有名字、图上只有端点「同节奏 83.6万」，「同样的钱买纳指现在多少、你差多少」
+       要读者自己减；而收益率卡里早就有「相对同节奏 −X pp」的现成结论，金额视图却缺这一句 ✗
+       ⚠ 必须**同一天**比：基准末点常与组合末点不同日（纳指收盘要等美东），
+         拿今天的估算资产去减 12-11 的基准，等于把两天的涨跌算成"超额" ✗
+         → 取基准末点那天组合的资产（与 benchRelAt 同一做法），那天没有点才退回末点 ✓ */
+    const bp = trendBenchPts(trendPts);
+    const bl = bp && bp.length ? bp[bp.length - 1] : null;
+    const at = bl ? (trendPts.find((o) => o.d === bl.d) || trendPts[trendPts.length - 1]) : null;
+    const bDelta = (bl && at) ? at.val - bl.v : null;
+    const bTxt = bl
+      ? '<i class="base"></i>同节奏纳指 ' + fmtAbs2(bl.v)
+        /* ⚠ 只写「你多 / 你少 X 元」不写百分比：390px 下图例会被撑成 3 行（27 → 67px），
+           而百分比在 KPI 与「收益率」视图里都有 —— 这里只补那个缺的金额差 ✓ */
+        + (bDelta === null ? "" : ' · <b class="' + cls(bDelta) + '">' + (bDelta >= 0 ? "你多 " : "你少 ")
+          + fmtAbs2(bDelta) + "</b>")
+      : item("base", "同节奏纳指", "");
     html = item("", "总资产", "蓝色实线＝总资产；空心圆点＝今日估算（盘中读数，尚未收盘）") +
       '<button type="button" class="lg-toggle on" id="lg-cost" aria-pressed="true" title="青色虚线＝累计投入＝外部净转入（含全额清仓加回）。两条线之间的竖直间距就是**累计收益（含已实现）**：资产线在上＝赚（绿色填充）；在下＝亏（不铺色，「水下」由两线相对位置表达，铺满红底会被误读成图表背景）。点本文可开关这条线"><i class="cost"></i>累计投入（可点开关）</button>' +
-      item("base", "同节奏纳指" + (benchIsBehind() ? "（截至 " + mdOf(benchDrawLastDay()) + "）" : ""),
-        "灰色密虚线＝同节奏基准：把每一期的外部净流入在当天按纳指收盘买入，其余时间随纳指涨跌。回答「同样的钱、同样的日期，全买纳指今天是多少」。末点＝最近一个有纳指收盘的日期（基准点位缺当日时自动停在前一天，不猜 ✓；该日期已标在标签上 ✓）。" +
-        "（基准点位由 CI 每晚跑 scripts/sync-bench.mjs 自动补 ✓、只补不覆盖 ✓。）");
+      '<span title="灰色密虚线＝同节奏基准：把每一期的外部净流入在当天按纳指收盘买入，其余时间随纳指涨跌，回答「同样的钱、同样的日期，全买纳指现在是多少」。'
+      + '后面那个差额是**同一天**的对比 —— 基准末点 ' + (bl ? bl.d : "—") + ' 那天的基准市值 vs 你在同一天的资产；'
+      + '必须同一天才可比：纳指收盘要等美东，基准末点常常比组合晚一期。'
+      + '末点＝最近一个有纳指收盘的日期（缺当日时自动停在前一天，不猜 ✓）。'
+      + '（基准点位由 CI 每晚跑 scripts/sync-bench.mjs 自动补 ✓、只补不覆盖 ✓。）">' + bTxt + "</span>" +
+      /* 阴影释义（2026-12-14，用户选「图例补阴影说明」）——
+         绿带就是累计收益，原来只写在悬停提示里；手机上没有 hover，等于没解释 ✗ */
+      '<span title="两条线之间的绿色阴影＝累计收益（总资产 − 累计投入，含已卖出的兑现盈亏）。只在浮盈段铺色；浮亏段不铺 —— 「水下」由资产线在投入线下方表达，铺满红底会被误读成图表背景。">'
+      + '<i class="fill"></i>阴影＝累计收益</span>';
   }
   el.innerHTML = html;
   syncCostBtn();
@@ -4139,17 +4162,31 @@ function renderTrendKpis(pts) {
   const whole = buildPnlPts();
   let deepW = null;
   if (whole.length) { deepW = whole[0]; whole.forEach((p) => { if (p.pl < deepW.pl) deepW = p; }); }
+  /* 金额口径的「距最高」（2026-12-14，用户选「回撤 KPI 补金额」）——
+     「最大回撤（区间）」是净值口径的百分比（剔除转入/转出），金额视图的读者真正想问的是
+     「我现在比最高点少了多少钱」——那个数原来**哪儿都没有** ✗
+     ⚠ 峰值取**含今日估算**的资产线（与图一致）；今日若创新高，这句自动不出现（不写 +0）✓ */
+  const peakP = pts.reduce((a, b) => (b.val > a.val ? b : a), pts[0]);
+  const dPeakM = last.val - peakP.val;
   el.innerHTML =
-    '<div class="kpi"><div class="k-label">总资产' + (last.isToday ? "（估）" : "") + '</div><div class="k-val">' + fmtYuan(last.val) + '</div><div class="k-sub ' + cls(dTotB) + '">' + fmtPct(base.val ? dTotB / base.val : 0, 1) + ' 较基线</div></div>' +
+    /* 总资产副行补金额（2026-12-14）：原来只有「−0.9% 较基线」，金额视图的读者要的是钱 ——
+       「少了多少」得自己乘一遍 ✗（百分比保留在后面，两者一个给方向、一个给量级）*/
+    '<div class="kpi"><div class="k-label">总资产' + (last.isToday ? "（估）" : "") + '</div><div class="k-val">' + fmtYuan(last.val) + '</div><div class="k-sub ' + cls(dTotB) + '">' + fmtAmt(dTotB) + " 元 · " + fmtPct(base.val ? dTotB / base.val : 0, 1) + ' 较基线</div></div>' +
     '<div class="kpi"><div class="k-label">当前收益率</div><div class="k-val ' + cls(r1) + '">' + fmtPct(r1, 2) + '</div><div class="k-sub" title="' + rateTip + '">TWR <span class="' + cls(twr) + '">' + (twr === null ? "—" : fmtPct(twr, 2)) + '</span></div></div>' +
     (ddN ? (function () {
       const ddv = ddN.dd[ddN.deepI];
       /* 区间内一路新高时不再写「−0.00% · 未修复」—— 那句读起来像坏了（2026-09-23：
          默认档改为「近5次」后，5 期窗口常常全程上涨，这个 KPI 会频繁命中这种情形）。 */
       const flat = Math.abs(ddv) < 0.0005;
-      return '<div class="kpi"><div class="k-label" title="资金流调整后的单位净值回撤（按 TWR 方式逐期剔除转入/转出，避免把转账造成的资产跳变当成回撤）；区间口径，随上方时间范围变化。">最大回撤（区间）</div>' +
+      return '<div class="kpi"><div class="k-label" title="资金流调整后的单位净值回撤（按 TWR 方式逐期剔除转入/转出，避免把转账造成的资产跳变当成回撤）；区间口径，随上方时间范围变化。副行的「距最高」是**金额口径**（含今日估算的资产线峰值），与百分比不是同一个算法。">最大回撤（区间）</div>' +
         '<div class="k-val' + (flat ? "" : " down") + '"' + (flat ? ' style="color:var(--tx3)"' : "") + ">" + (flat ? "无回撤" : fmtPct(ddv, 2)) + "</div>" +
-        '<div class="k-sub" style="color:var(--tx3)">' + (flat ? "区间内步步新高" : mdOf(ddPts[ddN.deepI].d) + (ddN.recI >= 0 ? " · 已修复" : " · 未修复")) + "</div></div>";
+        /* ⚠ 副行是 nowrap + ellipsis（.trend-kpis .k-sub），写太长会把**金额截掉** ——
+           390px 实测「12.11 · 未修复 · 距最高 −10,292」超出 25px ✗
+           → 有金额时只留「峰值日 + 金额」（−10,292 本身就说明没修复）；
+             已回到峰值附近（|差| < 1 元）时才回到原来的「日期 · 已修复 / 未修复」✓ */
+        '<div class="k-sub" style="color:var(--tx3)">' + (flat ? "区间内步步新高"
+          : dPeakM < -1 ? mdOf(peakP.d) + " · 距最高 " + fmtAmt(dPeakM)
+            : mdOf(ddPts[ddN.deepI].d) + (ddN.recI >= 0 ? " · 已修复" : " · 未修复")) + "</div></div>";
     })() : "") +
     (deepW ? '<div class="kpi"><div class="k-label" title="建仓以来最深的累计浮亏（合计口径：场内 ＋ 场外 5 个基金渠道，两者都是 App 月度读数）。⚠ 与「最大回撤（区间）」的全账户净值口径不是同一个数；不含现金，招行的理财/黄金按用户口径（债基、低风险）不计入">最大浮亏' + (pnlHasOtc() ? "" : " · 场内") + '</div><div class="k-val down">' + fmtAmt(deepW.pl) + '</div><div class="k-sub" style="color:var(--tx3)">' + (+deepW.d.slice(5, 7)) + "." + (+deepW.d.slice(8, 10)) + ' · 全程</div></div>' : "");
 }

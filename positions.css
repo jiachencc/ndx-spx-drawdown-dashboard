@@ -1718,6 +1718,9 @@
   .trend-legend i { display: inline-block; width: 14px; height: 0; border-top: 2px solid var(--blue); vertical-align: middle; margin-right: 4px; border-radius: 2px; }
   .trend-legend i.cost { border-top-style: dashed; border-top-color: var(--cyan); }
   .trend-legend i.base { border-top-color: var(--tx); border-top-style: dashed; }   /* 与图内基准线同色 */
+  /* 阴影图例（2026-12-14）：绿带＝累计收益 —— 它不是一条线，所以画成一小块填充色块 ✓
+     ⚠ 只覆盖 height / border / background 三项：父级的 inline-block 与 margin 保持不动 ✓ */
+  .trend-legend i.fill { height: 8px; border: 0; border-radius: 2px; background: rgba(45, 212, 167, .28); }
   .trend-legend i.dn { border-top-color: var(--down); }
   /* 盈亏全程的两条分量线（2026-10-04）：场内＝青、场外＝黄；**虚线**（与合计的实线区分，
      用户 2026-10-04 意见："场内/外可以用虚线，视觉更清楚"）→ 图例色块也同步为虚线。 */
