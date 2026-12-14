@@ -1801,7 +1801,14 @@
   /* 92 → **111**（2026-11-03）：四个视图的格子数/副标行数不同，实测自然高度是
      pnl/金额/回撤 111、收益率 95（少一行副标）→ 切视图时下方图表会跳 16px ✗
      统一到最高的 111 后四个视图一模一样，图表纹丝不动 ✓ */
-  .trend-readout.ro-rich { text-align: left; min-height: 111px; }
+  .trend-readout.ro-rich { text-align: left; min-height: 111px; justify-content: flex-start; }
+  /* ⚠ 2026-12-14 `justify-content: center → flex-start`（用户：「鼠标从第一期到第二期时有一个
+     较上期会导致 UI 上浮」）——
+     「金额」视图第 1 期没有上期，`较上期 ＝ 市场 ＋ 资金` 那行整行不渲染 → 内容矮 22px；
+     盒子高度被 min-height 钉在 111px 没错，但 **居中**会把剩下的空白对半分到上下 →
+     实际是整块文字往下沉 13.5px（实测 .ro-head 距顶 20.6px → 7.1px），
+     鼠标从第 1 点划到第 2 点，标题与三列数字一起跳一下 ✗
+     → 顶部对齐：缺行只会在**底部**留白，文字位置纹丝不动 ✓（四条视图都受益） */
   .trend-readout .nb { white-space: nowrap; }
   /* 窄屏口径行必须能折行（2026-10-04）：「盈亏全程」视图那条口径文案很长，nowrap 下它会以单行
      摊开（实测 739px，把 390px 视口顶出 381px 横向滚动）。光去掉 nowrap 不够 —— 它在 .ro-attr
@@ -1842,6 +1849,16 @@
   .ro-v { color: var(--tx); font-weight: 700; white-space: nowrap; line-height: 1.35;
     font-variant-numeric: tabular-nums; }
   .ro-v.up { color: var(--up); } .ro-v.down { color: var(--down); }
+  /* ⚠ 2026-12-14 窄屏再收紧一档间距（10 → 8）＋ 格子下限 5em → 4.6em：
+     「盈亏全程」五格 × 55px ＋ 四道 10px ＝ 275 ＋ 40 ＝ **315px**，而
+     390px 视口可用 326 ✓、414 可用 350 ✓，但 380 只有 316（差 1px）、375 只有 311 ✗
+     → 差之毫厘就折成「4＋1」两行、读数条 111 → 164px，鼠标划到那几个月图表上下跳 53px。
+     收紧后 5 × 50.6 ＋ 32 ＝ **285px**，360px 视口（296）也放得下 ✓
+     （320px 仍会折行 —— 五格在这个宽度上物理放不下，不再强求） */
+  @media (max-width: 430px) {
+    .ro-grid { column-gap: 8px; }
+    .ro-cell { min-width: 4.6em; }
+  }
   .ro-sub { font-size: var(--fs-xxs); color: var(--tx3); white-space: nowrap; }
   .ro-attr { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 3px; margin-top: 5px; padding-top: 5px; border-top: 1px dashed var(--line-soft); font-size: var(--fs-xxs); color: var(--tx3); }
   /* 「当月拆分场内 −17,378」原来粘在一起 ✗ —— 标签后统一留半格 */

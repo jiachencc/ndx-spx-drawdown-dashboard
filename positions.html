@@ -4805,7 +4805,11 @@ function showXhair(i) {
             /* 「上证 −6.40%」去掉中间空格 → 10 字符，正好收进 5em 的格子 ✓ 否则它是最宽的那格，
                会把五格挤成两行 ✗ */
             '<span class="ro-sub">上证' + (Number.isFinite(bm.bench) ? fmtPct(bm.bench / 100, 2) : "—") + "</span>", cls(bm.pct))
-          : roCell("场内当月", "—", '<span class="ro-sub">该月无场内读数</span>', "")) + "</div>" +
+          /* ⚠ 2026-12-14 副标「该月无场内读数」→「无场内读数」：8 个汉字 ≈ 80px，
+             是全五格里最宽的一格 → 390px 下把五格挤成「4＋1」两行，读数条 111 → 164px，
+             鼠标划到该月图表上下跳 53px ✗（这条缝隙此前被「上证−6.40%」的 10 字符刚好填住，
+             只有场内还没开始的 2026-03～05 月才暴露）。5 个汉字 ≈ 50px，收进 5em ✓ */
+          : roCell("场内当月", "—", '<span class="ro-sub">无场内读数</span>', "")) + "</div>" +
       /* 口径行只留一句短的（原先把整段来源说明摊在这里，窄屏会顶出横向滚动 ✗）；
          完整说明收进原生 title —— 用户 2026-10-04 意见：「合计口径 这行太长了，精简一些」。
          ① 当月拆分也放这一行（做成小字、不占格子：5 格在 390px 下已经够挤了）*/
@@ -4837,9 +4841,13 @@ function showXhair(i) {
     for (let j = 1; j <= k; j++) if (N.nav[j] >= N.nav[pk]) pk = j;
     const ago = k - pk;
     ro.innerHTML = roHead("净值口径", "snap", "资金流调整后的单位净值回撤（逐期剔除转入 / 转出）；0 在顶、越深越亏") +
-      '<div class="ro-grid">' + roCell("回撤", fmtPct(N.dd[k], 2), ago === 0 ? '<span class="ro-sub">峰值</span>' : null, N.dd[k] < -0.0005 ? "down" : "up") +
+      /* ⚠ 2026-12-14 「峰值」从**副标**挪进「距前高」的取值（用户报的同一类跳动）——
+         原来 ago === 0 时「回撤」格多一行副标，读数条从 111px 撑到 127px，
+         鼠标从第 1 点划到第 2 点下方图表会上下跳 16px ✗
+         → 副标删掉，把「峰值」这个词放进第三格的数值位置（信息不丢，格子一样高 ✓）*/
+      '<div class="ro-grid">' + roCell("回撤", fmtPct(N.dd[k], 2), null, N.dd[k] < -0.0005 ? "down" : "up") +
         roCell("单位净值", N.nav[k].toFixed(4)) +
-        roCell("距前高", ago === 0 ? "—" : ago + " 期") + "</div>" +
+        roCell("距前高", ago === 0 ? "本期峰值" : ago + " 期") + "</div>" +
       '<div class="ro-attr"><span class="nb"><span class="ro-k">与「最大浮亏」（App 口径）不同：这里逐期剔除转入 / 转出，避免把转账当成回撤</span></span></div>';
   } else {
     /* 金额视图：三层结构（状态头 / 三列主数 / 归因等式）——
