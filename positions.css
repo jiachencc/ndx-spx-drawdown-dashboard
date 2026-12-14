@@ -3637,7 +3637,13 @@ details.bar-fold[open] > summary { margin-bottom: 2px; }
   padding: 2px 0; border: 1px solid var(--line-soft); border-radius: 3px; color: var(--tx3);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tr-seg > i.on { background: rgba(91,163,255,.16); border-color: rgba(91,163,255,.55);
-  color: var(--tx); font-weight: 600; }
+  color: var(--tx); font-weight: 600;
+  /* 2026-12-14 段内微填充：--fill 是当前值在该段里的相对进度（RSI 35–70 / 52周 35–65 分位）。
+     伪元素作为 i 的第一个子层、z-index:-1 ＋ isolation —— 只压在底色上，不盖住文字 ✓
+     只给 RSI / 52周 传 --fill；均线那行没传 → 默认 100%（整段同色，仍是"落在哪一段"的读法） */
+  position: relative; isolation: isolate; }
+.tr-seg > i.on::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0;
+  width: var(--fill, 100%); background: rgba(91,163,255,.18); z-index: -1; }
 /* 数值塞进当前段（2026-12-05 第四版）——右侧那个重复的 <b> 已删 */
 .tr-seg > i > b { font-family: var(--mono); font-weight: 700; margin-left: 4px;
   color: var(--tx); font-feature-settings: "tnum"; }
