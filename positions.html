@@ -10441,42 +10441,40 @@ function posLogHtml(p, r, pl) {
          两行小字全部并进段内，卡片少 2 行、不用上下对读 ✓
          每段带的数字含义固定：**两端段＝该档的边界值，当前段＝当前值** */
       const fmtN = (v) => Number.isFinite(v) ? String(v) : "—";
-      /* ⚠ 2026-12-14（用户：「均线 RSI 52周 有更好的呈现方式吗？能量条？」选「先做 1」）：
-         不改你已认可的「三段阶梯／当前段高亮」读法，只在**当前段内部**补一小截进度填充 ——
-         RSI 47 与 68 都叫「中性」，但离超买差多远不一样；52周 40% 与 60% 同理。
-         均线不填：它是「上／之间／下」的序关系，填成百分比反而像价格刻度 ✗
-         ★ 高度、字号、文案、data-* 全不变；填充只是一条 ::before 的 width ✓ */
-      const zoneFill = (v, lo, hi, zone) => {
-        if (!Number.isFinite(v)) return 100;
-        const p = zone === 0 ? (v / lo) * 100
-          : zone === 2 ? ((v - hi) / (100 - hi)) * 100
-            : ((v - lo) / (hi - lo)) * 100;
-        return Math.max(0, Math.min(100, p));
-      };
-      const segOf = (cur, list, vals, fill) => '<span class="tr-seg">' + list.map((x, k2) =>
-        '<i' + (k2 === cur ? ' class="on" style="--fill:' + (fill === undefined ? 100 : fill).toFixed(1) + '%"' : "") + '>' + x
-        + (vals[k2] ? '<b>' + vals[k2] + "</b>" : "") + "</i>").join("") + "</span>";
+      /* ⚠ 2026-12-14（用户新反馈）：
+         ① 均线「MA200 下」有歧义：日经225ETF华安其实 **MA200 / MA50 都在上面**。
+            三档标签缩成「都下 / 两线间 / 都上」，当前段里写**按真实数值排序**的不等式
+            「价<MA50<MA200」等 —— 顺序按数值动态排，不假定 MA50 一定小于 MA200 ✗
+            精确价位仍只留在 title 里（塞进段里会被读成价格刻度 ✗）。
+         ② RSI / 52周 改成 **X 轴固定 0–100 的整条进度条**（用户：「X轴固定，做成整个进度条」）：
+            35/70、35/65 的分界保留为淡分区，游标即当前值、右侧一列固定显示数字；
+            横向位置跨标的可直接比，不再需要数「落在三段里哪一段」✓ */
       const maZone = (t.aboveMa50 && t.aboveMa200) ? 2 : (!t.aboveMa50 && !t.aboveMa200) ? 0 : 1;
-      const rsiZone = t.rsi14 === null ? 1 : (t.rsi14 <= 35 ? 0 : t.rsi14 >= 70 ? 2 : 1);
-      const posZone = t.pos52 < CONFIG.TIER_LOW ? 0 : t.pos52 > CONFIG.TIER_HIGH ? 2 : 1;
-      /* RSI 与 52周各自的段内进度：分段边界与上面 rsiZone / posZone 同一套阈值 ✓ */
-      const rsiFill = zoneFill(t.rsi14, 35, 70, rsiZone);
-      const posFill = zoneFill(t.pos52, CONFIG.TIER_LOW, CONFIG.TIER_HIGH, posZone);
+      const maOrder = (() => {
+        const pts = [{ k: "价", v: t.px }, { k: "MA50", v: t.ma50 }, { k: "MA200", v: t.ma200 }]
+          .filter((o) => Number.isFinite(o.v)).sort((a, b) => a.v - b.v);
+        /* ⚠ 不等式里的「<」必须写成 HTML 实体 —— 直接拼 '<' 会被当成标签起始，
+           浏览器只留下第一段文字（实测「低于两条价」，后面的 MA50/MA200 全丢）✗ */
+        return pts.length === 3 ? pts.map((o) => o.k).join("&lt;") : "—";
+      })();
+      /* 固定刻度条：lo / hi 为分区边界（RSI 35–70；52周 CONFIG 35–65 分位），v 为当前值 */
+      const barOf = (v, lo, hi, names, unit) => {
+        const val = Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : null;
+        return '<span class="tr-barbox"><span class="tr-track">'
+          + '<i class="tr-zn" style="width:' + lo + '%">' + names[0] + "</i>"
+          + '<i class="tr-zn" style="width:' + (hi - lo) + '%">' + names[1] + "</i>"
+          + '<i class="tr-zn">' + names[2] + "</i>"
+          + (val === null ? "" : '<i class="tr-cursor" style="left:' + val.toFixed(1) + '%"></i>')
+          + "</span><b class=\"tr-val\">" + (val === null ? "—" : fmtN(v) + unit) + "</b></span>";
+      };
+      /* 均线当前段只放不等式：标签＋不等式在 390px 的 97px 段里会被省略号吃掉
+         （实测「低于两条 价<MA50<…」✗）—— 高亮段本身已说明档位，关系串单独占满整段 ✓ */
+      const maSeg = '<span class="tr-seg">' + ["都下", "两线间", "都上"].map((x, k2) =>
+        '<i' + (k2 === maZone ? ' class="on"' : "") + '>' + (k2 === maZone ? "<b>" + maOrder + "</b>" : x) + "</i>").join("") + "</span>";
       const trendHtml = '<div class="tr-row">'
-        + '<span class="tr-c"><em>均线</em>'
-          + segOf(maZone, ["MA200 下", "两条之间", "MA50 上"],
-              [fmtN(t.ma200), maZone === 1 ? fmtN(t.px) : "", fmtN(t.ma50)])
-          + "</span>"
-        + '<span class="tr-c"><em>RSI</em>'
-          + segOf(rsiZone, ["超卖 ≤35", "中性", "超买 ≥70"],
-              [rsiZone === 0 ? fmtN(t.rsi14) : "", rsiZone === 1 ? fmtN(t.rsi14) : "", rsiZone === 2 ? fmtN(t.rsi14) : ""], rsiFill)
-          + "</span>"
-        + '<span class="tr-c"><em>52周</em>'
-          + segOf(posZone, ["低位", "中位", "高位"],
-              [fmtN(t.pos52Lo) + (posZone === 0 ? " · " + t.pos52 + "%" : ""),
-               posZone === 1 ? t.pos52 + "%" : "",
-               fmtN(t.pos52Hi) + (posZone === 2 ? " · " + t.pos52 + "%" : "")], posFill)
-          + "</span>"
+        + '<span class="tr-c"><em>均线</em>' + maSeg + "</span>"
+        + '<span class="tr-c tr-cbar"><em>RSI</em>' + barOf(t.rsi14, 35, 70, ["超卖", "中性", "超买"], "") + "</span>"
+        + '<span class="tr-c tr-cbar"><em>52周</em>' + barOf(t.pos52, CONFIG.TIER_LOW, CONFIG.TIER_HIGH, ["低位", "中位", "高位"], "%") + "</span>"
         + "</div>";
       const txt = "趋势  MA200 " + (t.aboveMa200 ? "上方" : "下方")
         + " · MA50 " + (t.aboveMa50 ? "上方" : "下方")
@@ -10487,8 +10485,10 @@ function posLogHtml(p, r, pl) {
         + "RSI14：50 为中性，≤35 记超卖、≥70 记超买（简单窗口口径）。\n"
         + "现价分位：现价在 52 周区间 " + t.pos52Lo + "~" + t.pos52Hi + " 里的位置 —— "
         + "**与上方水位梯、胶囊「成本位」是同一把尺**（32 周盘中高低），所以两个数可以直接比大小 ✓\n"
-        + "高亮段内那条浅色填充＝当前值在**该段内部**的相对位置：RSI 在 35–70 之间走到哪、"
-        + "52周在 35–65 分位之间走到哪（同样「中性 47 / 68」但离边界远近不同）✓\n"
+        + "RSI / 52周 两条横轴固定 0–100，浅色分区边界在 RSI 35/70、52周 "
+        + CONFIG.TIER_LOW + "/" + CONFIG.TIER_HIGH + " 分位；游标位置跨标的可直接比 ✓\n"
+        + "均线档位『都下 / 两线间 / 都上』的高亮段里写的是当日真实价位排序（如 价<MA50<MA200），"
+        + "不是假定 MA50 永远低于 MA200 ✓\n"
         + "（收盘口径下是 " + t.pos52c + " 分位，仅备查，卡面不用）\n"
         + "⚠ 只描述状态，不是买卖信号 —— 实测这三只的金叉 20 日胜率 63~65%，"
         + "与「随便哪天买」的基线持平甚至更低 ✗";

@@ -3637,13 +3637,25 @@ details.bar-fold[open] > summary { margin-bottom: 2px; }
   padding: 2px 0; border: 1px solid var(--line-soft); border-radius: 3px; color: var(--tx3);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tr-seg > i.on { background: rgba(91,163,255,.16); border-color: rgba(91,163,255,.55);
-  color: var(--tx); font-weight: 600;
-  /* 2026-12-14 段内微填充：--fill 是当前值在该段里的相对进度（RSI 35–70 / 52周 35–65 分位）。
-     伪元素作为 i 的第一个子层、z-index:-1 ＋ isolation —— 只压在底色上，不盖住文字 ✓
-     只给 RSI / 52周 传 --fill；均线那行没传 → 默认 100%（整段同色，仍是"落在哪一段"的读法） */
-  position: relative; isolation: isolate; }
-.tr-seg > i.on::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0;
-  width: var(--fill, 100%); background: rgba(91,163,255,.18); z-index: -1; }
+  color: var(--tx); font-weight: 600; }
+/* ⚠ 2026-12-14 RSI / 52周 改为 **X 轴固定 0–100 的一整条进度条**（用户：『X轴固定，做成整个进度条』）：
+   三段淡分区只标记 35/70、35/65 两道边界，游标落在哪就在哪；右侧固定一列写数字，
+   横轴对所有标的同一把尺 → 一眼横向比「谁更接近超买 / 更高分位」✓
+   高度仍与均线三段行相同（15px 条 + 上下留白），行高 19px 不变 */
+.tr-cbar { grid-template-columns: 32px minmax(0, 1fr) 44px; }
+.tr-barbox { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.tr-track { position: relative; display: flex; flex: 1 1 auto; min-width: 0;
+  height: 13px; border: 1px solid var(--line-soft); border-radius: 3px; overflow: hidden; }
+/* ⚠ 类名用 tr-zn 而不是 tr-zone：旧版滑条有一条 `.tr-zone{position:absolute;...}` 仍留在样式表里，
+   同名会被它吃掉定位 → 第三段缩成文字宽度（实测 18px vs 应有的 68px）✗ */
+.tr-zn { display: flex; align-items: center; justify-content: center; flex: 0 0 auto;
+  font-style: normal; font-size: 9px; color: var(--tx3); white-space: nowrap; overflow: hidden;
+  border-right: 1px solid var(--line-soft); background: rgba(147,163,187,.05); }
+.tr-zn:nth-of-type(3) { flex: 1 1 0; border-right: 0; }
+.tr-zn:nth-of-type(2) { background: rgba(91,163,255,.10); }
+.tr-cursor { position: absolute; top: -1px; bottom: -1px; width: 2px; margin-left: -1px;
+  background: var(--blue); box-shadow: 0 0 0 1px var(--card); }
+.tr-val { font: 700 10px var(--mono); color: var(--tx); text-align: right; white-space: nowrap; }
 /* 数值塞进当前段（2026-12-05 第四版）——右侧那个重复的 <b> 已删 */
 .tr-seg > i > b { font-family: var(--mono); font-weight: 700; margin-left: 4px;
   color: var(--tx); font-feature-settings: "tnum"; }

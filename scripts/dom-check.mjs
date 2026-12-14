@@ -2752,13 +2752,6 @@ check("页面无 JS 报错", errors.length === 0, errors.slice(0, 3).join(" | ")
   } else {
     const DC = vm.createContext({});
     vm.runInContext(readFileSync(path.join(root, "data.js"), "utf8") + "\nthis.T=TREND;this.P=POSITIONS;", DC, { timeout: 9000 });
-    /* CONFIG 在页面内联脚本里（不是 data.js）—— 从 positions.html 单独取，避免把页面常量抄进门禁 ✗ */
-    (() => {
-      const src = readFileSync(path.join(root, "positions.html"), "utf8");
-      const block = src.match(/^const CONFIG = \{[\s\S]*?^\};/m);
-      if (block) vm.runInContext(block[0] + "\nthis.CFG=CONFIG;", DC, { timeout: 2000 });
-      else DC.CFG = { TIER_LOW: 35, TIER_HIGH: 65 };
-    })();
     const T = DC.T.items || {}, held = (DC.P.hold || []).filter((x) => x.code);
     const bad = [];
     held.forEach((h) => {
@@ -2804,20 +2797,21 @@ check("页面无 JS 报错", errors.length === 0, errors.slice(0, 3).join(" | ")
         if (!okCost) bad.push(h.code + " 胶囊成本位 ≠ 同尺复算 " + wantCost + "%");
         if (t.px > h.cost && t.pos52 < wantCost - 1) bad.push(h.code + " 现价高于成本但分位更低（口径不一致）");
       }
-      /* 2026-12-14 段内微填充：当前高亮段的 --fill 必须等于「当前值在该段内的相对进度」——
-         只做视觉、不让它悄悄显示成另一套数据（RSI 35–70 / 52周 35–65 分位，与分档同阈值）✓ */
-      const fillOf = (i) => {
-        const on = el.querySelectorAll(".tr-c i.on")[i];
-        return on ? parseFloat(on.style.getPropertyValue("--fill")) : NaN;
+      /* 2026-12-14 均线档位不再写「MA200 下」这种歧义句：当前段里的不等式必须按
+         当日真实价位排序（不能假定 MA50 永远低于 MA200），且三档标签要说清「两条都下 / 之间 / 都上」 */
+      const maSeq = [{ k: "价", v: t.px }, { k: "MA50", v: t.ma50 }, { k: "MA200", v: t.ma200 }]
+        .filter((o) => Number.isFinite(o.v)).sort((a, b) => a.v - b.v).map((o) => o.k).join("<");
+      const maOn = el.querySelector(".tr-c:not(.tr-cbar) i.on");
+      if (!maOn || !maOn.textContent.includes(maSeq)) bad.push(h.code + " 均线档位缺真实排序 " + maSeq);
+      /* RSI / 52周 已是 X 轴固定 0–100 的整条进度条：游标位置必须等于 TREND 原值 */
+      const cursorOf = (i) => {
+        const c = el.querySelectorAll(".tr-cbar .tr-cursor")[i];
+        return c ? parseFloat(c.style.left) : NaN;
       };
-      const pctIn = (v, lo, hi, zone) => Math.max(0, Math.min(100,
-        zone === 0 ? (v / lo) * 100 : zone === 2 ? ((v - hi) / (100 - hi)) * 100 : ((v - lo) / (hi - lo)) * 100));
-      const rz = t.rsi14 <= 35 ? 0 : t.rsi14 >= 70 ? 2 : 1;
-      const pz = t.pos52 < DC.CFG.TIER_LOW ? 0 : t.pos52 > DC.CFG.TIER_HIGH ? 2 : 1;
-      if (t.rsi14 !== null && Math.abs(fillOf(1) - pctIn(t.rsi14, 35, 70, rz)) > 0.15)
-        bad.push(h.code + " RSI 段内填充 " + fillOf(1) + "% ≠ 复算 " + pctIn(t.rsi14, 35, 70, rz).toFixed(1) + "%");
-      if (Math.abs(fillOf(2) - pctIn(t.pos52, DC.CFG.TIER_LOW, DC.CFG.TIER_HIGH, pz)) > 0.15)
-        bad.push(h.code + " 52周段内填充 " + fillOf(2) + "% ≠ 复算 " + pctIn(t.pos52, DC.CFG.TIER_LOW, DC.CFG.TIER_HIGH, pz).toFixed(1) + "%");
+      if (t.rsi14 !== null && Math.abs(cursorOf(0) - Math.max(0, Math.min(100, t.rsi14))) > 0.15)
+        bad.push(h.code + " RSI 游标 " + cursorOf(0) + "% ≠ " + t.rsi14 + "%");
+      if (Math.abs(cursorOf(1) - Math.max(0, Math.min(100, t.pos52))) > 0.15)
+        bad.push(h.code + " 52周游标 " + cursorOf(1) + "% ≠ " + t.pos52 + "%");
       const txt = el.textContent, r = t.rsi14;
       const want = r === null ? "—" : (r <= 35 ? "超卖" : r >= 70 ? "超买" : "中性");
       if (want !== "—" && txt.indexOf(want) < 0) bad.push(h.code + " 文案缺「" + want + "」");
