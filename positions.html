@@ -218,9 +218,11 @@ try {
     </div>
     <div class="trend-bar">
       <div class="trend-chips" id="hh-range">
-        <button class="tchip on" type="button" data-r="all">全部</button>
+        <!-- ⚠ 2026-12-14（用户：「选项调整顺序，默认 近1月 / 近3月 / 全部，默认 近1月」）：
+             时间轴由近及远排列，默认看最近一个月；hhRange 的初值同步改成 "1m" ✓ -->
+        <button class="tchip on" type="button" data-r="1m">近1月</button>
         <button class="tchip" type="button" data-r="3m">近3月</button>
-        <button class="tchip" type="button" data-r="1m">近1月</button>
+        <button class="tchip" type="button" data-r="all">全部</button>
       </div>
       <div class="trend-chips" id="hh-mode">
         <button class="tchip on" type="button" data-m="amount">金额</button>
@@ -3334,7 +3336,7 @@ const TREND_VIEWS = [["amount", "金额"], ["pnl", "盈亏全程"], ["rate", "�
 const HH_COLORS = ["var(--cyan)", "var(--blue)", "var(--green)", "var(--yellow)", "var(--red)"];
 let hhHidden = null;      // Set<code>：被图例关掉的标的
 let hhHover = null;       // 当前读数索引
-let hhRange = "all";      // all / 3m / 1m —— 按最后 N 个交易日截取（与主看板走势口径一致）
+let hhRange = "1m";       // 1m / 3m / all —— 按最后 N 个交易日截取（2026-12-14 起默认 1m）
 /* 数据源（2026-11-09 加）：etf = HOLD_HIST（场内有逐笔成交，可逐日重建）
    otc = 从 SNAPSHOTS 现构（场外没有成交明细，只能靠每次截图的那一期）*/
 let hhSource = "etf";
@@ -3442,7 +3444,10 @@ function renderHoldHist() {
      还带上了场内才有的「已清仓 *」标记（用户实测：华安A 显示 −28,032，实际 −392）✗
      → 把当前数据源挂到 box 上，readout 用它 ✓（也避免每次 pointermove 重建场外数据）*/
   box._items = items;
-  hhHidden = hhHidden || new Set();
+  /* ⚠ 2026-12-14（用户：「已清仓 的3个先默认不勾选」）：首次进入（以及切换场内/场外后）
+     把这批已清仓项默认关掉 —— 图例空心点、图上点线的「若持有至今」不再抢视线；
+     用户点开后 hhHidden 变成非 null 的 Set，之后就记住用户自己的选择 ✓ */
+  if (hhHidden === null) hhHidden = new Set(items.filter((it) => it.closed).map((it) => it.code));
   /* 横轴日期并集（2026-10-18）：要把 phantom（假设没卖的延续段）也含进去，
      否则清仓后的几天不会出现在 x 轴上，延续线会被压在最后一格里
      ⚠ 2026-12-09：必须按 **parts** 展开 —— 只看 `it.pts` 会漏掉前一段的整段时间轴 ✗ */
@@ -3506,7 +3511,11 @@ function renderHoldHist() {
       /* ② 清仓点（2026-10-18 强化）：原来是「曲线末端的空心小圆」，用户反馈「找不到」✗ →
          改成 实心点 + 一条落到 0 轴的竖虚线 + 「清仓 10-09」标签。 */
       const holdLast = pt.pts.at(-1);   // 清仓日那一点 qty=0，但记了当日浮盈（脚本 2026-10-18 改）
-      if (holdLast) {
+      /* ⚠ 2026-12-14：默认 1m 后，清仓日（多为 10 月）可能整个落在区间外 ——
+         idxOf.get 返回 undefined → px(NaN) 会画竖虚线/圆点/「清仓 10-09」标签在 x=NaN
+         （浏览器按 0 渲染，横空冒出一条错位线 ✗）。区间外就不画这些端点标记，
+         曲线本身仍由 filter(inRange) 自动消失，数据未丢 ✓ */
+      if (holdLast && idxOf.has(holdLast[0])) {
         const cx = px(idxOf.get(holdLast[0])), cy = py(hhNum(holdLast));
         /* ⚠ 2026-12-09：**非最后一段**只点一个小点，不做「竖虚线 + 大字标签」——
            科创 11-06 那段离 12-09 只隔 20 个交易日，两套标签在右端叠成一团 ✗
@@ -3531,7 +3540,9 @@ function renderHoldHist() {
       }
     } else {
       const lp = pt.pts.at(-1);
-      s += '<circle cx="' + px(idxOf.get(lp[0])).toFixed(1) + '" cy="' + py(hhNum(lp)).toFixed(1) + '" r="3" style="fill:' + col + '"/>';
+      /* 同上：在持标的也可能整段落在区间外（切到极窄档 / 数据缺口）→ 不画末端圆点 */
+      if (lp && idxOf.has(lp[0]))
+        s += '<circle cx="' + px(idxOf.get(lp[0])).toFixed(1) + '" cy="' + py(hhNum(lp)).toFixed(1) + '" r="3" style="fill:' + col + '"/>';
     }
     });
     geo.push({ it, col, i });
@@ -3678,7 +3689,9 @@ function renderHoldHistReadout(ev) {
     const b = e.target.closest(".tchip"); if (!b || !b.dataset.s) return;
     if (b.dataset.s === hhSource) return;
     hhSource = b.dataset.s;
-    hhHidden = new Set();
+    /* 置 null（不是空 Set）：让 renderHoldHist 按新数据源重新决定默认显隐 ——
+       回到场内时那 3 只已清仓仍默认不勾选，场外没有 closed 项则不隐藏任何一只 ✓ */
+    hhHidden = null;
     hhHover = null;
     Array.prototype.forEach.call(el.children, (x) => x.classList.toggle("on", x === b));
     /* 场外只有 2 个月数据，选了「近3月」也只会画满现有范围 —— 保持用户选择不重置 ✓ */

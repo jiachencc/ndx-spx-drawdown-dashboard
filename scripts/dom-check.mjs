@@ -900,9 +900,22 @@ check("配置图现金 = 最新快照 " + money(snapCash), near(allocText, snapC
         };
       } catch (e) { return { dash: 0, ph: 0 }; }
     })();
-    check("各标的累计盈亏：" + nLive + " 实线（＝在场只数）+ " + seg.dash + " 清仓虚线（＝各标的已了结段数，虚线 " + nClosed + " 只标的）+" + seg.ph + " 条「假设没卖」延续线（每只标的只画最后一段）· 清仓图例印「已实现」",
-      solid.length === nLive && real.length === seg.dash && phantom.length === seg.ph && /已实现/.test(lg),
+    /* ⚠ 2026-12-14（用户：「已清仓 的3个先默认不勾选」）：默认只画在持实线，
+       清仓虚线与「假设没卖」延续线都为 0 —— 但**数据没删**：逐一点开图例后必须全部恢复，
+       否则「默认不勾选」就会退化成「清仓历史再也看不到」✗ */
+    check("各标的累计盈亏默认：" + nLive + " 实线（＝在场只数）· 已清仓默认不勾选（虚线 0 / 延续线 0）· 清仓图例印「已实现」",
+      solid.length === nLive && real.length === 0 && phantom.length === 0 && /已实现/.test(lg),
       "实线 " + solid.length + " / 清仓虚线 " + real.length + " / 延续线 " + phantom.length + " · 图例「" + lg.replace(/\s+/g, " ").slice(0, 40) + "」");
+    const closedCodes = doc ? [...doc.querySelectorAll("#hh-legend .hh-grp:last-child [data-code]")].map((x) => x.dataset.code) : [];
+    closedCodes.forEach((code) => {
+      const chip = doc.querySelector('#hh-legend [data-code="' + code + '"]');
+      if (chip) chip.dispatchEvent(new win.MouseEvent("click", { bubbles: true }));
+    });
+    const real2 = doc ? doc.querySelectorAll('#hh-box polyline[stroke-dasharray="4 3"]') : [];
+    const phantom2 = doc ? doc.querySelectorAll('#hh-box polyline[stroke-dasharray="2 3"]') : [];
+    check("点开 " + closedCodes.length + " 只已清仓后恢复 " + seg.dash + " 条清仓虚线（已了结段数，涉及 " + nClosed + " 只标的）+ " + seg.ph + " 条「假设没卖」延续线",
+      closedCodes.length === nClosed && real2.length === seg.dash && phantom2.length === seg.ph,
+      "点开 " + closedCodes.length + " 只 / 虚线 " + real2.length + " / 延续线 " + phantom2.length);
   }
 }
 
