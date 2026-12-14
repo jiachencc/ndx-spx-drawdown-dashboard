@@ -892,10 +892,17 @@ check("配置图现金 = 最新快照 " + money(snapCash), near(allocText, snapC
         const c4 = vm.createContext({});
         vm.runInContext(readFileSync(path.join(root, "data.js"), "utf8") + "\nthis.H=HOLD_HIST;", c4, { timeout: 8000 });
         const items = (c4.H && c4.H.items) || [];
+        /* ⚠ 2026-12-14：588170 买回后 HOLD_HIST 同时有「两段已了结 + 一段在持」。
+           renderHoldHist 按 code 合并、**在持段优先** → 那两段清仓不再画到时间轴上
+           （见 positions.html「同一只现在又在持时，清仓段不画」）。
+           期望值必须跟页面同一规则：只数「没有在持段」的 code 的已了结段 ✗
+           否则按 HOLD_HIST 原始条目数会多算 2 条虚线 + 1 条延续线 ✗ */
+        const liveCodes = new Set(items.filter((x) => !x.closed).map((x) => x.code));
+        const eff = items.filter((x) => x.closed && !liveCodes.has(x.code));
         const last = {};
-        items.forEach((x) => { if (x.closed) last[x.code] = x; });   // 按输出顺序，后者覆盖前者 ＝ 最后一段
+        eff.forEach((x) => { last[x.code] = x; });   // 按输出顺序，后者覆盖前者 ＝ 最后一段
         return {
-          dash: items.filter((x) => x.closed).length,
+          dash: eff.length,
           ph: Object.keys(last).filter((k) => ((last[k].phantom) || []).length).length,
         };
       } catch (e) { return { dash: 0, ph: 0 }; }
