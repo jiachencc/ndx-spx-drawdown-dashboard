@@ -3266,7 +3266,10 @@ let trendSel = [];        // 选中点在当前 trendPts 里的下标（最多 2
 let trendHoverI = -1;     // 最近一次悬停的点的下标（-1＝指针不在图上）；区间统计刷新读数条时用它保持原位
 /* 档位顺序＝控件里的先后：**按期数**在前（快照日更，"期数"才是能改变画面的维度），按月/年在后 ——
    它们在历史还没攒够时会被 renderTrendChips 自动隐藏（筛出的点与「全部」同一批就不显示）。 */
-const TREND_RANGES = [["5", "近5次"], ["10", "近10次"], ["all", "全部"], ["1m", "近1月"], ["3m", "近3月"], ["6m", "近6月"], ["1y", "近1年"]];
+/* 时间档位（顺序＝chips 的显示顺序，2026-12-14 起「全部」在**最后**）——
+   用户：「全部选项放到最后」。理由也说得通：它最宽、又是最少点的那一档，
+   夹在「近10次」和「近1月」中间会把两组按"次数"与按"天数"的档位切散。 */
+const TREND_RANGES = [["5", "近5次"], ["10", "近10次"], ["1m", "近1月"], ["3m", "近3月"], ["6m", "近6月"], ["1y", "近1年"], ["all", "全部"]];
 /* 主图视图：amount 金额（快照期·全账户） / pnl 盈亏全程（月度·2026-10-04 起为合计口径＝场内＋场外） / rate 收益率（含基准）
  *           dd 回撤（资金流调整后的单位净值口径，剔除转入/转出造成的假回撤） */
 let trendView = "amount";
@@ -4098,7 +4101,10 @@ function filterTrendPts(all) { return rangeFilterPts(all, trendRange); }
 function normalizeTrendRange(allPts) {
   const baseSig = allPts.map((p) => p.d).join(",");
   const ok = (k) => k === "all" || !allPts.length || rangeFilterPts(allPts, k).map((p) => p.d).join(",") !== baseSig;
-  if (!ok(trendRange)) trendRange = (TREND_RANGES.filter(([k]) => ok(k))[0] || ["all"])[0];
+  /* ⚠ 2026-12-14：「全部」在 chips 里挪到末尾了，但**兜底顺序不能跟着变** ——
+     仍是 近5次 → 近10次 → 全部。若直接沿用 TREND_RANGES 的顺序，
+     历史不足 10 期、跨度又够 1 个月的新账户首次进来会落在「近1月」而不是「全部」✗ */
+  if (!ok(trendRange)) trendRange = ["5", "10", "all"].find(ok) || "all";
 }
 /* 时间范围 chips：**只渲染真能改变画面的档位**。
  * 快照是事件驱动的（不定期发截图），历史跨度常常短于任一档阈值 —— 此时各档筛出的点集
