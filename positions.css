@@ -2967,7 +2967,10 @@
 .ldb-proj-lb { font-size: var(--fs-xxs); color: var(--tx3); }
 /* 场内 / 场外 / 合计 三行（2026-11-12 加）：同一套三列，才比得出「哪边离前高更远」
    —— 标签灰、市值中性、浮盈上色；合计行用虚线分隔 + 标签提亮，不与前两行平权 ✓ */
-.ldb-proj-r { display: grid; grid-template-columns: 1fr auto auto; gap: 1px 10px;
+/* ⚠ 三行（场内 / 场外 / 合计）**各自是一个 grid** —— 用 auto 列的话，每行按自己的内容算列宽，
+   「94,401」那行的市值右边界会比「951,094」那行偏右 6px，看着像没对齐 ✗
+   → 后两列给固定宽（96 / 114px，与下面明细表的列宽同一套数），三行 + 明细表全部右边界对齐 ✓ */
+.ldb-proj-r { display: grid; grid-template-columns: 1fr 96px 104px; gap: 1px 10px;
   align-items: baseline; margin-top: 4px; font-size: var(--fs-xxs); }
 .ldb-proj-n { color: var(--tx3); white-space: nowrap; }
 .ldb-proj-r .ldb-proj-v { font-size: var(--fs-xs); }
@@ -2977,9 +2980,14 @@
    否则整行标签会比上面两行**左移 11px**，三行看起来参差不齐 ✗ */
 .ldb-proj-r.sum .ldb-proj-n { color: var(--tx2); padding-left: 11px; }
 .ldb-proj-v { font-family: var(--mono); font-size: var(--fs-sm); font-weight: 700; color: var(--tx2);
-  font-feature-settings: "tnum"; }
+  font-feature-settings: "tnum"; text-align: right; white-space: nowrap; }
 .ldb-proj-pl { font-family: var(--mono); font-size: var(--fs-xs); font-weight: 700;
-  font-feature-settings: "tnum"; }
+  font-feature-settings: "tnum"; text-align: right; white-space: nowrap; }
+/* 浮盈数字与括号百分比（汇总行、明细行共用）——两段各自定宽右对齐：
+   数字右边界固定、括号右边界固定，所以换哪一行读，+X 和 (+Y%) 都还在一列上 ✓ */
+.ldb-proj .pv, .ldb-proj .pp { font-style: normal; display: inline-block; text-align: right; }
+.ldb-proj .pv { min-width: 48px; }
+.ldb-proj .pp { min-width: 56px; font-size: var(--fs-xxs); font-weight: 400; }
 .ldb-proj-pl.up { color: var(--up); }
 .ldb-proj-pl.down { color: var(--down); }
 .ldb-proj-sub { margin-top: 3px; font-size: var(--fs-xxs); color: var(--tx3); }
@@ -3002,15 +3010,43 @@
 .pj-chev { font-style: normal; display: inline-block; width: 8px; margin-right: 3px;
   font-size: 10px; color: var(--tx3); transition: transform .12s ease; }
 .ldb-proj-sec[open] > .ldb-proj-r .pj-chev { transform: rotate(90deg); }
-.ldb-proj-tbl { width: 100%; border-collapse: collapse; margin: 2px 0 3px;
+.ldb-proj-tbl { width: 100%; border-collapse: collapse; margin: 3px 0 3px;
+  table-layout: fixed;   /* 列宽由 .c2/.c3 锁定，名称列自动吃掉剩下的 → 两张表逐像素对齐 ✓ */
   font-family: var(--mono); font-size: var(--fs-xxs); font-feature-settings: "tnum"; }
+.ldb-proj-tbl col.c2 { width: 118px; }
+.ldb-proj-tbl col.c3 { width: 106px; }
+/* 表头（2026-12-14）：原来三个数字没有任何标签，「1.769 → 429,336」只能靠猜 ✗
+   —— 9.5px 灰字、右两列与数据同向，只用一条 hairline 分隔，不抢数字 ✓ */
+.ldb-proj-tbl thead th { font-size: 9.5px; font-weight: 400; color: var(--tx3); letter-spacing: .02em;
+  text-align: left; padding: 0 0 2px; border-bottom: 1px solid var(--line-soft); }
+.ldb-proj-tbl .ta-r { text-align: right; }
 .ldb-proj-tbl td { padding: 1.5px 0; line-height: 1.5; }
-.ldb-proj-tbl td:first-child { color: var(--tx2); max-width: 150px; overflow: hidden;
+.ldb-proj-tbl td:first-child { color: var(--tx2); overflow: hidden;
   text-overflow: ellipsis; white-space: nowrap; padding-right: 6px; }
 .ldb-proj-tbl td:nth-child(2) { color: var(--tx3); text-align: right; white-space: nowrap; padding-right: 8px; }
 .ldb-proj-tbl td:last-child { text-align: right; white-space: nowrap; font-weight: 700; color: var(--tx2); }
 .ldb-proj-tbl td.up { color: var(--up); }
 .ldb-proj-tbl td.down { color: var(--down); }
+/* 三段**定宽**（2026-12-14）：前高 / 市值 / 括号百分比各自右对齐且宽度锁定 →
+   场内那张（3 只）与场外那张（6 只）列宽完全一致，箭头、市值右边界、百分比右边界都上下对齐。
+   不定宽的话 auto 布局会按各表最长的那格取宽，两张表必然错位 ✗
+   ⚠ 浮盈数字本身不定宽、但后面那段括号定宽 → 数字右边界 = 单元格右边界 − 括号宽，也自动对齐 ✓ */
+.ldb-proj-tbl .hi, .ldb-proj-tbl .mv, .ldb-proj-tbl .pp {
+  font-style: normal; display: inline-block; text-align: right; }
+.ldb-proj-tbl .hi { min-width: 40px; }
+.ldb-proj-tbl .mv { min-width: 52px; }
+/* 箭头单独成元素（原来是一段带空格的文本）—— 手机上要整段藏掉时才有东西可藏 ✓ */
+.ldb-proj-tbl .arw { font-style: normal; display: inline-block; width: 14px; text-align: center; color: var(--tx3); }
+.ldb-proj-tbl .h-sm { display: none; }
+/* ≤430px：手机上三列挤在 310px 里时，名称会被压到 60px 就认不出是哪只基金 ✗
+   → 藏掉「前高 →」只留市值（表头同步换成「市值」），名称拿回 56px ✓
+   市值/浮盈/百分比三段的定宽不变，所以列仍然对齐 ✓ */
+@media (max-width: 430px) {
+  .ldb-proj-tbl col.c2 { width: 60px; }
+  .ldb-proj-tbl .hi, .ldb-proj-tbl .arw { display: none; }
+  .ldb-proj-tbl .h-lg { display: none; }
+  .ldb-proj-tbl .h-sm { display: inline; }
+}
 /* 口径说明同一套折叠：标题比上面两条汇总更弱（它是注释，不是数据），虚线把它和数字分开 */
 .ldb-proj-sum { margin-top: 5px; padding-top: 5px; border-top: 1px dashed rgba(90, 169, 255, .22);
   font-size: var(--fs-xxs); color: var(--tx3); cursor: pointer; user-select: none;

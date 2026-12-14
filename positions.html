@@ -10901,13 +10901,18 @@ function ladderHtml() {
     if (!h || !Number.isFinite(it.hi52) || !Number.isFinite(it.px)) return;
     const cost = h.qty * h.cost, val = h.qty * it.hi52;
     pjCost += cost; pjVal += val; nowVal += h.qty * it.px;
-    pjRows.push({ name: NAME[c], hi: it.hi52, val, pl: val - cost });
+    /* cost 也带上（2026-12-14）：明细行要显示「回前高后的收益率」= pl ÷ cost，
+       与汇总行括号里那个百分比同一算法 ✓（pl = val − cost，所以一行内三个数是自洽的）*/
+    pjRows.push({ name: NAME[c], hi: it.hi52, val, cost, pl: val - cost });
   });
   const signed = (v) => (v >= 0 ? "+" : "−") + fmtAbs2(v);
   /* ⚠ 百分比不能复用 signed：fmtAbs2 是「截断到元」（Math.trunc）→ +8.45% 会变成 +8 ✗ */
   const signedPct = (v) => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(1) + "%";
   const pjPl = pjVal - pjCost;
-  const pjPct = pjCost ? (pjPl / pjCost) * 100 : 0;
+  /* ⚠ 2026-12-14 删掉死变量 `const pjPct = pjCost ? pjPl / pjCost * 100 : 0;` ——
+     它是浮层时代的残留（当时那行汇总的百分比由它算），改成卡内渲染后没有调用方；
+     留着还撞了明细表新加的 pjPctTxt（同名 → 整卡抛异常、连壳都不剩）✗
+     百分比现在统一走 signedPct（1 位小数），三处（汇总 / 场内 / 场外）同一算法 ✓ */
   /* ── 历史修复速度（第三行，2026-11-12 加；2026-11-27 换数据源）────────────────
      数据取 DD_HIST.indices.ndx 的 d10 档（−10 ~ −15% 档）。
      ⚠ 它与上面两行**不同源**：那是纳指指数 1995 年以来的统计（FRED 纳指100，8,031 根），
@@ -10958,7 +10963,7 @@ function ladderHtml() {
       ? it.val * (hi / navClose)
       : it.qty * hi;
     oCost += cost; oVal += val; oNow += (it.val || 0);
-    oRows.push({ name: f.name, hi, val, pl: val - cost });
+    oRows.push({ name: f.name, hi, val, cost, pl: val - cost });
   });
   const allVal = pjVal + oVal, allCost = pjCost + oCost, allNow = nowVal + oNow;
   /* ── 逐只明细**直接摊在卡里**（2026-12-14，用户：「我说的是不要悬浮窗，直接在这个页面可以点击展开」）——
@@ -10969,17 +10974,44 @@ function ladderHtml() {
        · 口径说明同样收成一组（7 条长句，默认收起，标题带条数）
        · 全收起时这块只占 5 行；展开只在卡片内部长高，不遮任何东西 ✓
      ⚠ 用原生 <details>/<summary>：键盘 Tab/Enter、读屏的展开语义全自带，JS 只负责拼字符串 ✓ */
+  /* 明细表（2026-12-14，用户：「对齐格式化做好，每个 ETF 回前高的收益百分比会涨多少也显示，
+     类似括号里的百分比」）——
+     · 补一行表头：名称 / 前高 → 市值 / 浮盈（收益率）—— 原来三个数没有任何标签，
+       「1.769 → 429,336」只能靠猜 ✗
+     · 每只都补「回前高后的收益率」，与汇总行括号里那个**同一算法**（浮盈 ÷ 成本，
+       pl = val − cost，所以一行内三个数自洽）✓
+     · 对齐靠**定宽的 inline-block**，不靠 auto 布局碰运气：
+       前高 / 市值 / 括号三段各自定宽右对齐 → 场内那张（3 只）和场外那张（6 只）
+       列宽完全一致，箭头、市值右边界、百分比右边界都上下对齐 ✓ */
+  /* ⚠ 名字别叫 pjPct —— 上面汇总行已经有一个 `const pjPct = pjPl / pjCost` 的百分比，
+     重名会让整个 ladderHtml 抛 "Identifier 'pjPct' has already been declared"，
+     整张加仓阶梯卡连壳都不剩（2026-12-14 实测踩到）✗ */
+  const pjPctTxt = (pl, cost) => (cost > 0 ? "（" + signedPct((pl / cost) * 100) + "）" : "");
+  /* 浮盈 ＋ 括号百分比（2026-12-14）：汇总行与明细行**同一段 HTML** ——
+     .pv/.pp 各自定宽右对齐，所以汇总的 +79,163 与明细的 +43,738 右边界对齐、
+     两行的括号也右边界对齐（原来汇总是各自一个 grid、明细是一张表，两边必然错位）✓ */
+  const pjPlTxt = (pl, cost) =>
+    '<i class="pv">' + signed(pl) + "</i>" + (pjPctTxt(pl, cost) ? '<i class="pp">' + pjPctTxt(pl, cost) + "</i>" : "");
+  const pjTbl = (rows) =>
+    '<table class="ldb-proj-tbl">'
+    /* 固定两列宽（.c2 / .c3），名称列吃掉剩下的 —— 场内、场外两张表因此**列宽逐像素相同** ✓
+       ≤430px 时把「前高 →」整段藏掉（.hi/.arw），表头也随之换成「市值」：
+       手机上三列挤在 310px 里，名称只剩 60px 就认不出是哪只基金了 ✗ */
+    + '<colgroup><col><col class="c2"><col class="c3"></colgroup>'
+    + '<thead><tr><th>名称</th><th class="ta-r"><span class="h-lg">前高 → 市值</span>'
+    + '<span class="h-sm">市值</span></th><th class="ta-r">浮盈（收益率）</th></tr></thead>'
+    + "<tbody>" + rows.map((r) =>
+      '<tr><td title="' + esc(r.name) + '">' + esc(r.name) + "</td>"
+      + '<td><i class="hi">' + r.hi + '</i><i class="arw">→</i><i class="mv">' + fmtAbs2(r.val) + "</i></td>"
+      + '<td class="pl ' + (r.pl >= 0 ? "up" : "down") + '">' + pjPlTxt(r.pl, r.cost) + "</td></tr>").join("")
+    + "</tbody></table>";
   const pjSec = (label, hint, val, pl, cost, rows) =>
     '<details class="ldb-proj-sec">'
     + '<summary class="ldb-proj-r"><span class="ldb-proj-n" title="' + esc(hint) + '">'
     + '<i class="pj-chev">▸</i>' + label + "</span>"
     + '<b class="ldb-proj-v">' + fmtAbs2(val) + "</b>"
-    + '<span class="ldb-proj-pl ' + (pl >= 0 ? "up" : "down") + '">' + signed(pl)
-    + (cost ? "（" + signedPct((pl / cost) * 100) + "）" : "") + "</span></summary>"
-    + '<table class="ldb-proj-tbl">' + rows.map((r) =>
-      "<tr><td>" + r.name + "</td><td>" + r.hi + " → " + fmtAbs2(r.val) + "</td>"
-      + '<td class="' + (r.pl >= 0 ? "up" : "down") + '">' + signed(r.pl) + "</td></tr>").join("")
-    + "</table></details>";
+    + '<span class="ldb-proj-pl ' + (pl >= 0 ? "up" : "down") + '">' + pjPlTxt(pl, cost) + "</span></summary>"
+    + pjTbl(rows) + "</details>";
   /* ⚠ 说明里的 **加粗** 原来在浮层里是**原样显示星号**的（浮层按纯文本 esc 出来）——
      现在直接进 innerHTML，先 esc 再只认 **…** 这一种标记，既保住转义又让重点真的有重点 ✓ */
   const rich = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
@@ -11001,8 +11033,7 @@ function ladderHtml() {
     '<div class="ldb-proj-r' + (sum ? " sum" : "") + '">'
     + '<span class="ldb-proj-n">' + label + "</span>"
     + '<b class="ldb-proj-v">' + fmtAbs2(val) + "</b>"
-    + '<span class="ldb-proj-pl ' + (pl >= 0 ? "up" : "down") + '">' + signed(pl)
-    + (cost ? "（" + signedPct((pl / cost) * 100) + "）" : "") + "</span></div>";
+    + '<span class="ldb-proj-pl ' + (pl >= 0 ? "up" : "down") + '">' + pjPlTxt(pl, cost) + "</span></div>";
   const proj = pjCodes.length && pjRows.length === pjCodes.length
     ? '<div class="ldb-proj">'
       /* ⚠ 头部只留一行「标题 ＋ 一个合并情景标记」：
