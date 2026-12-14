@@ -3774,7 +3774,11 @@ function renderTrendLegend() {
       /* 阴影释义（2026-12-14，用户选「图例补阴影说明」）——
          绿带就是累计收益，原来只写在悬停提示里；手机上没有 hover，等于没解释 ✗ */
       '<span title="两条线之间的绿色阴影＝累计收益（总资产 − 累计投入，含已卖出的兑现盈亏）。只在浮盈段铺色；浮亏段不铺 —— 「水下」由资产线在投入线下方表达，铺满红底会被误读成图表背景。">'
-      + '<i class="fill"></i>阴影＝累计收益</span>';
+      + '<i class="fill"></i>阴影＝累计收益</span>' +
+      /* 差额带释义（2026-12-14，用户选「加与同节奏差额」）—— 图下方那条 32px 的带子 */
+      '<span title="图下方那条窄带＝组合 − 同节奏（只用两边都有数据的日期）。零轴（虚线）＝与同节奏打平：'
+      + '上半绿＝跑赢、下半红＝跑输；刻度对称、只画形状 —— 所以**只看什么时候开始落后，不要拿它的高低跨时间范围比较**。"'
+      + '>'+ '<i class="gap"></i>差额＝组合 − 同节奏</span>';
   }
   el.innerHTML = html;
   syncCostBtn();
@@ -4422,7 +4426,7 @@ function renderTrend(todayVal, todayCost) {
   /* 2026-09-19 撤掉下方归因柱区：共用一把尺时资金柱（最大 3.7 万）吃满 26px、市场柱最高只有 5.2px，
      12 根里 6 根 < 2px，形状读不出信息；逐期市场/资金数值在「快照对比」逐期卡与读数条里都有。
      省下的 86px 全部让给曲线（168 → 254px，纵向分辨率 +51%）。 */
-  const W = box.clientWidth || 320, H1 = geoH(), H = H1, mL = TREND_GEO.mL, mR = TREND_GEO.mR, mT = TREND_GEO.mT, mB = TREND_GEO.mB;
+  const W = box.clientWidth || 320, H1 = geoH(), mL = TREND_GEO.mL, mR = TREND_GEO.mR, mT = TREND_GEO.mT, mB = TREND_GEO.mB;
   const xs = pts.map((p) => Date.parse(p.d));
   const t0 = Math.min.apply(null, xs), t1 = Math.max.apply(null, xs);
   const span = t1 - t0 || 1;
@@ -4430,14 +4434,23 @@ function renderTrend(todayVal, todayCost) {
   /* 投入线隐藏时 y 轴只按资产线取值域，避免空轴线压扁资产波动；
      同节奏基准线也并入值域 —— 宁可压缩纵向分辨率，也不要画一条跑到图外被裁掉的线 */
   const bPts = trendBenchPts(pts);
+  /* 差额带（2026-12-14 加，用户选「加与同节奏差额」）：组合 − 同节奏，单独一条 32px 的带子。
+     为什么不叠在主图上：两者绝对值只差 ~1%（终值 82.6万 vs 83.6万），实测差额区间是
+     −24,727 … +34,071，放在主图刻度上只有 ±8px —— 画出来与基准线几乎重合，
+     看不出「什么时候开始落后」✗ 带子有自己的对称刻度（0 在中线），并且**加在下方**、
+     不挤占曲线：主图高度不变 ✓ 没有基准数据时（休市/未同步）整条带子不出现。 */
+  const GAP_H = 32, gapOn = !!bPts;
+  const H = H1 + (gapOn ? GAP_H : 0);
+  const plotBot = H1 - mB;    // 主图底（原 H − mB）；差额带在它下面另起一条
   const allV = pts.map((p) => p.val).concat(trendShowCost ? pts.map((p) => p.cost) : []).concat(bPts ? bPts.map((o) => o.v) : []);
   let yLo = Math.min.apply(null, allV), yHi = Math.max.apply(null, allV);
   const pad = (yHi - yLo) * 0.12 || yHi * 0.02;
   yLo -= pad; yHi += pad;
-  const Y = (v) => mT + (yHi - v) / (yHi - yLo || 1) * (H1 - mT - mB);   // 双线区占满整张图（H1 = H）
+  const Y = (v) => mT + (yHi - v) / (yHi - yLo || 1) * (plotBot - mT);   // 双线区占满主图 ✓
   const P = (v) => v.toFixed(1);
   const px = pts.map(X), py = pts.map((p) => Y(p.val)), cy = pts.map((p) => Y(p.cost));
-  trendLayout = { px, py, pts };   // crosshair 最近点计算用
+  /* bench 一并挂进 trendLayout：读数条要显示「同节奏」那一格，与图上灰虚线必须同一份序列 */
+  trendLayout = { px, py, pts, bench: bPts };   // crosshair 最近点计算用
   const yTicks = [yLo, (yLo + yHi) / 2, yHi];
   /* 图上标注的占位表（提前声明：y 轴刻度文字也要登记，见下） */
   const tw = (s, size) => [...s].reduce((n, c) => n + (/[\u4e00-\u9fa5\uff00-\uffef▲▼]/.test(c) ? size : size * 0.6), 0);
@@ -4469,19 +4482,44 @@ function renderTrend(todayVal, todayCost) {
     /* 线端标出基准终值：一条没名字的灰线，读者只能猜它是谁 */
     const last = bPts[bPts.length - 1], lx = xOf[last.d];
     if (lx !== undefined) {
-      const bx = Math.max(mL + 40, lx - 4), by = Math.min(H - mB - 2, Y(last.v) - 5), bTxt = "同节奏 " + (last.v / 10000).toFixed(1) + "万";
+      const bx = Math.max(mL + 40, lx - 4), by = Math.min(plotBot - 2, Y(last.v) - 5), bTxt = "同节奏 " + (last.v / 10000).toFixed(1) + "万";
       svg += '<text x="' + P(bx) + '" y="' + P(by) +
         '" text-anchor="end" style="fill:var(--tx3);font:var(--fs-xxs) var(--mono)">' + bTxt + "</text>";
       baseLabel = { x: bx, txt: bTxt, y: by };
     }
   }
+  /* ── 差额带：组合 − 同节奏（只画有基准点的日期，缺日不猜 —— 与灰虚线同一条规则）──
+     零轴＝「与同节奏打平」；轴上方绿＝跑赢、下方红＝跑输。刻度对称、中线恒定，
+     所以**形状**可读、绝对高度不可跨区间比较。 */
+  if (gapOn) {
+    const bvOf = {};
+    bPts.forEach((o) => { bvOf[o.d] = o.v; });
+    const gi = [], gv = [];
+    pts.forEach((p, i) => { if (bvOf[p.d] !== undefined) { gi.push(i); gv.push(p.val - bvOf[p.d]); } });
+    if (gi.length >= 2) {
+      const laneMid = plotBot + GAP_H / 2 + 1, amp = GAP_H / 2 - 4;
+      const gMax = Math.max(1, Math.max.apply(null, gv.map((v) => Math.abs(v))));
+      const GY = (v) => laneMid - (v / gMax) * amp;
+      svg += '<line x1="' + mL + '" y1="' + P(laneMid) + '" x2="' + (W - mR) + '" y2="' + P(laneMid) + '" style="stroke:var(--line-soft)" stroke-dasharray="2 4"/>';
+      for (let k = 1; k < gi.length; k++) {
+        const c = (gv[k] + gv[k - 1]) / 2 >= 0 ? "up" : "down";
+        svg += '<line x1="' + P(px[gi[k - 1]]) + '" y1="' + P(GY(gv[k - 1])) + '" x2="' + P(px[gi[k]]) + '" y2="' + P(GY(gv[k])) + '" style="stroke:var(--' + c + ');stroke-width:1.4"/>';
+      }
+      svg += '<text x="' + (mL - 6) + '" y="' + P(laneMid + 3.5) + '" text-anchor="end" style="fill:var(--tx3);font:var(--fs-xxs) var(--mono)">差额</text>';
+    }
+  }
+  /* 点密度自适应（2026-12-14，用户选）：全部档 63 个点、相邻间距 2.6px，而圆心半径 3.8
+     （直径 7.6）→ 蓝点糊成一根粗绳，看不出是「点」。间距 < 6px 时缩到 2.2、描边减细；
+     命中判定走 x 最近点（nearestPoint），所以**缩小不影响点击 / 悬停** ✓ */
+  const gapPx = pts.length > 1 ? (px[px.length - 1] - px[0]) / (pts.length - 1) : 999;
+  const dense = gapPx < 6, dotR = dense ? 2.2 : TREND_GEO.dot, dotW = dense ? 1 : 2;
   svg += trendPoly(px, py, P, 'style="stroke:var(--blue)" stroke-width="1.5"');
   pts.forEach((p, i) => {
-    svg += '<circle class="trend-dot" data-i="' + i + '" cx="' + P(px[i]) + '" cy="' + P(py[i]) + '" r="' + (p.isToday ? TREND_GEO.dotBig : TREND_GEO.dot) +
-      '" style="' + (p.isToday ? "fill:var(--card);stroke:var(--blue)" : "fill:var(--blue);stroke:var(--card)") + ';stroke-width:2" tabindex="0" role="button" aria-label="' +
+    svg += '<circle class="trend-dot" data-i="' + i + '" cx="' + P(px[i]) + '" cy="' + P(py[i]) + '" r="' + (p.isToday ? TREND_GEO.dotBig : dotR) +
+      '" style="' + (p.isToday ? "fill:var(--card);stroke:var(--blue)" : "fill:var(--blue);stroke:var(--card)") + ';stroke-width:' + (p.isToday ? 2 : dotW) + '" tabindex="0" role="button" aria-label="' +
       (p.isToday ? "今日估算" : p.d) + " 总资产 " + fmtYuan(p.val) + '，点击查看详情"/>';
   });
-  svg += trendXTicks(pts, px, P, mT, H1 - mB, H - 7);   // 月份刻度替代逐点日期
+  svg += trendXTicks(pts, px, P, mT, plotBot, H - 7);   // 月份刻度替代逐点日期
   /* ===== 常显标注：只标「关键点」，其余交给读数条 =====
    * 原先按优先级逐点标注、放不下就跳过：实测手机绘图区仅 308px、点间距 25.7px，
    * 一个「−1.9%」标注就要 35px（1.4 倍间距），逐点标注必然层层压字。
@@ -4507,7 +4545,9 @@ function renderTrend(todayVal, todayCost) {
     return true;
   };
   /* 优先级：首尾 > 最深/最高点 > 事件点 > 其余；同优先级按下标，保证渲染稳定可复现 */
-  const pr = (i) => (i === 0 || i === pts.length - 1 ? 100 : i === deepI || i === hiI ? 90 : pts[i].tag ? 80 : 10);
+  /* 优先级：首尾 > 最深/最高点；同优先级按下标，保证渲染稳定可复现
+     （原先还有一档「事件点 80」，2026-12-14 三角删掉后无用，一并去掉） */
+  const pr = (i) => (i === 0 || i === pts.length - 1 ? 100 : i === deepI || i === hiI ? 90 : 10);
   const order = pts.map((_, i) => i).sort((a, b) => pr(b) - pr(a) || a - b);
   /* 行 ①：资产线上方 —— 只标关键点（首/尾/最深/最高）的收益率 */
   const KEY_PT = [0, pts.length - 1, deepI, hiI];
@@ -4522,27 +4562,26 @@ function renderTrend(todayVal, todayCost) {
     if (place(lx, t, 10, ly))
       svg += '<text x="' + P(lx) + '" y="' + ly + '" text-anchor="middle" style="fill:var(--' + (pts[i].val - pts[i].cost >= 0 ? "up" : "down") + ');font:700 var(--fs-xxs) var(--mono)">' + t + "</text>";
   });
-  /* 行 ②：投入线附近 —— 起点投入读数 + 事件**只画小三角**，不再标事件词。
-   * 原先把「▲加仓 / ▼减仓」整词标在投入线上：420px 下 5 个标签挤成一排、还压住曲线本身。
-   * 事件词改由读数条里的徽章承担（滑到该期即可看到），图面留给曲线。 */
+  /* 投入线附近 —— 只留起点投入读数。
+   * ⚠ 2026-12-14 删掉「▲加仓 / ▼减仓」小三角（用户：「之前有的加仓、减仓，是不是没用，可以删掉」）：
+   *   实测全部档 11 个事件（7 加仓 4 减仓）**全挤在 9 月前后**，390px 下相邻间距只有 3px，
+   *   三角互相叠、还压住「−1.9%」这类百分比（图上 7 处文字重叠全部来自它们）；
+   *   而默认的「近5次」这 5 期里一个事件都没有 —— 等于日常看不见、看见时又读不出 ✗
+   *   事件本身不丢：读数条有「加仓 / 减仓」徽章、快照对比逐期有标签、加仓分布卡按档位复盘 ✓ */
   if (trendShowCost) order.forEach((i) => {
     const p = pts[i];
-    if (p.tag) {
-      const isIn = /加仓|建仓|买入/.test(p.tag);
-      svg += '<text x="' + P(px[i]) + '" y="' + (cy[i] - 5).toFixed(1) + '" text-anchor="middle" style="fill:var(--' + (isIn ? "cyan" : "purple") + ');font:var(--fs-xxs) var(--mono)">' + (isIn ? "▲" : "▼") + "</text>";
-      return;
-    }
     if (i !== 0) return;
     const t = "投入 " + (p.cost / 10000).toFixed(1) + "万";
     /* 默认画在投入线**上方**；收益率标注在资产线上方几像素、首点必有一条，两者会叠 →
        依次退让：线下方 → 再往上抬 15px（首点贴着左下角时下方正是 y 轴刻度）。 */
-    const y0 = cy[i] - 9, y1 = Math.min(H - mB - 2, cy[i] + 13), y2 = Math.max(mT + 8, cy[i] - 24);
+    const y0 = cy[i] - 9, y1 = Math.min(plotBot - 2, cy[i] + 13), y2 = Math.max(mT + 8, cy[i] - 24);
     const lyc = [y0, y1, y2].map((yy) => (place(px[i], t, 10, yy) ? yy : null)).find((v) => v !== null);
     if (lyc !== null && lyc !== undefined)
       svg += '<text x="' + P(px[i]) + '" y="' + lyc.toFixed(1) + '" text-anchor="middle" style="fill:var(--cyan);font:var(--fs-xxs) var(--mono)">' + esc(t) + "</text>";
   });
-  /* crosshair 吸附元素（pointermove 经 showXhair 更新） */
-  svg += trendXhair(mT, H - mB);
+  /* crosshair 吸附元素（pointermove 经 showXhair 更新）——
+     只画到主图底：差额带是另一把尺，指针线穿过去会被误读成「同一刻度」*/
+  svg += trendXhair(mT, plotBot);
   svg += "</svg>";
   box.innerHTML = svg;
   /* 重绘后读数条直接落在最新一期（替代原来的提示语占位）：
@@ -4879,25 +4918,55 @@ function showXhair(i) {
      * 每个「标签＋数值＋方向词」是一个原子单元（.nb），因此折行只可能落在 ＝ / ＋ 处，不会把标签和数字拆开。 */
     const mkt = net === null ? 0 : net - flow;
     const attrB = (v, c) => '<b' + (c ? ' class="' + c + '"' : "") + ">" + fmtAmt(v) + "</b>";
+    /* ── 2026-12-14 补三项（用户选）：距峰值 / 现金·仓位 / 同节奏 ——
+       全部塞进已有的「副标位」（.ro-sub），格子仍是一行；最宽的那格决定高度，
+       所以读数条高度不变（四视图 111px 的约定不破 ✓）。 */
+    /* ① 距峰值：区间内总资产（含现金）的**运行最高**。⚠ 与「回撤」视图的「距前高」不是同一口径：
+       那个剔除转入/转出（净值口径），这个不剔（金额口径）—— 两处数字对不上是正常的，title 里写明。 */
+    let peakV = null;
+    for (let j = 0; j <= k; j++) if (peakV === null || L.pts[j].val > peakV) peakV = L.pts[j].val;
+    const dPeak = peakV === null ? null : p.val - peakV;
+    /* ② 现金 / 仓位：快照自带 cash（简快照没有 → 不给副标）；今日用当前的券商可用资金 OTC.cash。
+       仓位 ＝（总资产 − 现金）÷ 总资产 —— 现金同时算在资产与投入里，两条线都看不见它 */
+    const cashNow = (typeof OTC !== "undefined" && OTC && typeof OTC.cash === "number") ? OTC.cash : null;
+    const snapCash = (() => {
+      if (p.isToday) return cashNow;
+      const s = ((typeof SNAPSHOTS !== "undefined" ? SNAPSHOTS : []).filter((x) => x.d === p.d).pop() || null);
+      return s && typeof s.cash === "number" ? s.cash : null;
+    })();
+    const posPct = (snapCash === null || !p.val) ? null : (p.val - snapCash) / p.val;
+    /* ③ 同节奏：与图上灰虚线同一份序列（trendLayout.bench），该日没有基准点位就不给（不猜） */
+    const benchV = (() => {
+      if (!L.bench) return null;
+      const hit = L.bench.filter((o) => o.d === p.d).pop();
+      return hit ? hit.v : null;
+    })();
+    const dB = benchV === null ? null : p.val - benchV;
     /* 主数格用共用零件 roCell（见 showXhair 开头），这里不再单独定义 */
     ro.innerHTML =
       '<div class="ro-head"><span class="ro-date">' + (p.isToday ? "今日" : dt) + "</span>" +
         (p.isToday
           ? '<span class="ro-badge est" title="盘中估算、尚未收盘：场内按最新场内价、场外按各基金 App 最新净值，再加现金。与最后一期快照同日时自动省略。">盘中估 · 未收盘</span>'
           : '<span class="ro-badge snap" title="收盘快照：券商与各基金 App 的当日读数，可与「快照对比」逐项核对">收盘快照</span>') +
-        /* 事件词从图上挪到这里：图上只留一个小三角，滑到该期即可看到是什么事 */
-        (p.tag ? '<span class="ro-badge evt" title="该期快照记录的事件（图上对应位置的 ▲ / ▼ 标记）">' + esc(p.tag) + "</span>" : "") +
+        /* 事件徽章：图上的 ▲▼ 三角 2026-12-14 删掉后，这里是唯一的「这一期发生了什么」提示 */
+        (p.tag ? '<span class="ro-badge evt" title="该期快照记录的事件（图上不再画三角；逐笔见「快照对比」与该期流水）">' + esc(p.tag) + "</span>" : "") +
         '<span class="ro-pos">第 ' + (k + 1) + "/" + L.pts.length + " 期</span></div>" +
       '<div class="ro-grid">' +
-        roCell("资产", fmtYuan(p.val)) + roCell("投入", fmtYuan(p.cost)) +
+        roCell("资产", fmtYuan(p.val), (dPeak === null || Math.abs(dPeak) < 1) ? null :
+          '<span class="ro-sub" title="区间内总资产（含现金）的运行最高 ' + fmtYuan(peakV) +
+          '；不剔除转入/转出，与「回撤」视图的净值口径不同">距峰 ' + fmtAmt(dPeak) + "</span>") +
+        roCell("投入", fmtYuan(p.cost), snapCash === null ? null :
+          '<span class="ro-sub" title="现金＝券商可用资金（转入但还没买成持仓的部分，减仓回款也停在这里）；仓位＝（总资产 − 现金）÷ 总资产">现金 ' + fmtYuan(snapCash) + (posPct === null ? "" : " · " + Math.round(posPct * 100) + "%") + "</span>") +
         roCell(pl >= 0 ? "浮盈" : "浮亏", fmtAmt(pl), '<span class="ro-sub">' + fmtPct(rate, 2) + "</span>", cls(pl)) +
+        (dB === null ? "" :
+          roCell("同节奏", fmtAmt(dB), '<span class="ro-sub" title="同节奏基准（灰虚线）在该日的市值 ' + fmtYuan(benchV) + '">' + (benchV / 10000).toFixed(1) + "万</span>", cls(dB))) +
       "</div>" +
       (net === null ? "" :
-        '<div class="ro-attr"><span class="nb"><span class="ro-k">较上期</span>' +
+        '<div class="ro-attr ro-attr-amt"><span class="nb"><span class="ro-k">较上期</span>' +
         /* flat：不足 1 元（显示层按元截断会写成「+0」，故改说「持平」并注明缘由） */
         (flat
           ? '<b title="与上一期不足 1 元（金额在显示层按元截断）；今日估算与最新快照同日取数时即为此情形">持平</b>'
-          : attrB(net, cls(net))) + "</span>" +
+          : attrB(net, cls(net)) + (prev && prev.val ? '<span class="ro-pct">（' + fmtPct(net / prev.val, 1) + "）</span>" : "")) + "</span>" +
         /* flow 为 null（今日估算）时没有资金流数据，不拆归因 */
         (flow === null ? "" :
           '<span class="nb ro-op">＝</span>' +

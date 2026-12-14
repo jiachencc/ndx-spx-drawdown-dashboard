@@ -1721,6 +1721,8 @@
   /* 阴影图例（2026-12-14）：绿带＝累计收益 —— 它不是一条线，所以画成一小块填充色块 ✓
      ⚠ 只覆盖 height / border / background 三项：父级的 inline-block 与 margin 保持不动 ✓ */
   .trend-legend i.fill { height: 8px; border: 0; border-radius: 2px; background: rgba(45, 212, 167, .28); }
+  /* 差额带（2026-12-14）：上绿下红的小方块 ＝ 「零轴以上跑赢 / 以下跑输」那套分色 */
+  .trend-legend i.gap { height: 8px; border: 0; border-radius: 2px; opacity: .8; background: linear-gradient(180deg, var(--up) 0 46%, var(--down) 54% 100%); }
   .trend-legend i.dn { border-top-color: var(--down); }
   /* 盈亏全程的两条分量线（2026-10-04）：场内＝青、场外＝黄；**虚线**（与合计的实线区分，
      用户 2026-10-04 意见："场内/外可以用虚线，视觉更清楚"）→ 图例色块也同步为虚线。 */
@@ -1879,6 +1881,19 @@
   .ro-attr .ro-w.up { color: var(--up); }
   .ro-attr .ro-w.down { color: var(--down); }
   .ro-attr .ro-w.info { color: var(--info); }
+  /* ⚠ 2026-12-14：金额视图的归因行补了「较上期」的百分比后，窄屏整行差 ~10px 折成两行
+     （实测 390px：nb 合计 314px ＋ 单元间隙 > 可用 326px）→ 读数条 111 → 127px、图表跳 16px ✗
+     取舍：**方向词（盈/亏/转入/转出）在窄屏隐藏**，让位给新加的百分比 ——
+     盈亏已由正负号 ＋ 红绿两色表达、资金已由「资金」标签 ＋ 青色表达，词只是加强；
+     而百分比在窄屏没有任何替代显示。≤420px 生效（414 本来放得下，也一并统一，避免临界抖动）。 */
+  .ro-attr .ro-pct { color: var(--tx3); }
+  @media (max-width: 420px) {
+    .ro-attr-amt .ro-w { display: none; }
+    /* 再收 1px 间隙 ＋ 去掉「＝」「＋」的左右 2px 外边距：360px 下所需宽度 297px vs 可用 296px，
+       差 1px 就折行（实测）→ 收到 289px、余 7px ✓ */
+    .ro-attr-amt { column-gap: 2px; }
+    .ro-attr-amt .ro-op { margin: 0; }
+  }
   /* 区间统计读数：并入读数条（原为图表上方独立一行，白占一行高度） */
   .ro-sel { margin-top: 5px; padding-top: 5px; border-top: 1px dashed var(--line-soft); font-size: var(--fs-xxs); color: var(--tx3); line-height: 1.7; }
   .ro-sel b { color: var(--tx); font-weight: 700; }
