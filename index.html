@@ -741,6 +741,11 @@
   .sw-down { background: var(--red); }
   .mchart-summary { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line-soft); font-size: 12px; color: var(--tx2); }
   .mchart-summary b { font-family: var(--mono); }
+  /* ⚠ 2026-12-14：补上「年内最高 / 年内回撤」后，390px 下折成 3 行；行距 16 → 8px，
+     内容一丝不少，汇总块 106 → 90px、整卡少长 16px ✓（列距仍 16px，分组不粘） */
+  @media (max-width: 430px) {
+    .mchart-summary { row-gap: 8px; }
+  }
   .mchart-cross { margin-top: 8px; font-size: 12px; color: var(--tx3); }
   .mchart-cross b { font-family: var(--mono); }
   /* 近 1 个月日线卡（2026-09-27 改版）：整宽单图（与回撤深度尺同尺度，viewBox 620 宽）+ NDX/SPX tab + 悬停/点击交互。
@@ -2837,9 +2842,23 @@ function renderMonthly() {
   const best = MONTHLY.reduce((b, d) => (d[idxKey] > b[idxKey] ? d : b), MONTHLY[0]);
   const worst = MONTHLY.reduce((b, d) => (d[idxKey] < b[idxKey] ? d : b), MONTHLY[0]);
   const upMonths = MONTHLY.filter(d => d[idxKey] >= 0).length;
+  /* ⚠ 2026-12-14（用户：「年内累计 有最高涨幅 最大回撤吗？就是最高涨了多少 最低跌了多少？」）：
+     年内累计那行原有的是**最强 / 最弱月**（单月涨跌），不是峰谷极值 —— 两者不是一回事 ✗
+     补上「年内最高 / 年内回撤」，与「近15年年度涨跌」卡 2026 行同一份 YEARLY_YTD 数据。
+     ⚠ 口径：顺序扫描（当时的前低 → 后来最高 / 当时的前高 → 后来最低），
+     不是「全年最高 ÷ 全年最低」—— 后者在最高点早于最低点时会给出假数。
+     YEARLY_YTD 尚未生成（新年份刚开始）就不渲染这两项，不拿月度数据冒充峰谷 ✓ */
+  const yy = (typeof YEARLY_YTD !== "undefined" && YEARLY_YTD && YEARLY_YTD[idxKey]) ? YEARLY_YTD[idxKey] : null;
+  const yTip = yy
+    ? ' title="与「近15年年度涨跌」卡 2026 行同一份数据（' + (YEARLY_YTD.asOf || "当年") +
+      '）：年内最高＝从当时的前低扫到后来最高的涨幅；年内回撤＝从当时的前高扫到后来最低的跌幅。' +
+      '顺序扫描口径，不是全年最高 ÷ 全年最低。"'
+    : "";
   $("mchart-summary").innerHTML =
-    `年内累计（总回报·复利） <b class="${cum >= 0 ? "up" : "down"}">${pct(cum*100)}</b> · 上涨月 <b>${upMonths}/${MONTHLY.length}</b>` +
-    ` · 最强 <b>${best.m} ${pct(best[idxKey])}</b> · 最弱 <b>${worst.m} ${pct(worst[idxKey])}</b>`;
+    `<span>年内累计（总回报·复利） <b class="${cum >= 0 ? "up" : "down"}">${pct(cum*100)}</b></span>` +
+    `<span>上涨月 <b>${upMonths}/${MONTHLY.length}</b></span>` +
+    (yy ? `<span${yTip}>年内最高 <b class="up">${pct(yy.runup)}</b> · 年内回撤 <b class="down">${pct(yy.dd)}</b></span>` : "") +
+    `<span>最强 <b>${best.m} ${pct(best[idxKey])}</b> · 最弱 <b>${worst.m} ${pct(worst[idxKey])}</b></span>`;
   $("mchart-cross").innerHTML =
     `对比 ${otherName} 年内累计 <b class="${otherCum >= 0 ? "up" : "down"}">${pct(otherCum*100)}</b>`;
 }
