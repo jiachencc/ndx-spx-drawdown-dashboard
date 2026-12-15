@@ -10460,12 +10460,14 @@ function posLogHtml(p, r, pl) {
       /* 固定刻度条：lo / hi 为分区边界（RSI 35–70；52周 CONFIG 35–65 分位），v 为当前值 */
       const barOf = (v, lo, hi, names, unit) => {
         const val = Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : null;
-        return '<span class="tr-barbox"><span class="tr-track">'
+        /* 轨道与数值是 `.tr-c` 网格的第 2 / 第 3 列 —— 数值别再塞进轨道那格，
+           否则轨道比均线三段窄一格、右边缘对不齐 ✗ */
+        return '<span class="tr-track">'
           + '<i class="tr-zn" style="width:' + lo + '%">' + names[0] + "</i>"
           + '<i class="tr-zn" style="width:' + (hi - lo) + '%">' + names[1] + "</i>"
           + '<i class="tr-zn">' + names[2] + "</i>"
           + (val === null ? "" : '<i class="tr-cursor" style="left:' + val.toFixed(1) + '%"></i>')
-          + "</span><b class=\"tr-val\">" + (val === null ? "—" : fmtN(v) + unit) + "</b></span>";
+          + '</span><b class="tr-val">' + (val === null ? "—" : fmtN(v) + unit) + "</b>";
       };
       /* 均线当前段只放不等式：标签＋不等式在 390px 的 97px 段里会被省略号吃掉
          （实测「低于两条 价<MA50<…」✗）—— 高亮段本身已说明档位，关系串单独占满整段 ✓ */
