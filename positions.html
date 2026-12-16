@@ -5799,7 +5799,7 @@ function closedOtcRows() {
     }));
   return pick(CLOSED, OTC_PLATFORM).concat(pick(CLOSED_GF, GF_PLATFORM));
 }
-function closedEtfRows() {
+function etfLogReplay() {
   const log = (typeof POSITIONS !== "undefined" && POSITIONS.log) || [];
   const by = {};
   log.forEach((e) => {
@@ -5856,6 +5856,10 @@ function closedEtfRows() {
     });
     legsOf[k] = out;
   });
+  return { log, by, legsOf };
+}
+function closedEtfRows() {
+  const { by, legsOf } = etfLogReplay();
   /* 主题名（纳指/标普/中韩/日本/港美）：清仓后 POSITIONS.hold 里已经没有它 ✗ → 按名称包含关系反查 ✓ */
   const themeOf = (nm) => { for (const k in MARKET_NAMES) if (nm.indexOf(MARKET_NAMES[k]) >= 0) return MARKET_NAMES[k]; return ""; };
   /* ── 券商原读数（2026-10-10 加 ✓）：平安「已清仓股票」页的**实现盈亏** ＝ 摊薄口径 ✓
@@ -5868,8 +5872,8 @@ function closedEtfRows() {
   return Object.keys(by).map((k) => by[k])
     /* ⚠ 2026-12-04 回退：这条 filter 改动会让 588170 进入**清仓 rows 的数据源**，
        而下游 3 处（快照对比的清仓行、平台分段合计、本金）都假设「清仓 row ⇒ 当前不在持」✗
-       → 连锁把「快照对比」也打红了。正确做法是**只改清仓卡的渲染**，别动 rows 数据源。
-       待办：清仓卡渲染时按 CLOSED_ETF 原读单独补一行（带「已重新建仓」标记）。 */
+       → 连锁把「快照对比」也打红了。正确做法是**只改清仓卡的渲染**，别动 rows 数据源 ✓
+       （2026-12-15：清仓卡底部已单列「已了结后又买回」区块，数据见 closedEtfReentryRows()）。 */
     /* ⚠ 2026-12-04：**清仓后又重新建仓**的标的（588170：11-06 清仓、12-04 买回）——
        本卡按「当前已了结」列示（期末份数归零才算），所以它不在这里；
        它的历史清仓见「累计盈亏」的虚线 ＋ 延续线（HOLD_HIST 已按两段输出 ✓）。
@@ -5905,6 +5909,39 @@ function closedEtfRows() {
     }))
     .sort((a, b) => (a.sell === b.sell ? (a.pnl - b.pnl) : (a.sell < b.sell ? 1 : -1)));   // 新的在前
 }
+/* 已了结后又买回（2026-12-15 加）：清仓卡上方「总清仓盈亏」只算**当前已了结**（期末份数归零），
+   某只标的清仓后又买回（在持）→ 它的历史清仓腿不进上面的合计（否则与快照「已兑现」口径对不上，
+   2026-12-04 曾因此把快照对比打红 ✗）；但完全不提它又会让人以为那笔清仓从未发生 ✗。
+   本函数只给**清仓卡底部**的独立区块供数，不进 closedEtfRows() 的 rows 数据源 ✓：
+   只取「log 回放当前仍有份数（qty > 0）且至少了结过一段（legsOf 非空）」的标的，
+   腿与 closedEtfRows() 同源（etfLogReplay ✓），当前在持的那段（未归零）不进 legs ✓。 */
+function closedEtfReentryRows() {
+  const { log, by, legsOf } = etfLogReplay();
+  const hold = (typeof POSITIONS !== "undefined" && POSITIONS.hold) || [];
+  return Object.keys(by).filter((k) => by[k].qty > 0 && (legsOf[k] || []).length > 0).map((k) => {
+    const legs = legsOf[k];
+    const h = hold.filter((x) => x.sym === k)[0] || {};
+    const lastSell = legs[legs.length - 1].sell;
+    /* 重新建仓日 ＝ 最后一条了结腿之后的第一笔买入（588170 是 12-14 买回 6,000 份） */
+    const rebuy = log.filter((e) => String(e.sym || "") === k && !isSellAct(e) && e.d > lastSell)
+      .map((e) => e.d).sort()[0] || null;
+    const first = legs[0].buy;
+    return {
+      sym: k, name: k, code: h.code || "",
+      qty: by[k].qty,
+      legs,
+      pnl: legs.reduce((a, l) => a + l.pnl, 0),
+      cost: legs.reduce((a, l) => a + l.amt, 0),
+      cash: legs.reduce((a, l) => a + l.cash, 0),
+      inDays: legs.reduce((a, l) => a + (l.days || 0), 0),
+      spanDays: (first && lastSell) ? Math.round((Date.parse(lastSell) - Date.parse(first)) / 864e5) : null,
+      rebuy,
+    };
+  }).sort((a, b) => {
+    const sa = a.legs[a.legs.length - 1].sell, sb = b.legs[b.legs.length - 1].sell;
+    return sa === sb ? 0 : (sa < sb ? 1 : -1);
+  });
+}
 function renderClosed() {
   const el = $("closed-card");
   if (!el) return;
@@ -5926,9 +5963,9 @@ function renderClosed() {
      新增平台时在这里补一行；漏了会退化成兜底文案（不报错，但门禁会查段头计数 ✓）。
      ⚠ 平台常量本身在文件上层（closedOtcRows() 旁边）定义 ✓ —— 这里只管「来源说明」的文字。 */
   const SEC_SRC = {};
-  SEC_SRC[OTC_PLATFORM] = "支付宝「清仓分析」页**原读数**（每行含持有区间 / 清仓收益 / 清仓收益率）✓";
-  SEC_SRC[GF_PLATFORM] = "广发基金 App「清仓记录详情」**原读数**（持有区间 / 清仓收益 / 清仓收益率；回款取「交易详情」确认金额）✓";
-  SEC_SRC[ETF_PLATFORM] = "本页由 POSITIONS.log **推导**（份数回放、期末归零者＝已了结；含双边费用 ✓）";
+  SEC_SRC[OTC_PLATFORM] = "支付宝「清仓分析」页原读数（每行含持有区间 / 清仓收益 / 清仓收益率）";
+  SEC_SRC[GF_PLATFORM] = "广发基金 App「清仓记录详情」原读数（持有区间 / 清仓收益 / 清仓收益率；回款取「交易详情」确认金额）";
+  SEC_SRC[ETF_PLATFORM] = "本页由 POSITIONS.log 推导（份数回放、期末归零者＝已了结；含双边费用）";
   const secSrc = (p) => SEC_SRC[p] || "来源见本卡「?」浮层 ✓";
   const fmt2 = (v) => (v >= 0 ? "+" : "−") + Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const pct = (v, dp) => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(dp === undefined ? 2 : dp) + "%";
@@ -5947,6 +5984,9 @@ function renderClosed() {
   const inR = rows.filter((r) => r.kind === "场内"), otR = rows.filter((r) => r.kind === "场外");
   const sAll = sumOf(rows), sIn = sumOf(inR), sOt = sumOf(otR);
   const cAll = rows.reduce((a, r) => a + (r.cost || 0), 0);
+  /* 已了结后又买回（2026-12-15）：只用于卡底独立区块 ＋ 券商原读数差额的归因（不进上面的合计 ✓）。
+     ⚠ 必须放在 cnt 之前定义 —— 标题那行也要报「另有 N 只」✓ */
+  const reRows = closedEtfReentryRows();
   /* 按**平台（账户 App）**汇总（用户要求"看到每个平台上的盈亏" ✓）：
      按 platform 分组、不写死行数 —— 将来别的渠道也清了仓，这里会自然多一行 */
   const plats = [];
@@ -5958,10 +5998,26 @@ function renderClosed() {
   plats.sort((a, b) => (a.s - b.s));            // 亏得多的在上（与页面明细排序习惯一致）
   const cnt = $("closed-cnt");
   if (cnt) cnt.textContent = "（总 " + fmt2(sAll) + " 元 ＝ 场内 " + fmt2(sIn) + " ＋ 场外 " + fmt2(sOt) +
-    " · 共 " + rows.length + " 笔 · 卡内按平台分段）";
+    " · 共 " + rows.length + " 笔 · 点开看场内 / 场外" + (reRows.length ? " · 另有已了结后又买回 " + reRows.length + " 只" : "") + "）";
   /* 券商原读数那一行的数据（2026-10-10 加 ✓，见 data.js CLOSED_ETF 注释 ✓）；
      没这块数据时整行不渲染 ✓（不硬凑） */
   const bt = (typeof CLOSED_ETF !== "undefined" && CLOSED_ETF) ? CLOSED_ETF : null;
+  /* 已了结后又买回（2026-12-15）：只用于卡底独立区块 ＋ 券商原读数差额的归因（不进上面的合计 ✓）。
+     券商原读数差 ＝（已了结后又买回那几笔的原读数）＋（其余卖出成交价取整尾差，实测 −4.40）。
+     ⚠ 旧文案把这 −2,590.50 全写成「港美卖出成交价取整尾差」✗ —— 其中 −2,586.10 是科创半导体 11-06
+       那笔（已了结后又买回），真正的取整尾差只有 −4.40。 */
+  const reHeldOrig = (bt && Array.isArray(bt.items)) ? bt.items.filter((x) => reRows.some((r) =>
+    r.sym === x.name || (x.name && (String(r.sym).indexOf(x.name) >= 0 || x.name.indexOf(String(r.sym)) >= 0)))) : [];
+  const reHeldOrigSum = reHeldOrig.reduce((a, x) => a + x.pnl, 0);
+  const origTail = bt ? (bt.total - reHeldOrigSum) - sIn : 0;
+  const origDiffTxt = bt ? (reHeldOrig.length
+    ? fmt2(bt.total - sIn) + "（＝ " + reHeldOrig.map((x) => x.name + " " + fmt2(x.pnl) + "（已了结后又买回，不计入场内合计）").join(" ＋ ")
+      + " ＋ 港美卖出成交价取整尾差 " + fmt2(origTail) + "）"
+    : fmt2(bt.total - sIn) + "（港美卖出成交价取整尾差）") : "";
+  const origDiffNote = bt ? (reHeldOrig.length
+    ? "（＝ " + reHeldOrig.map((x) => x.name + (x.sell ? " " + mdOf(x.sell) + " 那笔" : "") + " " + fmt2(x.pnl) + "（已了结后又买回，不计入场内合计）").join(" ＋ ")
+      + " ＋ 港美卖出成交价取整尾差 " + fmt2(origTail) + "）"
+    : "（港美卖出成交价取整尾差）") : "";
   const qBtn = '<button type="button" class="strat-hint" data-note="closed-q" aria-label="清仓口径" aria-expanded="false">?</button>';
   const qNote = '<div class="strat-note" id="closed-q">' +
     /* 清仓卡 ? 浮层（2026-10-12 裁剪）：删掉两处论证（「例：中韩 −13,681 vs −13,217」与
@@ -5980,10 +6036,12 @@ function renderClosed() {
     "⚠ <b>回款 ≠ 盈亏</b>：回款是卖出收回的现金（场内每只、以及广发那 1 笔都有精确值；支付宝那 18 笔 App 不给这个读数，故那一段整列不出）。<br>" +
     "⚠ 这些已实现盈亏<b>不进</b>「在持浮盈 / 本金」—— 那边是持仓（快照）口径。<br>" +
     "⚠ 「清仓后涨跌幅」本页不展示；数据留档在 data.js 的 after 字段。<br>" +
+    "⚠ <b>已了结后又买回</b>（如科创半导体ETF华夏 588170）：当前在持的标的不进上面的总清仓合计，它已了结的腿单列在卡底「已了结后又买回」区（不计入上方合计）—— " +
+    "否则与快照「已兑现」口径对不上；当前在持的那份见「场内持仓」卡。<br>" +
     "<b>券商原读数</b>：平安「已清仓股票 · 近三月」页另给一份<b>实现盈亏</b>（摊薄口径）——" +
     "场内合计 <b>" + (bt ? fmt2(bt.total) : "—") + "</b>" +
     "（逐只 " + (bt ? bt.items.map((x) => x.name + " " + fmt2(x.pnl) + " / 同期大盘 " + pct(x.bench)).join(" · ") : "—") + "）；" +
-    "与上面「生命周期」口径合计差 <b>" + (bt ? fmt2(bt.total - sIn) : "—") + "</b>（港美卖出成交价取整尾差）。" +
+    "与上面「生命周期」口径合计差 <b>" + (bt ? fmt2(bt.total - sIn) : "—") + "</b>" + origDiffNote + "。" +
     "两个都列出来 —— 谁都不用猜哪个是对的（「本金修正」用的是<b>摊薄</b>那份，所以它是更关键的那个）。" +
     "</div>";
   /* 明细行（2026-10-21 表格化试验 · 分支 feat/closed-table）：
@@ -6042,6 +6100,98 @@ function renderClosed() {
     return '<div class="closed-thead cols' + n + '">' +
       COLS.slice(0, n).map((c) => "<span>" + c + "</span>").join("") + "</div>";
   };
+  /* ── 2026-12-15 重做明细区（用户：点开看场内 / 场外，场外再按平台点开）──────────────
+     三层原生 <details>，默认全收、无需新 JS（打印时 @media print 统一展开 ✓）：
+       ① 场内 · 平安证券 N 只 —— 点开直接是明细表（平台只有一家时把段头 attrs 挂在顶层这一层）
+       ② 场外 N 笔 —— 点开是内层平台 <details>（广发基金 / 支付宝，亏得多在上）→ 再点开是明细表
+       ③ 已了结后又买回 —— 独立区块，逐只列已了结的腿；合计**不计入** ① ②
+     ⚠ `.closed-sec[data-sec][data-sec-sum][data-sec-n]` 仍为 3 个（dom-check ④b-4 逐值锚定）：
+       场内顶层 1 个（单一平台时）＋ 场外内层平台 2 个 ✓。
+     ⚠ 段内排序 / 大额展开小额折叠 / 回款列按段出现，全部沿用旧版口径 ✓ */
+  const abs2 = (v) => Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const segBody = (g) => {
+    const members = rows.filter((r) => r.platform === g.p);
+    /* 「回款」这一列整段一起出现/消失 —— 只要该段有一行没有读数，那一格就是「—」，
+       与其摆一排「—」不如整列不出现（诚实性由段内来源说明承担 ✓） */
+    const withCash = members.every((m) => Number.isFinite(m.cash));
+    /* 大额展开、小额折叠（2026-10-20 用户选 A）：
+       20 笔里前两笔（中韩 −13,217 / 港美 −5,275）占总亏损 91%，
+       其余 17 笔单笔都在 ±600 元内，平铺只是把主线稀释掉。 */
+    const big = members.filter((m) => Math.abs(m.pnl) >= 1000);
+    const small = members.filter((m) => Math.abs(m.pnl) < 1000);
+    const sum = small.reduce((a, m) => a + m.pnl, 0);
+    /* ⚠ 必须写成 `(m) => rowHtml(m, withCash)`：直接 `map(rowHtml)` 会把**下标**当第二个实参
+       传进去（withCash 变成 0/1/2…），第一行少一列、后面几行多一列 ✗ */
+    return '<div class="cp-src">' + esc(secSrc(g.p)) + "</div>" +
+      headHtml(withCash) +
+      big.map((m) => rowHtml(m, withCash)).join("") +
+      (small.length ? '<details class="closed-small"><summary>其他 ' + small.length + " 笔小额（合计 " + fmt2(sum) + "）</summary>" + small.map((m) => rowHtml(m, withCash)).join("") + "</details>" : "");
+  };
+  const segAttrs = (g) => ' data-sec="' + esc(g.p) + '" data-sec-sum="' + g.s.toFixed(2) + '" data-sec-n="' + g.n + '"';
+  const inPlats = plats.filter((g) => g.kind === "场内");
+  const otPlats = plats.filter((g) => g.kind === "场外");
+  /* 场外内层的平台段：每个平台一个 <details class="closed-sec">，段头带来源（悬停）与合计 */
+  const platHtml = (g) =>
+    '<details class="closed-plat closed-sec"' + segAttrs(g) + ">" +
+      '<summary><span class="cp-nm"><b>' + esc(g.p) + "</b>" +
+        '<span class="c-code">' + esc(g.kind) + "</span>" +
+        '<span class="c-code">' + g.n + " 笔</span></span>" +
+        '<b class="cp-v ' + cls(g.s) + '">' + fmt2(g.s) + "</b></summary>" +
+      '<div class="closed-plat-body">' + segBody(g) + "</div>" +
+    "</details>";
+  /* 顶层分组（场内 / 场外）。场内通常只有一家平台 → 点一下直接展开到明细（段头 attrs 挂在这一层）；
+     若将来场内出现多家平台，再退回内层平台 <details>（与场外同构）。 */
+  const grpInHtml = inPlats.length
+    ? (inPlats.length === 1
+      ? '<details class="closed-grp closed-sec"' + segAttrs(inPlats[0]) + ' data-grp="场内" data-grp-sum="' + sIn.toFixed(2) + '" data-grp-n="' + inR.length + '">' +
+          '<summary><span class="cg-nm"><b>场内</b><span class="c-code">' + esc(inPlats[0].p) + '</span><span class="c-code">' + inR.length + " 只</span></span>" +
+            '<b class="cg-v ' + cls(sIn) + '">' + fmt2(sIn) + "</b></summary>" +
+          '<div class="closed-grp-body">' + segBody(inPlats[0]) + "</div></details>"
+      : '<details class="closed-grp" data-grp="场内" data-grp-sum="' + sIn.toFixed(2) + '" data-grp-n="' + inR.length + '">' +
+          '<summary><span class="cg-nm"><b>场内</b>' + inPlats.map((g) => '<span class="c-code">' + esc(g.p) + " " + g.n + " 笔</span>").join("") + "</span>" +
+            '<b class="cg-v ' + cls(sIn) + '">' + fmt2(sIn) + "</b></summary>" +
+          '<div class="closed-grp-body">' + inPlats.map(platHtml).join("") + "</div></details>")
+    : "";
+  const grpOtHtml = otR.length
+    ? '<details class="closed-grp" data-grp="场外" data-grp-sum="' + sOt.toFixed(2) + '" data-grp-n="' + otR.length + '">' +
+        '<summary><span class="cg-nm"><b>场外</b>' + otPlats.map((g) => '<span class="c-code">' + esc(g.p) + " " + g.n + " 笔</span>").join("") + "</span>" +
+          '<b class="cg-v ' + cls(sOt) + '">' + fmt2(sOt) + "</b></summary>" +
+        '<div class="closed-grp-body">' + otPlats.map(platHtml).join("") + "</div></details>"
+    : "";
+  /* 已了结后又买回（2026-12-15 加）：当前在持、但曾清过仓的标的（588170）→ 单列在卡底，不计入上面合计。
+     每只：名称 · 代码 · 「已重新建仓」胶囊 · 已了结腿合计；下面逐腿列出（区间 / 天数 / 盈亏 ＋ 投入 / 收益率 / 回款）——
+     不列的话 588170 在清仓卡里完全消失 ✗；列进合计又会让「快照已兑现 / 本金」对不上 ✗ */
+  const reSum = reRows.reduce((a, r) => a + r.pnl, 0);
+  const reLegsN = reRows.reduce((a, r) => a + r.legs.length, 0);
+  const grpReHtml = reRows.length
+    ? '<details class="closed-grp closed-reentry" data-grp="已了结后又买回" data-grp-sum="' + reSum.toFixed(2) + '" data-grp-n="' + reRows.length + '">' +
+        '<summary><span class="cg-nm"><b>已了结后又买回</b><span class="c-code">' + reRows.length + " 只 · " + reLegsN + " 段 · 不计入上方合计</span></span>" +
+          '<b class="cg-v ' + cls(reSum) + '">' + fmt2(reSum) + "</b></summary>" +
+        '<div class="closed-grp-body">' +
+          reRows.map((r) => {
+            const multi = r.legs.length > 1;
+            return '<div class="closed-item closed-reentry-item" data-sym="' + esc(r.sym) + '" data-reentry-sum="' + r.pnl.toFixed(2) + '">' +
+              '<div class="ci-head"><span class="ci-nm"><b>' + esc(r.name) + "</b>" +
+                (r.code ? '<span class="c-code">' + esc(r.code) + "</span>" : "") +
+                '<span class="c-code c-rebuilt" title="' + esc("已重新建仓：当前在持 " + fmtQty(r.qty) + " 份" + (r.rebuy ? "（" + mdOf(r.rebuy) + " 买回）" : "")
+                  + "；在持那部分见「场内持仓」卡，不计入本卡的清仓合计") + '">已重新建仓 · 在持 ' + fmtQty(r.qty) + " 份" + (r.rebuy ? "（" + mdOf(r.rebuy) + " 买回）" : "") + "</span>" +
+              "</span>" +
+              '<span class="c-v ' + cls(r.pnl) + '">' + fmt2(r.pnl) + "</span></div>" +
+              '<div class="cp-src">' + esc("本页由 POSITIONS.log 推导：只列已了结的腿（含双边费用）；当前在持的 " + fmtQty(r.qty) + " 份不计入这里，也不计入上方总清仓合计。") + "</div>" +
+              '<div class="ci-legs">' +
+                r.legs.map((l) =>
+                  '<div class="ci-leg"><span class="cl-r">' + (mdOf(l.buy) || "—") + "→" + (mdOf(l.sell) || "—") + "</span>" +
+                    '<span class="cl-d">' + (l.days === null ? "—" : l.days + " 天") + "</span>" +
+                    '<span class="cl-p ' + cls(l.pnl) + '">' + fmt2(l.pnl) + "</span>" +
+                    '<div class="cl-meta">投入 ' + abs2(l.amt) + " · 收益率 " + (typeof l.rate === "number" ? pct(l.rate) : "—") + " · 回款 " + abs2(l.cash) + "</div>" +
+                  "</div>").join("") +
+                '<div class="ci-leg-note">' + (multi
+                  ? "日历跨 " + r.spanDays + " 天 · 在场 " + r.inDays + " 天（" + (r.legs.length === 2 ? "两腿" : r.legs.length + " 段") + "合计 " + fmt2(r.pnl) + "）"
+                  : "在场 " + r.inDays + " 天（" + fmt2(r.pnl) + "）") + "</div>" +
+              "</div></div>";
+          }).join("") +
+        "</div></details>"
+    : "";
   el.innerHTML =
     '<div class="closed-total" id="closed-all-total"><span>总清仓盈亏（' + rows.length + " 笔）" + qBtn + "</span><b class=\"" + cls(sAll) + '">' + fmt2(sAll) + "</b></div>" +
     /* 2026-10-20 重排（用户：「这些数据很多、很乱，注释精简到文字光标」）：
@@ -6053,7 +6203,7 @@ function renderClosed() {
     '<div class="closed-brief">' +
       '<div class="cb-row cb-sub"><span class="cb-k">场内 ' + inR.length + ' 只</span><b class="cb-v ' + cls(sIn) + '"'
         + (bt ? ' id="closed-etf-orig" data-orig="' + bt.total.toFixed(2) + '" title="券商原读数 ' + fmt2(bt.total)
-          + '（摊薄口径实现盈亏，「本金修正」用的就是它）；与本行差 ' + fmt2(bt.total - sIn) + '（港美卖出成交价取整尾差）。'
+          + '（摊薄口径实现盈亏，「本金修正」用的就是它）；与本行差 ' + origDiffTxt + '。'
           + '逐只：' + bt.items.map((x) => x.name + " " + fmt2(x.pnl)).join(" · ") + '"' : "")
         + '>' + fmt2(sIn) + '</b></div>' +
       '<div class="cb-row cb-sub"><span class="cb-k">场外 ' + otR.length + ' 笔</span><b class="cb-v ' + cls(sOt) + '" title="'
@@ -6089,37 +6239,11 @@ function renderClosed() {
             + (bt.avgWin ? fmt2(bt.avgWin) : "—（无盈利笔）") + " · 平均亏损 " + fmt2(bt.avgLoss) + " · 单笔最大亏损 " + fmt2(bt.maxLoss)) + '">'
           + bt.winRate + "% · " + bt.avgHoldDays + " 天</b></div>" : "") +
     "</details>" +
-    /* 明细**按平台分段**（2026-10-16 用户要求 A）：段头给出该平台的笔数、场内/场外与**来源** ——
-       这两半口径不同（App 原读数 vs 本页推导），混在一个列表里按日期排就是"看不清哪行是谁"的根源 ✗。
-       段序沿用 plats（亏得多在上，与上面「按平台汇总」一致 ✓），段内按清仓日倒序 ✓。
-       ⚠ 分段只依据 data.js 两个块的来源，**不新增字段** ✗（平台信息已在块级；逐行再存一份必然漂移 ✗，
-         本仓库 cross-check 门禁防的就是这个）。 */
-    '<details class="closed-all"><summary>全部明细 ' + rows.length + " 笔（按平台分段 · 段内按清仓日倒序）</summary>" +
-      plats.map((g) => {
-        const members = rows.filter((r) => r.platform === g.p);
-        /* 「回款」这一列整段一起出现/消失 —— 只要该段有一行没有读数，那一格就是「—」，
-           与其摆一排「—」不如整列不出现（诚实性由段头来源说明承担 ✓） */
-        const withCash = members.every((m) => Number.isFinite(m.cash));
-        return '<div class="closed-row closed-sec" data-sec="' + esc(g.p) + '" data-sec-sum="' + g.s.toFixed(2)
-            + '" data-sec-n="' + g.n + '"><span class="c-nm"><b>' + esc(g.p) + "</b>" +
-            '<span class="c-code">' + esc(g.kind) + "</span>" +
-            '<span class="c-code">' + g.n + " 笔</span>" +
-            '<div class="c-meta">' + esc(secSrc(g.p)) + "</div></span>" +
-            '<span class="c-v ' + cls(g.s) + '">' + fmt2(g.s) + "</span></div>" +
-          headHtml(withCash) +
-          /* 大额展开、小额折叠（2026-10-20 用户选 A）：
-             20 笔里前两笔（中韩 −13,217 / 港美 −5,275）占总亏损 91%，
-             其余 17 笔单笔都在 ±600 元内，平铺只是把主线稀释掉。 */
-          (() => {
-            const big = members.filter((m) => Math.abs(m.pnl) >= 1000);
-            const small = members.filter((m) => Math.abs(m.pnl) < 1000);
-            const sum = small.reduce((a, m) => a + m.pnl, 0);
-            /* ⚠ 必须写成 `(m) => rowHtml(m, withCash)`：直接 `map(rowHtml)` 会把**下标**当第二个实参
-               传进去（withCash 变成 0/1/2…），第一行少一列、后面几行多一列 ✗ */
-            return big.map((m) => rowHtml(m, withCash)).join("") +
-              (small.length ? '<details class="closed-small"><summary>其他 ' + small.length + " 笔小额（合计 " + fmt2(sum) + "）</summary>" + small.map((m) => rowHtml(m, withCash)).join("") + "</details>" : "");
-          })();
-      }).join("") + "</details>" +
+    /* 明细三层折叠（2026-12-15 重做）：默认全收，点开看场内 / 场外 → 场外再按平台点开 →
+       段内大额展开、小额折叠（与旧版一致 ✓）；最后是「已了结后又买回」独立区块（不计入合计 ✓）。 */
+    grpInHtml +
+    grpOtHtml +
+    grpReHtml +
     qNote;
 }
 

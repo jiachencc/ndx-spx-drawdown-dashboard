@@ -702,6 +702,91 @@ check("配置图现金 = 最新快照 " + money(snapCash), near(allocText, snapC
     secs.length === wantSec && secN === wantN && Math.abs(secSum - (sOtc + sEtf)) <= 0.01,
     secs.map((s) => s.getAttribute("data-sec") + " " + s.getAttribute("data-sec-sum") + "（" + s.getAttribute("data-sec-n") + " 笔）").join(" · ")
       || "没有段头（明细没按平台分段）✗");
+  /* ④b-5 2026-12-15「全部明细」重做：顶层点开场内 / 场外，场外再按平台点开，
+     卡底新增「已了结后又买回」独立区块（588170）。独立从 POSITIONS.log 回放一遍：
+     「期末仍有份数 ∧ 中途曾归零过至少一段」才算 reentry —— 这段不进上面的 rows / 合计 ✓。
+     门禁要断：① 顶层两个分组的笔数/小计 ≡ 上方 brief、默认全收；② 平台段嵌套在场外里、默认全收；
+     ③ reentry 逐腿日期/天数/盈亏 ≡ 独立复算，且不污染总行 / 平台段合计；
+     ④ 券商原读数的 −2,590.50 差必须逐笔归因（−2,586.10 科创半导体 ＋ −4.40 港美取整尾差），
+        旧文案把这 2,590 全算在港美头上是错的 ✗。 */
+  const reExp = {};
+  Object.keys(agg).filter((k) => agg[k].qty > 0).forEach((k) => {
+    const es = ((POS && POS.log) || []).filter((e) => String(e.sym || "") === k)
+      .slice().sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
+    let q = 0, leg = null; const legs = [];
+    es.forEach((e) => {
+      const n = +e.qty || 0;
+      if (isSell(e)) {
+        if (!leg) return;
+        q -= n; leg.cash += n * (e.cost || 0) - feeOf(e); leg.sell = e.d;
+        if (q <= 1e-6) {
+          q = 0; leg.pnl = leg.cash - leg.amt;
+          leg.days = Math.round((Date.parse(leg.sell) - Date.parse(leg.buy)) / 864e5);
+          legs.push(leg); leg = null;
+        }
+      } else {
+        if (q === 0) leg = { buy: e.d, sell: null, amt: 0, cash: 0, pnl: 0 };
+        q += n; leg.amt += n * (e.cost || 0) + feeOf(e);
+      }
+    });
+    if (legs.length) reExp[k] = { legs, pnl: legs.reduce((a, l) => a + l.pnl, 0) };
+  });
+  const grps = cardEl ? [...cardEl.querySelectorAll(":scope > details.closed-grp[data-grp]")] : [];
+  const gIn = grps.filter((x) => x.getAttribute("data-grp") === "场内")[0];
+  const gOt = grps.filter((x) => x.getAttribute("data-grp") === "场外")[0];
+  const otN = ((CLOSED_D && CLOSED_D.items) ? CLOSED_D.items.length : 0) + ((CL_GF && CL_GF.items) ? CL_GF.items.length : 0);
+  const platKids = gOt ? [...gOt.querySelectorAll(":scope > div.closed-grp-body > details.closed-plat")] : [];
+  check("清仓卡：明细顶层拆成「场内 / 场外」两个折叠组 · 小计 ≡ brief · 默认全收",
+    !!gIn && !!gOt && !gIn.open && !gOt.open
+      && Math.abs(parseFloat(gIn.getAttribute("data-grp-sum")) - sEtf) <= 0.01
+      && Math.abs(parseFloat(gOt.getAttribute("data-grp-sum")) - sOtc) <= 0.01
+      && parseInt(gIn.getAttribute("data-grp-n"), 10) === etfClosed.length
+      && parseInt(gOt.getAttribute("data-grp-n"), 10) === otN,
+    grps.map((x) => x.getAttribute("data-grp") + " " + x.getAttribute("data-grp-sum") + "（" + x.getAttribute("data-grp-n") + "）" + (x.open ? " 展开" : " 收起")).join(" · "));
+  check("清仓卡：场外内层按平台逐个折叠（" + platKids.length + " 段 · 默认全收 · 合计 ≡ 场外）",
+    platKids.length === ((CLOSED_D && CLOSED_D.items) ? 1 : 0) + ((CL_GF && CL_GF.items) ? 1 : 0)
+      && platKids.every((x) => !x.open)
+      && Math.abs(platKids.reduce((a, x) => a + parseFloat(x.getAttribute("data-sec-sum")), 0) - sOtc) <= 0.01,
+    platKids.map((x) => x.getAttribute("data-sec") + " " + x.getAttribute("data-sec-sum")).join(" · ") || "没有内层平台段 ✗");
+  const reItems = cardEl ? [...cardEl.querySelectorAll(".closed-reentry-item")] : [];
+  const reKeys = Object.keys(reExp);
+  const mdOfGate = (s) => s ? String(s).slice(5).replace("-", ".") : "—";
+  const badRe = reKeys.filter((k) => {
+    const el = reItems.filter((x) => x.getAttribute("data-sym") === k)[0];
+    if (!el) return true;
+    const legs = [...el.querySelectorAll(".ci-leg")], exp = reExp[k].legs;
+    return legs.length !== exp.length || exp.some((l, i) => {
+      const t = legs[i].textContent.replace(/\s+/g, "");
+      return t.indexOf(mdOfGate(l.buy) + "→" + mdOfGate(l.sell)) < 0
+        || t.indexOf(l.days + "天") < 0 || !near(t, l.pnl, 0.01);
+    });
+  });
+  check("清仓卡：卡底「已了结后又买回」= 期末在持且曾了结的 " + reKeys.length + " 只（逐腿日期 / 天数 / 盈亏复算）",
+    !!gIn && !!gOt && reItems.length === reKeys.length && reKeys.length > 0 && badRe.length === 0,
+    badRe.length ? "对不上：" + badRe.join("、") : reKeys.map((k) => k + " " + reExp[k].legs.map((l) => mdOfGate(l.buy) + "→" + mdOfGate(l.sell) + " " + money(l.pnl)).join(" / ")).join(" · "));
+  const reGrp = cardEl ? cardEl.querySelector("details.closed-reentry[data-grp-sum]") : null;
+  const reWant = reKeys.reduce((a, k) => a + reExp[k].pnl, 0);
+  check("清仓卡：「已了结后又买回」合计 " + money(reWant) + " 单列 · 不进总行 / 平台段合计",
+    !!reGrp && !reGrp.open && Math.abs(parseFloat(reGrp.getAttribute("data-grp-sum")) - reWant) <= 0.01
+      && cardEl.querySelectorAll(".closed-sec .closed-reentry-item").length === 0
+      && Math.abs(secSum - (sOtc + sEtf)) <= 0.01
+      && near(totEl ? totEl.textContent.replace(/\s+/g, "") : "", sOtc + sEtf, 0.01),
+    reGrp ? "区块 " + reGrp.getAttribute("data-grp-sum") + " · 复算 " + reWant.toFixed(2) + " · 总行仍在 " + (totEl ? totEl.textContent.replace(/\s+/g, " ").trim() : "—") : "没有卡底区块 ✗");
+  const origEl2 = cardEl ? cardEl.querySelector("#closed-etf-orig") : null;
+  const origTitle = origEl2 ? String(origEl2.getAttribute("title") || "") : "";
+  const qTxt2 = (win.document.getElementById("closed-q") || {}).textContent || "";
+  const qsp = (v) => (v >= 0 ? "+" : "−") + Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const heldOrigItems = (CLOSED_ETF_D && Array.isArray(CLOSED_ETF_D.items)) ? CLOSED_ETF_D.items.filter((x) =>
+    reKeys.some((k) => x.name === k || x.name.indexOf(k) >= 0 || k.indexOf(x.name) >= 0)) : [];
+  const heldOrigSum = heldOrigItems.reduce((a, x) => a + x.pnl, 0);
+  const tailOrig = CLOSED_ETF_D ? (CLOSED_ETF_D.total - heldOrigSum) - sEtf : NaN;
+  const diffOrig = CLOSED_ETF_D ? CLOSED_ETF_D.total - sEtf : NaN;
+  check("清仓卡：券商原读数差额 " + qsp(diffOrig) + " 逐笔归因（" + heldOrigItems.map((x) => qsp(x.pnl)).join(" ＋ ") + " ＋ 取整尾差 " + qsp(tailOrig) + "）",
+    heldOrigItems.length > 0 && origTitle.indexOf(qsp(diffOrig)) >= 0
+      && heldOrigItems.every((x) => origTitle.indexOf(qsp(x.pnl)) >= 0)
+      && origTitle.indexOf(qsp(tailOrig)) >= 0
+      && qTxt2.indexOf(qsp(heldOrigSum)) >= 0 && qTxt2.indexOf(qsp(tailOrig)) >= 0,
+    origTitle || "没有 #closed-etf-orig 的 title ✗");
   /* ④c 盈亏总览的「清仓累计已兑现」行（2026-10-09 加）——
      它与本块 ① 的「清仓历史总行」是**同一批数字的两处显示**，分列两张卡就有漂移风险 → 必须断言一致 ✓。
      取的是行上的 data-pl（**精确值**）：卡片显示值按整元取整（fmtAmt ✗），0.01 容差的断言在显示值上
