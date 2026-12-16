@@ -1266,9 +1266,14 @@ check("走势卡读数含最新累计收益 " + money(latest.pl - closedGap), in
     got.indexOf(want) >= 0, "徽标「" + got + "」· 持有市场 " + heldKeys.join("/") + " 应得 " + want);
   /* 只有当前两口径**确实分歧**时才查这条 ✓（不写死结论 ✗，与文件里其它条件断言同一手法 ✓） */
   const wide = fmt(Object.keys(QK).map((k) => QK[k]).map(dayOf));
-  if (wide !== want)
+  if (wide !== want) {
+    /* ⚠ 2026-12-15：五键口径从「跨日区间」变成**单个日期**（12.15），而持有口径因 588170（kc）
+       还在 12.14 是「12.14–12.15」—— 旧判据 `got.indexOf(wide) < 0` 会把 endpoints 里的 12.15
+       误判成「用了五键口径」✗。改按**日期集合**比：徽标必须不是恰好那组五键日期 ✓ */
+    const dates = (s) => (String(s).match(/\d{2}\.\d{2}/g) || []).join("|");
     check("场内徽标只聚合**持有**市场（五键口径会是 " + wide + "，不得采用 ✗）",
-      got.indexOf(wide) < 0, "徽标「" + got + "」· 五键口径 " + wide);
+      dates(got) !== dates(wide), "徽标「" + got + "」· 五键口径 " + wide);
+  }
 }
 /* ⑩ 同期纳指对比必须「同日」✗→✓（2026-10-12，用户报「同期纳指数据没更上」✓）
    根因两类，别混为一谈：
