@@ -5243,6 +5243,39 @@ function qPair(txt, label) {
     note: '<div class="strat-note" id="' + id + '">' + txt + "</div>",
   };
 }
+/* ===== 持有 QDII 的溢价历史摘要（PREM_HIST，2026-12-17 加，用户点单）=====
+ * 三只持有 QDII（159941 / 513650 / 513880）在持仓卡里各放一行紧凑摘要：
+ *   本月均 / 今年均 / 去年均 —— 口径与溢价扫描 PREM_SCAN 完全一致
+ *   （溢价(t)＝收盘(t)÷前一交易日单位净值−1，交易日等权平均，|p|>30% 剔脏）。
+ * ⚠ 数据由 scripts/build-prem-hist.mjs 每日生成；缺数据整行不渲染，null 显示「—」绝不拿 0 冒充。
+ * ⚠ 36 个月全表不放卡里（会撑爆卡片），只给三个均值 ＋ 悬停口径。
+ * ⚠ 588170 是 A 股行业 ETF 且做过 1:3 拆分，跨拆分溢价不可比 → 不在 UNIVERSE，自然不出这行。 */
+function premHistLine(code) {
+  if (typeof PREM_HIST === "undefined" || !PREM_HIST.items) return "";
+  const it = PREM_HIST.items[code];
+  if (!it || !Array.isArray(it.monthly) || !Array.isArray(it.yearly) || !it.yearly.length) return "";
+  const mo = it.monthly.length ? it.monthly[it.monthly.length - 1] : null;   // 滚动窗口最后一月＝最新月
+  const yr = it.yearly[it.yearly.length - 1];                              // 最后一年＝当年
+  const ly = it.yearly.length > 1 ? it.yearly[it.yearly.length - 2] : null; // 倒数第二年＝去年
+  /* avg 是百分数（17.07 表示 +17.07%），fmtPct 吃小数 → /100 */
+  const cell = (v) => Number.isFinite(v) ? fmtPct(v / 100, 1) : "—";
+  const part = !!(yr && yr.partial);
+  const tip = "溢价月均 / 年均 —— " + it.name + "（" + code + "）\n"
+    + (PREM_HIST.basis || "") + "\n"
+    + "数据截至 " + (PREM_HIST.asOf || "—")
+    + (PREM_HIST.window ? " · 滚动 " + PREM_HIST.window.months + " 个月 / " + PREM_HIST.window.years + " 年" : "")
+    + "。\n本月 " + (mo ? mo.m : "—") + "：" + (mo ? mo.n : 0) + " 个交易日；"
+    + "今年 " + yr.y + "：" + yr.n + " 个交易日" + (part ? "（年内至今，未走完）" : "") + "；"
+    + "去年 " + (ly ? ly.y : "—") + "：" + (ly ? ly.n : 0) + " 个交易日。";
+  return '<div class="ph-line" data-prem-hist="' + code + '" data-partial="' + (part ? "true" : "false") + '" title="' + esc(tip) + '">'
+    + '<span class="ph-t">溢价均值</span>'
+    + '<span class="ph-v">本月 ' + cell(mo ? mo.avg : null) + '</span>'
+    + '<span class="ph-sep">·</span>'
+    + '<span class="ph-v">今年 ' + cell(yr.avg) + (part ? '<em class="ph-partial">年内至今</em>' : '') + '</span>'
+    + '<span class="ph-sep">·</span>'
+    + '<span class="ph-v">去年 ' + cell(ly ? ly.avg : null) + '</span>'
+    + '</div>';
+}
 /* ── 每只标的在区间 (prev.d, cur.d] 的**真实贡献**（★ 唯一实现 ★，2026-10-09 抽出）─────────────
    语义：这一期它给账户带来了多少盈亏 —— 与「本期盈亏 ＝ Δ总资产 − 资金进出」严格自洽。
    ⚠ 为什么必须**只有一份**：同一语义原来在**三处各写一遍** ✗（逐期明细行 / 分组小计 / 盈亏归因），
@@ -8933,6 +8966,8 @@ function holdCardHtml(row, i, ctx) {
         + '<span class="idx-t">全期买入均价</span><b>' + hhIdxPts(ip.costIdxAll) + '</b><em>点</em>'
         + "</div>";
     })() +
+    /* 持有 QDII 的溢价月均/年均摘要（PREM_HIST，2026-12-17）：只 159941 / 513650 / 513880 出这行 */
+    premHistLine(p.code) +
     /* 同档历史修多久（2026-11-27）：与该只对应指数的 DD_HIST 同源，折叠摘要里直接给「还需约 N 日」*/
     ddRepairCard(p.idx, p.code) +
     /* ⚠ 2026-11-24 整块可折叠（用户采纳建议②）——「52周区间 · 买入密度」这一整块

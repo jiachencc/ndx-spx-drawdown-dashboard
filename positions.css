@@ -3607,6 +3607,16 @@ details.bar-fold[open] > summary { margin-bottom: 2px; }
 .idx-line .idx-s { font-family: var(--mono); color: var(--tx3); }
 .idx-line .idx-sep { color: var(--line-soft); }
 
+/* 持有 QDII 的溢价历史摘要行（PREM_HIST，2026-12-17）：三只 QDII 卡内一行给本月/今年/去年均值。
+   视觉沿用 .idx-line（虚线顶边 + 小字 + 等宽数字），但用独立类名便于门禁精确断言。 */
+.ph-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px;
+  margin-top: 6px; padding-top: 5px; border-top: 1px dashed var(--line-soft);
+  font-size: 11px; color: var(--tx3); }
+.ph-line .ph-t { color: var(--tx3); }
+.ph-line .ph-v { font-family: var(--mono); color: var(--tx); }
+.ph-line .ph-sep { color: var(--line-soft); }
+.ph-line .ph-partial { font-style: normal; font-size: 10px; color: var(--tx3); margin-left: 2px; }
+
 /* 「同档历史修多久」大字号那行：把「还需 96 个交易日」压成一行
    （指数口径后文字变长，390px 下「还需」两个字被挤成竖排 ✗ 2026-12-05） */
 .pdd-row .pdd-u, .pdd-row .pdd-n { white-space: nowrap; }

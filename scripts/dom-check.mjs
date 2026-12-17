@@ -468,6 +468,51 @@ check("汇总卡当日副标只留快照日期（不再重述来源与推导 ✗
   check("场内卡「溢价敞口」格：溢价未核验时只给「—」＋日期，不给金额", premCellBad.length === 0, premCellBad.join("；") || "全部合规 ✓");
 }
 
+/* ③f-3b 持有 QDII 的溢价历史摘要（PREM_HIST，2026-12-17 加）——
+   逐只校验卡内「本月 / 今年 / 去年」三个均值 ≡ data.js PREM_HIST（按页面显示的一位小数复算），
+   并检查当年 partial 必须标出「年内至今」；非 QDII（588170 等）不该出现这行。 */
+{
+  const PH = (() => {
+    const m = readFileSync(path.join(root, "data.js"), "utf8").match(/^const PREM_HIST = \{[\s\S]*?^\};/m);
+    if (!m) return null;
+    const c = vm.createContext({});
+    vm.runInContext(m[0] + "\nthis.o = PREM_HIST;", c, { timeout: 500 });
+    return c.o;
+  })();
+  check("PREM_HIST 数据块可从 data.js 读取", !!PH && !!PH.items);
+  const phBad = [], phMissing = [], phPartialBad = [], phExtra = [];
+  if (PH && PH.items) {
+    /* avg 是百分数（17.07＝+17.07%）；页面 fmtPct(avg/100, 1) → 「+17.1%」，null → 「—」 */
+    const shown = (v) => Number.isFinite(v) ? (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(1) + "%" : "—";
+    const byCode = {};
+    [...win.document.querySelectorAll(".ph-line[data-prem-hist]")].forEach((el) => {
+      byCode[el.getAttribute("data-prem-hist")] = el;
+    });
+    const wantCodes = Object.keys(PH.items);
+    wantCodes.forEach((code) => {
+      const it = PH.items[code];
+      const el = byCode[code];
+      if (!el) { phMissing.push(code); return; }
+      const mo = it.monthly && it.monthly.length ? it.monthly[it.monthly.length - 1] : null;
+      const yr = it.yearly && it.yearly.length ? it.yearly[it.yearly.length - 1] : null;
+      const ly = it.yearly && it.yearly.length > 1 ? it.yearly[it.yearly.length - 2] : null;
+      const txt = el.textContent.replace(/\s+/g, "");
+      ["本月" + shown(mo ? mo.avg : null), "今年" + shown(yr ? yr.avg : null), "去年" + shown(ly ? ly.avg : null)]
+        .forEach((s) => { if (txt.indexOf(s) < 0) phBad.push(code + " 缺「" + s + "」（实际 " + txt + "）"); });
+      const part = !!(yr && yr.partial);
+      const dataPart = el.getAttribute("data-partial") === "true";
+      if (part !== dataPart) phPartialBad.push(code + " partial=" + part + " 但 data-partial=" + dataPart);
+      if (part && txt.indexOf("年内至今") < 0) phPartialBad.push(code + " 当年 partial 却没标「年内至今」");
+      if (!part && txt.indexOf("年内至今") >= 0) phPartialBad.push(code + " 非 partial 却标了「年内至今」");
+    });
+    Object.keys(byCode).forEach((code) => { if (wantCodes.indexOf(code) < 0) phExtra.push(code); });
+  }
+  check("持有 QDII 溢价摘要：三只（159941 / 513650 / 513880）卡内都出现", phMissing.length === 0, phMissing.join("、") || "三只齐全 ✓");
+  check("持有 QDII 溢价摘要：本月 / 今年 / 去年均值 ≡ PREM_HIST 逐值（一位小数）", phBad.length === 0, phBad.join("；") || "全部一致 ✓");
+  check("持有 QDII 溢价摘要：当年 partial 必须标「年内至今」", phPartialBad.length === 0, phPartialBad.join("；") || "partial 标注一致 ✓");
+  check("持有 QDII 溢价摘要：非 QDII 标的不出现这行", phExtra.length === 0, phExtra.join("、") || "无多余行 ✓");
+}
+
 /* ③f-4 逐笔流水的「可读性四条」（2026-10-16 加，用户点单 ①②③④）——
    全部是**页面显示层**的事（数据层 log[] 一字未动 ✓），所以只能在这里断：
    ① 备注行内必须**截断**：log[].note 里混着"操作信息"与**对账证据链** ✗ ——

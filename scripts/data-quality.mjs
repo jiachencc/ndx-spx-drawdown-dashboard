@@ -20,7 +20,9 @@ export function readModel(src) {
   const ctx = vm.createContext({});
   /* 白名单：只有列在这里的块会被校验（也才受 CI 的 schema 门约束）。
      ALT_BACKTEST 是派生块（scripts/alt-etf-backtest.mjs 写），其契约见 validateModel 尾部。 */
-  vm.runInContext(src + "\nthis.model = { DEFAULT, MONTHLY, RECENT, POSITIONS, DCA_META, DCA_NDX, DCA_SPX, SOURCE_META, ALT_BACKTEST, FEES, HOLD_HIST, PREM_LOG, TREND, DDHIST, PREM_SCAN, DD_HIST };", ctx, { timeout: 1500 });
+  /* ⚠ 新增数据块必须同时进这张白名单：不进 = check-data 看不见它、页面却会读 ✗
+     2026-12-17 加 PREM_HIST（三只持有 QDII 的月均/年均溢价，build-prem-hist.mjs 写）✓ */
+  vm.runInContext(src + "\nthis.model = { DEFAULT, MONTHLY, RECENT, POSITIONS, DCA_META, DCA_NDX, DCA_SPX, SOURCE_META, ALT_BACKTEST, FEES, HOLD_HIST, PREM_LOG, TREND, DDHIST, PREM_SCAN, PREM_HIST, DD_HIST };", ctx, { timeout: 1500 });
   return JSON.parse(JSON.stringify(ctx.model));
 }
 export function compileHtml(html, file = "page") {
@@ -383,6 +385,40 @@ export function validateModel(m) {
       });
       if (!(x.med >= x.min - 0.01 && x.med <= x.max + 0.01)) errors.push(t + ": med 不在 min~max 内");
       if (!(x.days >= 30)) errors.push(t + ": 样本过短 " + x.days);
+    });
+  }
+  /* PREM_HIST（三只持有 QDII 的月均/年均溢价，2026-12-17 加）：形状 + 自洽
+     —— 与 PREM_SCAN 同源（收盘 ÷ 前一交易日净值），但**聚合**成月/年，最容易错的是
+        把「样本不足记 null」写成 0（等于说那个月没溢价 ✗）、或把 partial 当年当成完整 ✗。
+     门禁只判结构（数值正确性由 dom-check 对页面复算 + 脚本自身的剔脏逻辑负责）✓ */
+  const ph = m.PREM_HIST;
+  if (ph && ph.items && typeof ph.items === "object") {
+    if (!isDate(ph.asOf)) errors.push("PREM_HIST.asOf 不是日期");
+    const need = ["159941", "513650", "513880"];
+    need.forEach((c) => { if (!ph.items[c]) errors.push("PREM_HIST 缺 " + c); });
+    need.forEach((c) => {
+      const x = ph.items[c];
+      if (!x) return;
+      const t = "PREM_HIST[" + c + "]";
+      if (!Array.isArray(x.monthly) || !Array.isArray(x.yearly)) { errors.push(t + ": monthly/yearly 非数组"); return; }
+      if (x.monthly.length !== 36) errors.push(t + ": monthly 应为 36 根，实为 " + x.monthly.length);
+      if (x.yearly.length !== 3) errors.push(t + ": yearly 应为 3 根，实为 " + x.yearly.length);
+      let prevM = "";
+      x.monthly.forEach((v) => {
+        if (!/^\d{4}-\d{2}$/.test(v.m) || v.m <= prevM) errors.push(t + ": 月份非升序 " + v.m);
+        prevM = v.m;
+        if (!(Number.isInteger(v.n) && v.n >= 0)) errors.push(t + "[" + v.m + "]: n 非法");
+        if (v.avg !== null && !(Number.isFinite(v.avg) && Math.abs(v.avg) < 30)) errors.push(t + "[" + v.m + "]: avg 非法 " + v.avg);
+        if (v.avg === null && v.n >= 5) errors.push(t + "[" + v.m + "]: 样本够 " + v.n + " 天却记 null ✗");
+      });
+      let prevY = 0;
+      x.yearly.forEach((v) => {
+        if (!(Number.isInteger(v.y) && v.y > prevY)) errors.push(t + ": 年份非升序 " + v.y);
+        prevY = v.y;
+        if (!(Number.isInteger(v.n) && v.n >= 0)) errors.push(t + "[" + v.y + "]: n 非法");
+        if (v.avg !== null && !(Number.isFinite(v.avg) && Math.abs(v.avg) < 30)) errors.push(t + "[" + v.y + "]: avg 非法 " + v.avg);
+        if (v.y === +ph.asOf.slice(0, 4) && v.partial !== true) errors.push(t + "[" + v.y + "]: 当年未走完必须标 partial");
+      });
     });
   }
   return errors;
