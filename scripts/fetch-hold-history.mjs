@@ -63,6 +63,7 @@ for (const m of MAP) {
 
   const lastBar = px.at(-1);   /* 提前取：下面输出「已结束的段」时要用它算「若持有至今」 */
   let qty = 0, cost = 0, realized = 0, invested = 0, ti = 0;   // invested = 累计买入金额（清仓时算实现收益率的分母）
+  let segStartRealized = 0, segStartInvested = 0;             // 当前持仓段开始时的累计已实现 / 累计买入（分段输出取「本段」口径）
   let closedDate = null, qtyAtClose = 0, closePx = null, avgAtClose = null, lastSellRealized = null;
   const pts = [];
   /* 已结束的「持仓段」—— 只在**清仓后又重新建仓**时才会 >1 段（588170：11-06 清仓、12-04 买回）。
@@ -77,8 +78,15 @@ for (const m of MAP) {
            → 重建仓（上一段份数已归零）时把曲线**从这一段重新开始**：清空 pts、清掉 closedDate，
              已实现收益仍留在 realized 里（清仓卡 / 虚线照旧有历史 ✓） */
         if (qty <= 1e-6 && pts.length) {
-          segs.push({ pts: pts.slice(), closedDate, qtyAtClose, closePx, avgAtClose, realized });
+          /* ⚠ 2026-12-17：段级 realized / invested 必须取**本段增量** ——
+             原来 segs.push 时存的 realized 是累计值、invested 在输出时又读全周期累计，
+             同一只标的有了第三段之后（588170：11-06 / 12-09 / 12-15 三段），图例按 code 相加
+             会把前两段重复计（−2,586.10 − 2,506.10 ＋ 134.00 ＝ −4,958.20，≠ 清仓卡 −2,372.10 ✗）。
+             本段 realized ＝ realized − 段起点累计；本段 invested ＝ invested − 段起点累计买入 ✓ */
+          segs.push({ pts: pts.slice(), closedDate, qtyAtClose, closePx, avgAtClose,
+            realized: realized - segStartRealized, invested: invested - segStartInvested });
           pts.length = 0; closedDate = null; qtyAtClose = 0; closePx = null; avgAtClose = null;
+          segStartRealized = realized; segStartInvested = invested;
         }
         cost += q * c; qty += q; invested += q * c;
       }
@@ -136,7 +144,7 @@ for (const m of MAP) {
     items.push({
       code: m.code, name: m.name, idx: m.idx,
       first: sg.pts[0][0], last: lastP[0],
-      closed: true, closedDate: sg.closedDate, realized: Math.round(sg.realized), invested: Math.round(invested),
+      closed: true, closedDate: sg.closedDate, realized: Math.round(sg.realized), invested: Math.round(sg.invested),
       ifHeld: sg.closePx !== null ? Math.round(sg.qtyAtClose * (lastBar.c - sg.closePx)) : null,
       qty: lastP[2], avg: lastP[3], pl: lastP[1], pts: sg.pts, phantom: ph,
     });
@@ -145,7 +153,7 @@ for (const m of MAP) {
   items.push({
     code: m.code, name: m.name, idx: m.idx,
     first: pts[0][0], last: lastPt[0],
-    closed, closedDate, realized: Math.round(realizedFinal), invested: Math.round(invested), ifHeld,
+    closed, closedDate, realized: Math.round(realizedFinal), invested: Math.round(invested - segStartInvested), ifHeld,
     qty: lastPt[2], avg: lastPt[3], pl: lastPt[1],
     pts, phantom,
   });

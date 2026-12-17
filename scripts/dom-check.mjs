@@ -761,32 +761,94 @@ check("配置图现金 = 最新快照 " + money(snapCash), near(allocText, snapC
         || t.indexOf(l.days + "天") < 0 || !near(t, l.pnl, 0.01);
     });
   });
-  check("清仓卡：卡底「已了结后又买回」= 期末在持且曾了结的 " + reKeys.length + " 只（逐腿日期 / 天数 / 盈亏复算）",
-    !!gIn && !!gOt && reItems.length === reKeys.length && reKeys.length > 0 && badRe.length === 0,
-    badRe.length ? "对不上：" + badRe.join("、") : reKeys.map((k) => k + " " + reExp[k].legs.map((l) => mdOfGate(l.buy) + "→" + mdOfGate(l.sell) + " " + money(l.pnl)).join(" / ")).join(" · "));
   const reGrp = cardEl ? cardEl.querySelector("details.closed-reentry[data-grp-sum]") : null;
   const reWant = reKeys.reduce((a, k) => a + reExp[k].pnl, 0);
+  const cntTxt2 = (win.document.getElementById("closed-cnt") || {}).textContent || "";
+  /* ⚠ 2026-12-17：reKeys 可能为 0（588170 于 12-15 全部卖出后，当前没有「在持且曾了结」的标的）——
+     此时卡底区块不该渲染、条数行不该提它；有 reKeys 时仍逐腿核对 ✓（不再硬要求 reKeys.length > 0） */
+  const reGrpOk = reKeys.length > 0
+    ? (!!reGrp && !reGrp.open && Math.abs(parseFloat(reGrp.getAttribute("data-grp-sum")) - reWant) <= 0.01)
+    : (!reGrp && !/已了结后又买回/.test(cntTxt2) && cardEl.querySelectorAll(".closed-reentry-item").length === 0);
+  check("清仓卡：卡底「已了结后又买回」= 期末在持且曾了结的 " + reKeys.length + " 只（逐腿日期 / 天数 / 盈亏复算）",
+    !!gIn && !!gOt && reItems.length === reKeys.length && badRe.length === 0
+      && (reKeys.length === 0 || !!reGrp),
+    reKeys.length === 0
+      ? "0 只（当前没有「在持且曾了结」的标的 → 卡底区块不渲染 ✓）"
+      : (badRe.length ? "对不上：" + badRe.join("、") : reKeys.map((k) => k + " " + reExp[k].legs.map((l) => mdOfGate(l.buy) + "→" + mdOfGate(l.sell) + " " + money(l.pnl)).join(" / ")).join(" · ")));
   check("清仓卡：「已了结后又买回」合计 " + money(reWant) + " 单列 · 不进总行 / 平台段合计",
-    !!reGrp && !reGrp.open && Math.abs(parseFloat(reGrp.getAttribute("data-grp-sum")) - reWant) <= 0.01
-      && cardEl.querySelectorAll(".closed-sec .closed-reentry-item").length === 0
+    reGrpOk && cardEl.querySelectorAll(".closed-sec .closed-reentry-item").length === 0
       && Math.abs(secSum - (sOtc + sEtf)) <= 0.01
       && near(totEl ? totEl.textContent.replace(/\s+/g, "") : "", sOtc + sEtf, 0.01),
-    reGrp ? "区块 " + reGrp.getAttribute("data-grp-sum") + " · 复算 " + reWant.toFixed(2) + " · 总行仍在 " + (totEl ? totEl.textContent.replace(/\s+/g, " ").trim() : "—") : "没有卡底区块 ✗");
+    reKeys.length === 0
+      ? "无「已了结后又买回」区块（条数行未提它 ✓）· 总行仍在 " + (totEl ? totEl.textContent.replace(/\s+/g, " ").trim() : "—")
+      : (reGrp ? "区块 " + reGrp.getAttribute("data-grp-sum") + " · 复算 " + reWant.toFixed(2) + " · 总行仍在 " + (totEl ? totEl.textContent.replace(/\s+/g, " ").trim() : "—") : "没有卡底区块 ✗"));
   const origEl2 = cardEl ? cardEl.querySelector("#closed-etf-orig") : null;
   const origTitle = origEl2 ? String(origEl2.getAttribute("title") || "") : "";
   const qTxt2 = (win.document.getElementById("closed-q") || {}).textContent || "";
   const qsp = (v) => (v >= 0 ? "+" : "−") + Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const heldOrigItems = (CLOSED_ETF_D && Array.isArray(CLOSED_ETF_D.items)) ? CLOSED_ETF_D.items.filter((x) =>
-    reKeys.some((k) => x.name === k || x.name.indexOf(k) >= 0 || k.indexOf(x.name) >= 0)) : [];
-  const heldOrigSum = heldOrigItems.reduce((a, x) => a + x.pnl, 0);
-  const tailOrig = CLOSED_ETF_D ? (CLOSED_ETF_D.total - heldOrigSum) - sEtf : NaN;
+  /* ⚠ 2026-12-17：归因不再写死「heldOrigItems.length > 0」——
+     CLOSED_ETF 是 2026-11-07 的券商原读数（3 只），本页推导的场内清仓合计会随新流水变化：
+       · 当某只「已了结后又买回」的标的仍在持（12-15 前的 588170）→ 它整条原读数不在推导合计里，全额计入差额；
+       · 当它又清仓了（12-15 后）→ 它的生命周期结果已进推导合计，差额 ＝ 原读数 − 推导（含 12-09 +80 /
+         12-15 +134 两腿 → −214.00），再叠加港美成交价取整尾差 −4.40。
+     这里按 log 独立回放每只的逐腿，复算上述每一块并核对 title / ? 浮层逐项出现 ✓ */
+  const legReplayG = {};
+  Object.keys(agg).forEach((k) => {
+    const es = ((POS && POS.log) || []).filter((e) => String(e.sym || "") === k)
+      .slice().sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
+    let q = 0, leg = null; const legs = [];
+    es.forEach((e) => {
+      const n = +e.qty || 0;
+      if (isSell(e)) {
+        if (!leg) return;
+        q -= n; leg.cash += n * (e.cost || 0) - feeOf(e); leg.sell = e.d;
+        if (q <= 1e-6) { q = 0; leg.pnl = leg.cash - leg.amt; legs.push(leg); leg = null; }
+      } else {
+        if (q === 0) leg = { buy: e.d, sell: null, amt: 0, cash: 0, pnl: 0 };
+        q += n; leg.amt += n * (e.cost || 0) + feeOf(e);
+      }
+    });
+    legReplayG[k] = legs;
+  });
+  const nmMatch = (a, b) => a === b || (a && b && (String(a).indexOf(String(b)) >= 0 || String(b).indexOf(String(a)) >= 0));
+  const partsExp = [];
+  const contribExp = [];
+  let accOrig = 0;
+  const ceItems = (CLOSED_ETF_D && Array.isArray(CLOSED_ETF_D.items)) ? CLOSED_ETF_D.items : [];
+  ceItems.forEach((x) => {
+    if (reKeys.some((k) => nmMatch(k, x.name))) {
+      accOrig += x.pnl;
+      partsExp.push({ lab: x.name, amt: x.pnl, kind: "held" });
+      contribExp.push(x.pnl);
+      return;
+    }
+    const k = Object.keys(agg).filter((kk) => nmMatch(kk, x.name))[0];
+    if (!k) return;
+    const legs = legReplayG[k] || [];
+    const lifetime = legs.reduce((a, l) => a + l.pnl, 0);
+    const diff = x.pnl - lifetime;
+    const later = legs.filter((l) => l.sell && l.sell > String(CLOSED_ETF_D.updated || ""));
+    if (!later.length || Math.abs(diff) < 0.005) return;   // 只剩成交价取整尾差 → 归 tailExp
+    accOrig += diff;
+    /* 后续腿只是**说明**（它们已含在生命周期结果里）→ 不进差额求和，只进文案核对 ✓ */
+    later.forEach((l) => partsExp.push({ lab: k + " 后续 " + mdOfGate(l.sell), amt: l.pnl, kind: "leg" }));
+    partsExp.push({ lab: k + " 后续两腿差", amt: diff, kind: "legdiff" });
+    contribExp.push(diff);
+  });
   const diffOrig = CLOSED_ETF_D ? CLOSED_ETF_D.total - sEtf : NaN;
-  check("清仓卡：券商原读数差额 " + qsp(diffOrig) + " 逐笔归因（" + heldOrigItems.map((x) => qsp(x.pnl)).join(" ＋ ") + " ＋ 取整尾差 " + qsp(tailOrig) + "）",
-    heldOrigItems.length > 0 && origTitle.indexOf(qsp(diffOrig)) >= 0
-      && heldOrigItems.every((x) => origTitle.indexOf(qsp(x.pnl)) >= 0)
-      && origTitle.indexOf(qsp(tailOrig)) >= 0
-      && qTxt2.indexOf(qsp(heldOrigSum)) >= 0 && qTxt2.indexOf(qsp(tailOrig)) >= 0,
-    origTitle || "没有 #closed-etf-orig 的 title ✗");
+  const tailExp = diffOrig - accOrig;
+  const tailExpOn = Number.isFinite(tailExp) && Math.abs(tailExp) >= 0.005;
+  if (tailExpOn) { partsExp.push({ lab: "取整尾差", amt: tailExp, kind: "tail" }); contribExp.push(tailExp); }
+  const missingT = partsExp.filter((p) => origTitle.indexOf(qsp(p.amt)) < 0);
+  const missingQ = partsExp.filter((p) => qTxt2.indexOf(qsp(p.amt)) < 0);
+  const expDiff = contribExp.reduce((a, v) => a + v, 0);
+  check("清仓卡：券商原读数差额 " + qsp(diffOrig) + " 逐笔归因（" + partsExp.map((p) => p.lab + " " + qsp(p.amt)).join(" ＋ ") + "）",
+    Number.isFinite(diffOrig) && Math.abs(expDiff - diffOrig) < 0.01
+      && origTitle.indexOf(qsp(diffOrig)) >= 0 && missingT.length === 0
+      && qTxt2.indexOf(qsp(diffOrig)) >= 0 && missingQ.length === 0,
+    (missingT.length || missingQ.length)
+      ? "归因项未出现在文案：title 缺 [" + missingT.map((p) => p.amt).join(" / ") + "] · ? 浮层缺 [" + missingQ.map((p) => p.amt).join(" / ") + "] · title=" + origTitle.slice(0, 200)
+      : (origTitle || "没有 #closed-etf-orig 的 title ✗"));
   /* ④c 盈亏总览的「清仓累计已兑现」行（2026-10-09 加）——
      它与本块 ① 的「清仓历史总行」是**同一批数字的两处显示**，分列两张卡就有漂移风险 → 必须断言一致 ✓。
      取的是行上的 data-pl（**精确值**）：卡片显示值按整元取整（fmtAmt ✗），0.01 容差的断言在显示值上

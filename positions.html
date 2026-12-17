@@ -6003,21 +6003,40 @@ function renderClosed() {
      没这块数据时整行不渲染 ✓（不硬凑） */
   const bt = (typeof CLOSED_ETF !== "undefined" && CLOSED_ETF) ? CLOSED_ETF : null;
   /* 已了结后又买回（2026-12-15）：只用于卡底独立区块 ＋ 券商原读数差额的归因（不进上面的合计 ✓）。
-     券商原读数差 ＝（已了结后又买回那几笔的原读数）＋（其余卖出成交价取整尾差，实测 −4.40）。
+     券商原读数差 ＝（已了结后又买回那几笔的原读数）＋（已清仓标的在 CLOSED_ETF 快照日之后的后续腿）＋（其余卖出成交价取整尾差）。
      ⚠ 旧文案把这 −2,590.50 全写成「港美卖出成交价取整尾差」✗ —— 其中 −2,586.10 是科创半导体 11-06
-       那笔（已了结后又买回），真正的取整尾差只有 −4.40。 */
+       那笔（已了结后又买回），真正的取整尾差只有 −4.40。
+     ⚠ 2026-12-17：588170 于 12-15 又清仓后不再在持 → reHeldOrig 为空；它的 12-09（+80）/ 12-15（+134）
+       两腿已进推导生命周期结果，而 CLOSED_ETF 仍是 11-07 原读数（只含 11-06 那腿）→ 差额 −214.00
+       必须按「后续腿」归因，不能笼统写成取整尾差（−214.00 ＋ −4.40 ＝ −218.40）✓ */
   const reHeldOrig = (bt && Array.isArray(bt.items)) ? bt.items.filter((x) => reRows.some((r) =>
     r.sym === x.name || (x.name && (String(r.sym).indexOf(x.name) >= 0 || x.name.indexOf(String(r.sym)) >= 0)))) : [];
-  const reHeldOrigSum = reHeldOrig.reduce((a, x) => a + x.pnl, 0);
-  const origTail = bt ? (bt.total - reHeldOrigSum) - sIn : 0;
-  const origDiffTxt = bt ? (reHeldOrig.length
-    ? fmt2(bt.total - sIn) + "（＝ " + reHeldOrig.map((x) => x.name + " " + fmt2(x.pnl) + "（已了结后又买回，不计入场内合计）").join(" ＋ ")
-      + " ＋ 港美卖出成交价取整尾差 " + fmt2(origTail) + "）"
-    : fmt2(bt.total - sIn) + "（港美卖出成交价取整尾差）") : "";
-  const origDiffNote = bt ? (reHeldOrig.length
-    ? "（＝ " + reHeldOrig.map((x) => x.name + (x.sell ? " " + mdOf(x.sell) + " 那笔" : "") + " " + fmt2(x.pnl) + "（已了结后又买回，不计入场内合计）").join(" ＋ ")
-      + " ＋ 港美卖出成交价取整尾差 " + fmt2(origTail) + "）"
-    : "（港美卖出成交价取整尾差）") : "";
+  const origParts = [], origNotes = [];
+  let origScale = 0;
+  reHeldOrig.forEach((x) => {
+    origScale += x.pnl;
+    origParts.push(x.name + " " + fmt2(x.pnl) + "（已了结后又买回，不计入场内合计）");
+    origNotes.push(x.name + (x.sell ? " " + mdOf(x.sell) + " 那笔" : "") + " " + fmt2(x.pnl) + "（已了结后又买回，不计入场内合计）");
+  });
+  ((bt && Array.isArray(bt.items)) ? bt.items : []).forEach((x) => {
+    if (reHeldOrig.indexOf(x) >= 0) return;
+    const dr = etf.filter((r) => r.sym === x.name || (x.name && (String(r.sym).indexOf(x.name) >= 0 || x.name.indexOf(String(r.sym)) >= 0)))[0];
+    if (!dr) return;
+    const diff = x.pnl - dr.pnl;
+    const laterLegs = (dr.legs || []).filter((l) => l.sell && bt.updated && l.sell > bt.updated);
+    if (!laterLegs.length || Math.abs(diff) < 0.005) return;
+    origScale += diff;
+    const txt = x.name + " 后续 " + laterLegs.map((l) => mdOf(l.sell) + " " + fmt2(l.pnl)).join(" / ")
+      + "（已计入推导，原读数未含）→ 差 " + fmt2(diff);
+    origParts.push(txt); origNotes.push(txt);
+  });
+  const origTail = bt ? (bt.total - sIn) - origScale : 0;
+  if (bt && Math.abs(origTail) >= 0.005) {
+    origParts.push("港美卖出成交价取整尾差 " + fmt2(origTail));
+    origNotes.push("港美卖出成交价取整尾差 " + fmt2(origTail));
+  }
+  const origDiffTxt = bt ? fmt2(bt.total - sIn) + (origParts.length ? "（＝ " + origParts.join(" ＋ ") + "）" : "") : "";
+  const origDiffNote = bt && origNotes.length ? "（＝ " + origNotes.join(" ＋ ") + "）" : "（无差异）";
   const qBtn = '<button type="button" class="strat-hint" data-note="closed-q" aria-label="清仓口径" aria-expanded="false">?</button>';
   const qNote = '<div class="strat-note" id="closed-q">' +
     /* 清仓卡 ? 浮层（2026-10-12 裁剪）：删掉两处论证（「例：中韩 −13,681 vs −13,217」与
