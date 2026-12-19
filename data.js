@@ -15654,7 +15654,7 @@ const INDEX_POS = {
       "hi52": 5844.1,
       "lo52Date": "2025-12-19",
       "hi52Date": "2026-07-09",
-      "lo5y": 949.97,
+      "lo5y": 937.05,
       "hi5y": 5844.1,
       "pos52": 37,
       "pos5y": 51,
@@ -15663,7 +15663,7 @@ const INDEX_POS = {
       "costIdxAll": 3173.2,
       "nBuyAll": 6,
       "costPos52": 29,
-      "costPos5y": 45,
+      "costPos5y": 46,
       "costIdxSegPts": 3441.82,
       "buyPts": [
         {
@@ -15682,46 +15682,36 @@ const INDEX_POS = {
         }
       ],
       "dd": {
-        "since": "2024-07-26",
+        "since": "2021-01-04",
         "events": [
           {
-            "peak": "2024-08-01",
-            "trough": "2024-09-23",
-            "recover": "2024-09-30",
-            "dd": -18.13,
-            "toTrough": 35,
-            "toRecover": 5,
-            "total": 40,
+            "peak": "2021-01-14",
+            "trough": "2021-03-25",
+            "recover": "2021-07-26",
+            "dd": -28.24,
+            "toTrough": 45,
+            "toRecover": 82,
+            "total": 127,
             "ongoing": false
           },
           {
-            "peak": "2024-10-08",
-            "trough": "2024-10-17",
-            "recover": "2024-11-07",
-            "dd": -17.77,
-            "toTrough": 7,
-            "toRecover": 15,
-            "total": 22,
+            "peak": "2021-07-27",
+            "trough": "2021-07-28",
+            "recover": "2021-07-29",
+            "dd": -5.13,
+            "toTrough": 1,
+            "toRecover": 1,
+            "total": 2,
             "ongoing": false
           },
           {
-            "peak": "2024-11-11",
-            "trough": "2025-01-03",
-            "recover": "2025-08-28",
-            "dd": -26.36,
-            "toTrough": 38,
-            "toRecover": 158,
-            "total": 196,
-            "ongoing": false
-          },
-          {
-            "peak": "2025-09-01",
-            "trough": "2025-09-04",
-            "recover": "2025-09-18",
-            "dd": -10.14,
-            "toTrough": 3,
-            "toRecover": 10,
-            "total": 13,
+            "peak": "2021-07-30",
+            "trough": "2024-02-05",
+            "recover": "2025-09-29",
+            "dd": -56.29,
+            "toTrough": 612,
+            "toRecover": 399,
+            "total": 1011,
             "ongoing": false
           },
           {
@@ -15802,64 +15792,64 @@ const INDEX_POS = {
           {
             "k": "d10",
             "label": "−10 ~ −15%",
-            "n": 4,
+            "n": 3,
             "medianTotal": 13,
-            "medianToTrough": 4,
-            "medianToRecover": 9,
-            "p25": 13,
+            "medianToTrough": 5,
+            "medianToRecover": 8,
+            "p25": 6,
             "p75": 23,
             "within": [
               {
                 "days": 21,
-                "k": 3,
-                "n": 4
+                "k": 2,
+                "n": 3
               },
               {
                 "days": 42,
-                "k": 4,
-                "n": 4
+                "k": 3,
+                "n": 3
               },
               {
                 "days": 63,
-                "k": 4,
-                "n": 4
+                "k": 3,
+                "n": 3
               },
               {
                 "days": 126,
-                "k": 4,
-                "n": 4
+                "k": 3,
+                "n": 3
               }
             ]
           },
           {
             "k": "d15",
             "label": "−15 ~ −20%",
-            "n": 4,
-            "medianTotal": 41,
+            "n": 2,
+            "medianTotal": 51,
             "medianToTrough": 24,
-            "medianToRecover": 20,
-            "p25": 40,
+            "medianToRecover": 27,
+            "p25": 41,
             "p75": 60,
             "within": [
               {
                 "days": 21,
                 "k": 0,
-                "n": 4
+                "n": 2
               },
               {
                 "days": 42,
-                "k": 3,
-                "n": 4
+                "k": 1,
+                "n": 2
               },
               {
                 "days": 63,
-                "k": 4,
-                "n": 4
+                "k": 2,
+                "n": 2
               },
               {
                 "days": 126,
-                "k": 4,
-                "n": 4
+                "k": 2,
+                "n": 2
               }
             ]
           },
@@ -15867,11 +15857,11 @@ const INDEX_POS = {
             "k": "d20",
             "label": "−20 ~ −30%",
             "n": 1,
-            "medianTotal": 196,
-            "medianToTrough": 38,
-            "medianToRecover": 158,
-            "p25": 196,
-            "p75": 196,
+            "medianTotal": 127,
+            "medianToTrough": 45,
+            "medianToRecover": 82,
+            "p25": 127,
+            "p75": 127,
             "within": [
               {
                 "days": 21,
@@ -15898,40 +15888,40 @@ const INDEX_POS = {
           {
             "k": "d30",
             "label": "≤ −30%",
-            "n": 0,
-            "medianTotal": null,
-            "medianToTrough": null,
-            "medianToRecover": null,
-            "p25": null,
-            "p75": null,
+            "n": 1,
+            "medianTotal": 1011,
+            "medianToTrough": 612,
+            "medianToRecover": 399,
+            "p25": 1011,
+            "p75": 1011,
             "within": [
               {
                 "days": 21,
                 "k": 0,
-                "n": 0
+                "n": 1
               },
               {
                 "days": 42,
                 "k": 0,
-                "n": 0
+                "n": 1
               },
               {
                 "days": 63,
                 "k": 0,
-                "n": 0
+                "n": 1
               },
               {
                 "days": 126,
                 "k": 0,
-                "n": 0
+                "n": 1
               }
             ]
           }
         ]
       },
-      "spanYears": 2.4,
-      "thin": true,
-      "bars": 582
+      "spanYears": 6,
+      "thin": false,
+      "bars": 1445
     }
   }
 };
