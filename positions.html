@@ -8,8 +8,8 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230a0d13'/%3E%3Cpath d='M10 46 L24 30 L34 38 L54 16' stroke='%232dd4a7' stroke-width='6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M40 16 h14 v14' stroke='%232dd4a7' stroke-width='6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="font.css">
 <!-- 跨页共享令牌（色板 / 字体栈，2026-10-12 从本页 :root 抽出一份）—— 必须先于本页样式表 -->
-<link rel="stylesheet" href="tokens.css?v=20261219d">
-<link rel="stylesheet" href="positions.css?v=20261219d">
+<link rel="stylesheet" href="tokens.css?v=20261219e">
+<link rel="stylesheet" href="positions.css?v=20261219e">
 </head>
 <body>
 <script>
@@ -236,16 +236,21 @@ try {
   <div class="card tight" id="snap-list" style="padding:4px 14px;"></div>
 
   <!-- 收益日历（2026-12-19 加，用户：「我想做一个收益日历，能支持按每个ETF看历史收益以及收益率」）——
-       放在「快照对比」之后（原盈亏归因的位置）。控件：标的下拉（组合合计 ＋ 场内 / 场外两个 optgroup，
-       全称在前、代码在括号里 —— 2026-12-19 二改：用户「筛选的 ETF btn 有点多有点乱」→ 原「场内/场外＋
-       14 个长 chips」两行收进一个下拉）＋ 口径 chips（金额 / 收益率）＋ 月份 ‹ › 切换。
+       放在「快照对比」之后（原盈亏归因的位置）。控件：标的下拉（组合合计 ＋ 场内 / 场外两个分组，
+       全称在前、代码在右 —— 2026-12-19 二改：用户「筛选的 ETF btn 有点多有点乱」→ 原「场内/场外＋
+       14 个长 chips」两行收进一个下拉；三改：用户「我说的是弹出的样式」→ 原生 select 的弹出层由系统画、
+       样式改不了 ✗，换成自绘下拉：button 触发器 #cal-sel ＋ 浮层 listbox #cal-list，样式与全页浮层统一）
+       ＋ 口径 chips（金额 / 收益率）＋ 月份 ‹ › 切换。
        数据：快照日度（2026-09-08 起，调 periodContrib 与「逐期明细」同一口径）
              ＋ 场内用 HOLD_HIST 补 2026-06-23 ~ 2026-09-07；场外 / 组合合计从 2026-09-08 起。
        口径与实现见 JS 的「收益日历」段注释；读数条 #cal-readout 同时是悬停 / 点选明细。 -->
   <h2 class="sec-title" id="sec-cal"><span aria-hidden="true">📅</span> 收益日历 <span class="cnt" id="cal-cnt"></span></h2>
   <div class="card tight" id="cal-card">
     <div class="cal-bar">
-      <span class="cal-selwrap"><select class="cal-sel" id="cal-sel" aria-label="选择标的"></select></span>
+      <div class="cal-selwrap" id="cal-selwrap">
+        <button type="button" class="cal-sel" id="cal-sel" aria-haspopup="listbox" aria-expanded="false" aria-controls="cal-list" aria-label="选择标的"><span class="cal-sel-tx" id="cal-sel-tx">组合合计</span></button>
+        <div class="cal-list" id="cal-list" role="listbox" aria-label="选择标的" hidden></div>
+      </div>
       <div class="trend-chips" id="cal-mode" role="group" aria-label="收益日历口径">
         <button class="tchip on" type="button" data-m="amount">金额</button>
         <button class="tchip" type="button" data-m="rate">收益率</button>
@@ -374,13 +379,13 @@ try {
   另见：<a href="finance/index.html">💰 个人财务看板（收益 ＋ 资产）</a>（账户 × 月 ＋ 9 月末总资产构成，7 个账户含招行理财/蚂蚁，口径与本页不同：那边是月频账户级账单，这边是日频持仓级快照）
 </footer>
 
-<script src="data.js?v=20261219d"></script>
-<script src="positions-data.js?v=20261219d"></script>
+<script src="data.js?v=20261219e"></script>
+<script src="positions-data.js?v=20261219e"></script>
 <!-- 共享口径（2026-10-16 加）：「本期已同步」/ 场外当日合计的有效集合 /「组合已到」的日期，
      三处判据原先在本页、scripts/apply-screenshot.mjs、scripts/dom-check.mjs 各写一份 → 一次更新里漂了 3 处 ✗。
      现在只定义在这一个文件里，本页直接调用、脚本侧用 data-quality.mjs 的 readPosLogic() 读同一份源码 ✓。
      ⚠ 只放判据不放数据；改它的同时要同步 scripts/lint.mjs 的 positions.inline 拼接顺序 ✗。 -->
-<script src="positions-logic.js?v=20261219d"></script>
+<script src="positions-logic.js?v=20261219e"></script>
 <!-- 财务页的数据（2026-10-04 加）：本页「盈亏全程」要读**场外的月度收益**（FIN_PL 里 kind === "fund"
      的 5 个渠道）。直接从源头读、不在 data.js 里再抄一份 —— 同一批数字两处存放必然漂移，
      并让 dom-check 把渲染值与该文件独立复算对一遍。这是纯数据文件（只定义常量），无副作用。 -->
@@ -9299,8 +9304,8 @@ document.addEventListener("click", (e) => {
         · 同期基准：只有标的有指数映射（HOLD_HIST.idx / OTC.funds.theme ∈ ndx/spx/n225）才算；
           组合合计、科创半导体ETF华夏（588170）、已清仓的港美/中韩/场外两只无对应指数 → 显示「—」✗ 不硬凑。
           取 RECENT 日线：上月末最后收盘 → 当月最后收盘（当月未走完＝MTD）；超额 ＝ 本月收益率 − 基准涨跌。
-   交互：一个标的 <select>（组合合计 ＋ 场内 / 场外 optgroup）＋ 金额/收益率 chips ＋ 月份 ‹ ›；
-        悬停 / 点选格子 → 读数条显示当日明细。 */
+   交互：自绘标的下拉（button #cal-sel ＋ 浮层 #cal-list[role=listbox]：组合合计 ＋ 场内 / 场外分组）
+        ＋ 金额/收益率 chips ＋ 月份 ‹ ›；悬停 / 点选格子 → 读数条显示当日明细。 */
 let calKey = "ALL";                      // 当前标的："ALL" = 组合合计，其余为代码
 let calMode = "amount";                  // amount = 金额 / rate = 收益率
 let calYm = "";                          // 当前月份 "YYYY-MM"（空 → 取该序列最新月）
@@ -9470,22 +9475,30 @@ function renderCal() {
   if (!grid) return;
   const key = calSeriesKey(C);
   const ser = C.series[key];
-  const sel = $("cal-sel"), modeEl = $("cal-mode");
+  const sel = $("cal-sel"), selTx = $("cal-sel-tx"), list = $("cal-list"), modeEl = $("cal-mode");
   const cnt = $("cal-cnt");
   if (cnt) cnt.textContent = "（场内 " + C.order.etf.length + " 只 · 场外 " + C.order.otc.length + " 只）";
-  /* 标的下拉（2026-12-19 二改）：组合合计 ＋ 场内 / 场外两个 optgroup；全称在前、代码在括号里；只建一次 */
-  if (sel && sel.options.length !== 1 + C.order.etf.length + C.order.otc.length) {
-    let oh = '<option value="ALL">组合合计</option>';
+  /* 自绘下拉浮层（2026-12-19 三改：原生 select 弹出层是系统样式、改不了 → 换成 button ＋ role=listbox）：
+     组合合计 ＋ 场内 / 场外分组（组头写只数）；每项左侧全称、右侧代码；只建一次，选中态每次刷新 */
+  if (list && !list.children.length) {
+    const opt = (v, nm, code) => '<button type="button" class="cal-opt" role="option" id="cal-opt-' + esc(v) + '" data-v="' + esc(v) +
+      '" aria-selected="false"><span class="cal-opt-n">' + esc(nm) + "</span>" + (code ? '<span class="cal-opt-c">' + esc(code) + "</span>" : "") + "</button>";
+    let oh = opt("ALL", "组合合计", "");
     [["etf", "场内"], ["otc", "场外"]].forEach((g) => {
       if (!C.order[g[0]].length) return;
-      oh += '<optgroup label="' + g[1] + '">' + C.order[g[0]].map((code) => {
-        const label = C.meta[code].name + "（" + code + "）";
-        return '<option value="' + esc(code) + '">' + esc(label) + "</option>";
-      }).join("") + "</optgroup>";
+      oh += '<div class="cal-gh" role="presentation">' + g[1] + " <em>" + C.order[g[0]].length + " 只</em></div>";
+      oh += C.order[g[0]].map((code) => opt(code, C.meta[code].name, code)).join("");
     });
-    sel.innerHTML = oh;
+    list.innerHTML = oh;
   }
-  if (sel) sel.value = key;
+  const curLabel = key === "ALL" ? "组合合计" : C.meta[key].name + "（" + key + "）";
+  if (selTx) selTx.textContent = curLabel;
+  if (sel) sel.setAttribute("aria-label", "选择标的：" + curLabel);
+  if (list) Array.prototype.forEach.call(list.querySelectorAll(".cal-opt"), (o) => {
+    const on = o.getAttribute("data-v") === key;
+    o.classList.toggle("on", on);
+    o.setAttribute("aria-selected", on ? "true" : "false");
+  });
   if (modeEl) Array.prototype.forEach.call(modeEl.children, (x) => x.classList.toggle("on", x.dataset.m === calMode));
   const ymEl = $("cal-ym"), sumEl = $("cal-sum"), roEl = $("cal-readout");
   if (!ser || !ser.items.length) {
@@ -9585,8 +9598,79 @@ function calMove(dir) {
   renderCal();
 }
 (function bindCal() {
-  const sel = $("cal-sel"), modeEl = $("cal-mode"), grid = $("cal-grid");
-  if (sel) sel.addEventListener("change", () => { calKey = sel.value || "ALL"; calSelD = null; renderCal(); });
+  const wrap = $("cal-selwrap"), sel = $("cal-sel"), list = $("cal-list"), modeEl = $("cal-mode"), grid = $("cal-grid");
+  /* 自绘下拉浮层交互（2026-12-19 三改）：点触发器开 / 合；点选项选中并还焦点；点外部 / Esc / Tab 关闭；
+     键盘：↓ ↑ 打开并移动高亮 · Home / End 首尾 · Enter / 空格 选中 · 高亮项由 aria-activedescendant 指过去 */
+  if (sel && list && wrap) {
+    let act = -1;
+    const opts = () => Array.prototype.slice.call(list.querySelectorAll(".cal-opt"));
+    const isOpen = () => !list.hidden;
+    const setAct = (i) => {
+      const os = opts();
+      if (!os.length) return;
+      act = i < 0 ? os.length - 1 : (i >= os.length ? 0 : i);
+      os.forEach((o, j) => o.classList.toggle("act", j === act));
+      sel.setAttribute("aria-activedescendant", os[act].id);
+      if (os[act].scrollIntoView) os[act].scrollIntoView({ block: "nearest" });
+    };
+    const close = (focus) => {
+      if (!isOpen()) return;
+      list.hidden = true;
+      wrap.classList.remove("open");
+      sel.setAttribute("aria-expanded", "false");
+      sel.removeAttribute("aria-activedescendant");
+      opts().forEach((o) => o.classList.remove("act"));
+      act = -1;
+      if (focus) sel.focus();
+    };
+    const pick = (v) => {
+      if (!v) return;
+      calKey = v;
+      calSelD = null;
+      close(true);
+      renderCal();
+    };
+    const open = () => {
+      const key = calSeriesKey(calBuild());
+      renderCal();                         // 确保列表已建、选中态最新
+      if (!list.children.length) return;
+      list.hidden = false;
+      wrap.classList.add("open");
+      sel.setAttribute("aria-expanded", "true");
+      setAct(opts().findIndex((o) => o.getAttribute("data-v") === key));
+    };
+    sel.addEventListener("click", () => { if (isOpen()) close(false); else open(); });
+    sel.addEventListener("keydown", (e) => {
+      const k = e.key;
+      if (!isOpen()) {
+        if (k === "ArrowDown" || k === "ArrowUp" || k === "Enter" || k === " ") { e.preventDefault(); open(); }
+        return;
+      }
+      if (k === "ArrowDown") { e.preventDefault(); setAct(act + 1); }
+      else if (k === "ArrowUp") { e.preventDefault(); setAct(act - 1); }
+      else if (k === "Home") { e.preventDefault(); setAct(0); }
+      else if (k === "End") { e.preventDefault(); setAct(opts().length - 1); }
+      else if (k === "Enter" || k === " ") {
+        e.preventDefault();
+        const os = opts();
+        if (os[act]) pick(os[act].getAttribute("data-v"));
+      } else if (k === "Escape") { e.preventDefault(); close(true); }
+      else if (k === "Tab") close(false);
+    });
+    list.addEventListener("click", (e) => {
+      const o = (e.target && e.target.closest) ? e.target.closest(".cal-opt") : null;
+      if (o) pick(o.getAttribute("data-v"));
+    });
+    list.addEventListener("pointermove", (e) => {
+      const o = (e.target && e.target.closest) ? e.target.closest(".cal-opt") : null;
+      if (!o) return;
+      const os = opts(), j = os.indexOf(o);
+      if (j >= 0 && j !== act) setAct(j);
+    });
+    document.addEventListener("pointerdown", (e) => {
+      if (isOpen() && !(e.target && wrap.contains(e.target))) close(false);
+    });
+  }
   if (modeEl) modeEl.addEventListener("click", (e) => {
     const b = (e.target && e.target.closest) ? e.target.closest(".tchip") : null;
     if (!b || !b.dataset.m) return;

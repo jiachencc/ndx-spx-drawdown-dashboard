@@ -1654,22 +1654,24 @@ check("走势卡读数含最新累计收益 " + money(latest.pl - closedGap), in
 
 /* ④w 收益日历（2026-12-19 加，用户：「我想做一个收益日历，能支持按每个ETF看历史收益以及收益率」；
    2026-12-19 二改：用户「筛选的 ETF btn 有点多有点乱，按月还能有其他KPI数据值得显示吗」——
-     ① 筛选从「场内/场外组 + 14 个长 chips」两排按钮收进一个标的下拉 #cal-sel（组合合计 ＋ 场内/场外 optgroup，
-        全称在前、代码在括号里）
+     ① 筛选从「场内/场外组 + 14 个长 chips」两排按钮收进一个标的下拉（组合合计 ＋ 场内/场外分组，
+        全称在前、代码在右）；三改：原生 select 弹出层是系统样式改不了 → 自绘 button #cal-sel ＋ 浮层
+        #cal-list[role=listbox]（aria-expanded / aria-selected / aria-activedescendant，键盘 ↑↓ Enter Esc 可操作）
      ② 月 KPI 6 格 → 8 格：＋ 同期基准（附超额）＋ 月内最大回撤（附峰→谷日期）；涨跌附交易日数、胜率附涨跌比
    —— 每个数都独立复算（与页面同口径、另写一遍）：
      · 格子在持 → 后一期 pl − 前一期 pl；新开仓 → 后一期 pl；清仓 → 卖出 realized ＋ 期初成本 − 期初市值
      · 收益率 = 当日盈亏 ÷ 前一日市值；本月收益率 = 日收益率连乘
      · 月内最大回撤 = 当月日收益率连乘成净值曲线（月初 = 1）的峰 → 谷最大跌幅
      · 同期基准 = RECENT 日线「上月末最后收盘 → 当月最后收盘（当月未走完＝MTD）」涨跌；超额 = 本月收益率 − 基准涨跌
-   断言：① 区块 / 7 列周标题 / 标的下拉 optgroup / 旧的两排 chips 已移除
+   断言：① 区块 / 7 列周标题 / 自绘下拉（按钮 ＋ listbox 分组、开合、旧的两排 chips 与原生 select 已移除）
         ② 组合合计 12 月逐日 ≡ 复算（值 ＋ 收益率）
         ③ 组合合计月汇总 8 格 ≡ 复算（含月内最大回撤；无映射 → 同期基准「—」）
         ④ 金额 ↔ 收益率 切换
         ⑤ 下拉选 159941：逐日 ≡ 复算 ＋ 同期基准（纳指）/ 超额 / 月内最大回撤 ≡ 复算 ＋ 月份切换 ＋ 清仓日（160644）
         ⑥ 历史整月（日经225ETF华安 513880 · 2026-10）：同期基准 = 日经225 当月涨跌 ≡ RECENT 复算 ＋ 超额 / 回撤
         ⑦ 场外 021778：下拉用全称（不是快照 items 里的简称「广发纳指F」✗）＋ 12-18 值 ＋ 同期基准（纳指）≡ 复算
-        ⑧ 无指数映射（科创半导体ETF华夏 588170）：同期基准「—」+「无对应指数」，不硬凑 */
+        ⑧ 无指数映射（科创半导体ETF华夏 588170）：同期基准「—」+「无对应指数」，不硬凑
+        ⑨ 自绘下拉键盘操作（↓ 打开 / 移动、Enter 选中、Esc 关闭还焦点、点外部关闭） */
 {
   const snaps = (() => {
     const m = readFileSync(path.join(root, "positions-data.js"), "utf8").match(/^const SNAPSHOTS = \[[\s\S]*?^\];/m);
@@ -1744,8 +1746,13 @@ check("走势卡读数含最新累计收益 " + money(latest.pl - closedGap), in
     return out;
   };
   const click = (el) => { if (el) el.dispatchEvent(new win.MouseEvent("click", { bubbles: true })); };
-  const sel = d.getElementById("cal-sel");
-  const setSel = (v) => { if (sel) { sel.value = v; sel.dispatchEvent(new win.Event("change", { bubbles: true })); } };
+  const sel = d.getElementById("cal-sel");       // button 触发器（原生 select 已换成自绘 listbox：弹出层可改样式）
+  const list = d.getElementById("cal-list");
+  const selTx = d.getElementById("cal-sel-tx");
+  const optEls = list ? [...list.querySelectorAll(".cal-opt")] : [];
+  const optOf = (v) => optEls.find((o) => o.getAttribute("data-v") === v);
+  const optLabel = (o) => o ? ((o.querySelector(".cal-opt-n") || {}).textContent || "") + "（" + ((o.querySelector(".cal-opt-c") || {}).textContent || "") + "）" : "";
+  const setSel = (v) => { click(sel); const o = optOf(v); if (o) click(o); };
   const grid = d.getElementById("cal-grid");
   const cells = grid ? [...grid.querySelectorAll(".cal-has")] : [];
   const cellMap = {};
@@ -1756,20 +1763,31 @@ check("走势卡读数含最新累计收益 " + money(latest.pl - closedGap), in
   check("收益日历区块：标题 #sec-cal ＋ 导航「日历」入口 ＋ 7 列周标题（一~日）＋ 12 月格子已渲染",
     !!sec && /收益日历/.test(sec.textContent || "") && !!navA && wds.join("") === "一二三四五六日" && cells.length > 0,
     sec ? ("周标题 " + wds.join("") + " · 格子 " + cells.length + " 个" + (navA ? " · 导航入口在 ✓" : " ✗ 缺导航入口")) : "页面里没有 #sec-cal ✗");
-  /* ①b 筛选控件：一个标的下拉（组合合计 ＋ 场内 / 场外 optgroup）＋ 金额/收益率 chips，旧的两排 chips 已移除 */
-  const optEls = sel ? [...sel.querySelectorAll("option")] : [];
-  const ogEls = sel ? [...sel.querySelectorAll("optgroup")] : [];
-  const optOf = (v) => optEls.find((o) => o.value === v);
-  const groupOf = (o) => (o && o.parentElement && o.parentElement.tagName === "OPTGROUP") ? o.parentElement.label : "";
+  /* ①b 筛选控件：自绘下拉（button #cal-sel ＋ 浮层 #cal-list[role=listbox]：组合合计 ＋ 场内 / 场外分组）
+        ＋ 金额/收益率 chips；旧的两排 chips 与原生 select 都已移除；点触发器开 / 合，选中态走 aria-selected */
+  const ghEls = list ? [...list.querySelectorAll(".cal-gh")] : [];
+  const ghTxt = ghEls.map((g) => g.textContent.replace(/\s+/g, " ").trim());
+  const grpOf = (o) => ghEls.filter((g) => (g.compareDocumentPosition(o) & 4) !== 0).length;   // 0=组合合计 · 1=场内 · 2=场外
   const opt159 = optOf("159941"), optOtc = optOf("021778");
-  check("收益日历 · 筛选精简：一个标的下拉 #cal-sel（组合合计 ＋ 场内 6 只 / 场外 8 只 optgroup）＋ 口径 chips，旧的两排 chips 已移除",
-    !!sel && sel.value === "ALL" && optEls.length === 15 && ogEls.map((g) => g.label).join("/") === "场内/场外" &&
-    ogEls[0].children.length === 6 && ogEls[1].children.length === 8 &&
-    !!opt159 && opt159.textContent === "纳指ETF广发（159941）" && groupOf(opt159) === "场内" &&
-    !!optOtc && optOtc.textContent === "广发纳指100ETF联接(QDII)F（021778）" && groupOf(optOtc) === "场外" &&
-    d.querySelectorAll("#cal-codes, #cal-group, #cal-card .tchip[data-c]").length === 0,
-    sel ? ("options " + optEls.length + " 个 · " + ogEls.map((g) => g.label + " " + g.children.length + " 只").join(" / ") + " · 默认 " + sel.value +
-      " · 159941「" + (opt159 ? opt159.textContent : "—") + "」")
+  const nEtf = optEls.filter((o) => grpOf(o) === 1).length, nOtc = optEls.filter((o) => grpOf(o) === 2).length;
+  click(sel);
+  const popOpen = !!list && !list.hidden && sel.getAttribute("aria-expanded") === "true" &&
+    !!optOf("ALL") && optOf("ALL").classList.contains("act") && !!optOf("ALL").getAttribute("aria-selected");
+  click(sel);
+  const popClosed = !!list && list.hidden && sel.getAttribute("aria-expanded") === "false";
+  check("收益日历 · 筛选精简：自绘下拉 #cal-sel（按钮 ＋ 浮层 listbox：组合合计 ＋ 场内 6 只 / 场外 8 只分组）＋ 口径 chips，旧的两排 chips 已移除",
+    !!sel && sel.tagName === "BUTTON" && !!list && list.getAttribute("role") === "listbox" &&
+    sel.getAttribute("aria-haspopup") === "listbox" && sel.getAttribute("aria-controls") === "cal-list" &&
+    !!selTx && selTx.textContent === "组合合计" && sel.getAttribute("aria-expanded") === "false" && !!list.hidden &&
+    optEls.length === 15 && optEls.every((o) => o.getAttribute("role") === "option") &&
+    optEls.filter((o) => o.getAttribute("aria-selected") === "true").length === 1 &&
+    optOf("ALL").classList.contains("on") && optOf("ALL").getAttribute("aria-selected") === "true" && grpOf(optOf("ALL")) === 0 &&
+    ghTxt.join("/") === "场内 6 只/场外 8 只" && nEtf === 6 && nOtc === 8 && grpOf(opt159) === 1 && grpOf(optOtc) === 2 && grpOf(opt159) < grpOf(optOtc) &&
+    optLabel(opt159) === "纳指ETF广发（159941）" && optLabel(optOtc) === "广发纳指100ETF联接(QDII)F（021778）" &&
+    popOpen && popClosed &&
+    d.querySelectorAll("#cal-codes, #cal-group, #cal-card select, #cal-card .tchip[data-c]").length === 0,
+    sel ? ("触发器 <" + sel.tagName.toLowerCase() + ">「" + (selTx ? selTx.textContent : "—") + "」· 选项 " + optEls.length + " 个 · 分组「" +
+      ghTxt.join("」「") + "」· 159941「" + optLabel(opt159) + "」· 开合 " + (popOpen && popClosed ? "✓" : "✗"))
       : "找不到 #cal-sel ✗");
   /* ② 组合合计：2026-12 逐日复算 */
   const expAll = [];
@@ -1840,7 +1858,8 @@ check("走势卡读数含最新累计收益 " + money(latest.pl - closedGap), in
   const expBenchE = bNdx == null ? "—" : "纳指 " + fmtRate(bNdx);
   const expExE = (bNdx == null || !recE.length) ? "" : "超额 " + fmtRate(stE.mRate - bNdx);
   check("收益日历 · 下拉选「纳指ETF广发（159941）」：12 月逐日 ≡ 快照 Δ浮盈（" + recE.length + " 个交易日）＋ 同期基准 / 超额 / 月内最大回撤 ≡ 复算",
-    !!opt159 && sel.value === "159941" && recE.length > 0 && cellsE.length === recE.length && badE.length === 0 &&
+    !!opt159 && selTx.textContent === "纳指ETF广发（159941）" && opt159.classList.contains("on") && opt159.getAttribute("aria-selected") === "true" &&
+    sel.getAttribute("aria-expanded") === "false" && recE.length > 0 && cellsE.length === recE.length && badE.length === 0 &&
     kE["本月收益率"].v === fmtRate(stE.mRate) &&
     kE["同期基准"].v === expBenchE && kE["同期基准"].e === expExE &&
     kE["月内最大回撤"].v === fmtRate(stE.mdd) &&
@@ -1858,7 +1877,7 @@ check("走势卡读数含最新累计收益 " + money(latest.pl - closedGap), in
   const wantClose = (sell160 && p8 && c9) ? (sell160.realized + nz(p8.items["160644"].cost)) - nz(p8.items["160644"].val) : NaN;
   const k160 = kpiMap();
   check("收益日历 · 月份切到「" + ymTxt + "」＋ 选「港美互联网LOF（160644）」：清仓日 10-09 有格子、标注清仓、金额 ≡ 回款 − 期初市值 ＋ 无指数映射 → 同期基准「—」",
-    /2026 年 10 月/.test(ymTxt) && sel.value === "160644" && !!closeCell && /清仓日/.test(closeCell.getAttribute("title") || "") &&
+    /2026 年 10 月/.test(ymTxt) && selTx.textContent === "港美互联网LOF（160644）" && !!closeCell && /清仓日/.test(closeCell.getAttribute("title") || "") &&
     Number.isFinite(wantClose) && Math.abs(+closeCell.getAttribute("data-v") - wantClose) <= 0.02 &&
     k160["同期基准"].v === "—" && k160["同期基准"].e === "无对应指数",
     closeCell ? ("10-09 值 " + closeCell.getAttribute("data-v") + " vs 复算 " + (Number.isFinite(wantClose) ? wantClose.toFixed(2) : "—") +
@@ -1887,18 +1906,41 @@ check("走势卡读数含最新累计收益 " + money(latest.pl - closedGap), in
   const stO = chainStats(recO);
   const kO = kpiMap();
   check("收益日历 · 场外「" + wantFull + "」：下拉用全称不是简称 ＋ 12-18 盈亏 ≡ 快照 Δ浮盈 ＋ 同期基准（纳指）/ 超额 ≡ 复算",
-    !!optOtc && optOtc.textContent === wantFull && sel.value === "021778" && /2026 年 12 月/.test((d.getElementById("cal-ym") || {}).textContent || "") &&
+    !!optOtc && optLabel(optOtc) === wantFull && selTx.textContent === wantFull && optOtc.classList.contains("on") && optOtc.getAttribute("aria-selected") === "true" &&
+    /2026 年 12 月/.test((d.getElementById("cal-ym") || {}).textContent || "") &&
     !!otcCell && Number.isFinite(wantO) && Math.abs(+otcCell.getAttribute("data-v") - wantO) <= 0.02 && String(otcCell.getAttribute("title") || "").indexOf(wantFull) >= 0 &&
     recO.length > 0 && bNdx !== null && kO["同期基准"].v === "纳指 " + fmtRate(bNdx) && kO["同期基准"].e === "超额 " + fmtRate(stO.mRate - bNdx) &&
     kO["本月收益率"].v === fmtRate(stO.mRate),
-    (optOtc ? ("下拉「" + optOtc.textContent + "」· 同期基准「" + kO["同期基准"].v + " / " + kO["同期基准"].e + "」vs 复算 纳指 " + fmtRate(bNdx) + " / 超额 " + fmtRate(stO.mRate - bNdx)) : "找不到 021778 的 option ✗")
+    (optOtc ? ("下拉「" + optLabel(optOtc) + "」· 同期基准「" + kO["同期基准"].v + " / " + kO["同期基准"].e + "」vs 复算 纳指 " + fmtRate(bNdx) + " / 超额 " + fmtRate(stO.mRate - bNdx)) : "找不到 021778 的 option ✗")
       + (otcCell ? (" · 12-18 值 " + otcCell.getAttribute("data-v") + " vs 复算 " + (Number.isFinite(wantO) ? wantO.toFixed(2) : "—")) : " · 没有 12-18 格子 ✗"));
   /* ⑧ 无指数映射（科创半导体ETF华夏 588170）：同期基准「—」+「无对应指数」，不硬凑 */
   setSel("588170");
   const kK = kpiMap();
   check("收益日历 · 无指数映射「科创半导体ETF华夏（588170）」：同期基准显示「—」+「无对应指数」，不硬凑",
-    sel.value === "588170" && kK["同期基准"].v === "—" && kK["同期基准"].e === "无对应指数",
+    selTx.textContent === "科创半导体ETF华夏（588170）" && kK["同期基准"].v === "—" && kK["同期基准"].e === "无对应指数",
     "同期基准「" + kK["同期基准"].v + " / " + kK["同期基准"].e + "」");
+  /* ⑨ 自绘下拉的键盘与外部点击：↓ 打开并高亮当前项 → ↓ 移下项 → Enter 选中 → 再开 → Esc 关闭并还焦点；点外部关闭 */
+  setSel("ALL");
+  sel.focus();
+  const key = (k) => sel.dispatchEvent(new win.KeyboardEvent("keydown", { key: k, bubbles: true }));
+  key("ArrowDown");
+  const kOpen = !list.hidden && sel.getAttribute("aria-expanded") === "true" &&
+    sel.getAttribute("aria-activedescendant") === (optOf("ALL") || {}).id && optOf("ALL").classList.contains("act");
+  key("ArrowDown");
+  const kMove = sel.getAttribute("aria-activedescendant") === (opt159 || {}).id && opt159.classList.contains("act");
+  key("Enter");
+  const kPick = list.hidden && selTx.textContent === "纳指ETF广发（159941）" && d.activeElement === sel && sel.getAttribute("aria-expanded") === "false";
+  key("ArrowDown");
+  key("Escape");
+  const kEsc = list.hidden && d.activeElement === sel && sel.getAttribute("aria-expanded") === "false";
+  click(sel);
+  const outside = d.getElementById("cal-grid");
+  outside.dispatchEvent(new win.Event("pointerdown", { bubbles: true }));
+  const kOut = list.hidden && selTx.textContent === "纳指ETF广发（159941）";
+  check("收益日历 · 自绘下拉键盘可操作：↓ 打开并高亮 → ↓ 移动 → Enter 选中「纳指ETF广发（159941）」→ Esc 关闭还焦点 → 点外部关闭",
+    kOpen && kMove && kPick && kEsc && kOut,
+    "打开 " + (kOpen ? "✓" : "✗") + " · 移动 " + (kMove ? "✓" : "✗") + " · Enter 选中 " + (kPick ? "✓" : "✗") +
+    " · Esc " + (kEsc ? "✓" : "✗") + " · 点外部 " + (kOut ? "✓" : "✗") + " · 当前「" + selTx.textContent + "」");
   /* 复位（后面还有断言） */
   setSel("ALL");
   click(d.querySelector('#cal-mode [data-m="amount"]'));

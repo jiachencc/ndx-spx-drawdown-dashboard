@@ -2321,22 +2321,42 @@
    · 格内文字一律 var(--tx)：浅色主题 --up/--down 彩字压在色块上到不了 4.5:1 ✗（底色只负责表达方向与强弱）
    · 月 KPI 8 格：宽屏 4 列 × 2 行，≤767px 2 列 × 4 行；≤430px 格子最小高 44px、主值 9.5px（380px 宽实测 7 列不溢出 ✓） */
 #cal-card { padding: 10px 10px 8px; }
-.cal-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px 8px; flex-wrap: wrap; margin: 0 0 6px; }
+.cal-bar { display: flex; align-items: center; gap: 6px 8px; flex-wrap: wrap; margin: 0 0 6px; }
 .cal-bar .trend-chips { margin: 0; flex: none; align-items: center; }
-/* 控件统一（2026-12-19 三改，用户：「下拉框还能优化一下UI吗？更统一一些」）：
+/* 控件统一（2026-12-19 三改，用户：「下拉框还能优化一下UI吗？更统一一些」→「我说的是弹出的样式」）：
    下拉、金额/收益率 chips、月份 ‹ › 三组控件统一成 28px 高、999px 药丸、等宽字体、透明底 + 1px --line 边框 ✓
-   · 下拉去掉原生箭头（appearance:none），由外层 .cal-selwrap::after 画「▾」——与全页折叠 summary 同一个符号，
-     颜色跟主题走（不写死图片/SVG 色值）
-   · 悬停 / 聚焦沿用 .cal-nav 与 .tchip.on 的「蓝边 + 淡蓝底」；聚焦态箭头同步变蓝 */
+   · 三改把原生 select 换成「按钮触发器 ＋ 自绘浮层 #cal-list」—— 原生弹出层由系统画（白底/系统字体/直角），
+     CSS 改不了 ✗；自绘后弹出层用全页浮层同一套令牌：--pop-bg / --pop-line / --pop-shadow + accent-line 描边
+     （与 .idx-pop / .tip-pop 同源），圆角 var(--radius)，分组头（场内 / 场外 · 只数）+ 左名称右代码
+   · 触发器右侧「▾」由外层 .cal-selwrap::after 画（与全页折叠 summary 同一个符号），展开时翻转并变蓝
+   · 悬停 / 聚焦沿用 .cal-nav 与 .tchip.on 的「蓝边 + 淡蓝底」*/
 .cal-bar .tchip { display: inline-flex; align-items: center; height: 28px; padding: 0 11px; }
-.cal-selwrap { position: relative; display: block; flex: 1 1 170px; min-width: 0; max-width: min(100%, 460px); }
+.cal-selwrap { position: relative; display: block; flex: 1 1 170px; min-width: 0; max-width: min(100%, 320px); }
 .cal-selwrap::after { content: "▾"; position: absolute; right: 12px; top: 50%; transform: translateY(-54%); font-family: var(--mono); font-size: var(--fs-xxs); line-height: 1; color: var(--tx3); pointer-events: none; }
-.cal-selwrap:hover::after, .cal-selwrap:focus-within::after { color: var(--blue); }
-.cal-sel { display: block; width: 100%; height: 28px; padding: 0 26px 0 12px; font-family: var(--mono); font-size: var(--fs-xs); font-weight: 600; color: var(--tx); background: transparent; border: 1px solid var(--line); border-radius: 999px; cursor: pointer; -webkit-appearance: none; appearance: none; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; -webkit-tap-highlight-color: transparent; }
-.cal-sel:hover { border-color: var(--accent-line); background: var(--accent-bg); }
+.cal-selwrap:hover::after, .cal-selwrap:focus-within::after, .cal-selwrap.open::after { color: var(--blue); }
+.cal-selwrap.open::after { transform: translateY(-46%) scaleY(-1); }
+.cal-sel { display: flex; align-items: center; width: 100%; height: 28px; padding: 0 26px 0 12px; font-family: var(--mono); font-size: var(--fs-xs); font-weight: 600; color: var(--tx); background: transparent; border: 1px solid var(--line); border-radius: 999px; cursor: pointer; text-align: left; -webkit-tap-highlight-color: transparent; }
+.cal-sel-tx { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal-sel:hover, .cal-selwrap.open .cal-sel { border-color: var(--accent-line); background: var(--accent-bg); }
 .cal-sel:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
-.cal-sel option { background: var(--card); color: var(--tx); font-weight: 400; }
-.cal-sel optgroup { background: var(--card); color: var(--tx3); font-weight: 600; }
+/* 弹出列表 */
+.cal-list { position: absolute; left: 0; top: calc(100% + 6px); z-index: 60; min-width: 100%; width: max-content; max-width: min(calc(100vw - 34px), 360px); max-height: min(56vh, 400px); overflow-y: auto; overscroll-behavior: contain; padding: 5px; background: var(--pop-bg); border: 1px solid var(--pop-line); border-radius: var(--radius); box-shadow: var(--pop-shadow), 0 0 0 1px var(--accent-line); }
+.cal-list[hidden] { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .cal-list:not([hidden]) { animation: calDrop .14s ease; }
+  @keyframes calDrop { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+}
+.cal-gh { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 6px 9px 3px; font-size: var(--fs-xxs); letter-spacing: .04em; color: var(--tx3); }
+.cal-gh em { font-style: normal; font-family: var(--mono); }
+.cal-gh ~ .cal-gh { margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--line-soft); }
+.cal-opt { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; width: 100%; padding: 7px 9px; border: 1px solid transparent; border-radius: 9px; background: none; color: var(--tx); font-family: var(--sans); font-size: var(--fs-xs); line-height: 1.4; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.cal-opt-n { min-width: 0; overflow-wrap: anywhere; }
+.cal-opt-c { flex: none; font-family: var(--mono); font-size: var(--fs-xxs); color: var(--tx3); font-feature-settings: "tnum"; }
+.cal-opt:hover, .cal-opt.act { background: var(--card2); }
+.cal-opt:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+.cal-opt.on { background: var(--accent-bg); border-color: var(--accent-line); color: var(--blue); font-weight: 600; }
+.cal-opt.on .cal-opt-c { color: var(--blue); }
+.cal-opt.on:hover, .cal-opt.on.act { background: var(--accent-bg); }
 .cal-head { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 2px 0 8px; }
 .cal-nav { width: 28px; height: 28px; flex: none; border-radius: 999px; border: 1px solid var(--line); background: none; color: var(--tx2); font: 700 14px/1 var(--mono); cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .cal-nav:hover:not(:disabled) { color: var(--blue); border-color: var(--accent-line); background: var(--accent-bg); }
