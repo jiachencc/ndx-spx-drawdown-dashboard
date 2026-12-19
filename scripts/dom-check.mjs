@@ -1671,6 +1671,7 @@ check("走势卡读数含最新累计收益 " + money(latest.pl - closedGap), in
         ⑥ 历史整月（日经225ETF华安 513880 · 2026-10）：同期基准 = 日经225 当月涨跌 ≡ RECENT 复算 ＋ 超额 / 回撤
         ⑦ 场外 021778：下拉用全称（不是快照 items 里的简称「广发纳指F」✗）＋ 12-18 值 ＋ 同期基准（纳指）≡ 复算
         ⑧ 无指数映射（科创半导体ETF华夏 588170）：同期基准「—」+「无对应指数」，不硬凑
+        ⑩ ④改：当月无数据的标的置灰（.cal-off ＋「本月无数据」）；点它自动落到有数据的月份并恢复常规色
         ⑨ 自绘下拉键盘操作（↓ 打开 / 移动、Enter 选中、Esc 关闭还焦点、点外部关闭） */
 {
   const snaps = (() => {
@@ -1751,7 +1752,7 @@ check("走势卡读数含最新累计收益 " + money(latest.pl - closedGap), in
   const selTx = d.getElementById("cal-sel-tx");
   const optEls = list ? [...list.querySelectorAll(".cal-opt")] : [];
   const optOf = (v) => optEls.find((o) => o.getAttribute("data-v") === v);
-  const optLabel = (o) => o ? ((o.querySelector(".cal-opt-n") || {}).textContent || "") + "（" + ((o.querySelector(".cal-opt-c") || {}).textContent || "") + "）" : "";
+  const optLabel = (o) => o ? ((o.querySelector(".cal-opt-nm") || {}).textContent || "") + "（" + ((o.querySelector(".cal-opt-c") || {}).textContent || "") + "）" : "";
   const setSel = (v) => { click(sel); const o = optOf(v); if (o) click(o); };
   const grid = d.getElementById("cal-grid");
   const cells = grid ? [...grid.querySelectorAll(".cal-has")] : [];
@@ -1770,12 +1771,17 @@ check("走势卡读数含最新累计收益 " + money(latest.pl - closedGap), in
   const grpOf = (o) => ghEls.filter((g) => (g.compareDocumentPosition(o) & 4) !== 0).length;   // 0=组合合计 · 1=场内 · 2=场外
   const opt159 = optOf("159941"), optOtc = optOf("021778");
   const nEtf = optEls.filter((o) => grpOf(o) === 1).length, nOtc = optEls.filter((o) => grpOf(o) === 2).length;
+  /* ④改：当月无数据（已清仓 / 当月未持有）置灰 .cal-off ＋「本月无数据」小标 —— 12 月应为 4 只已清仓的 */
+  const offEls = () => optEls.filter((o) => o.classList.contains("cal-off"));
+  const offV = offEls().map((o) => o.getAttribute("data-v")).sort().join(",");
+  const offTagOk = offEls().every((o) => { const t = o.querySelector(".cal-opt-tag"); return !!t && !t.hidden && t.textContent === "本月无数据"; }) &&
+    optEls.filter((o) => !o.classList.contains("cal-off")).every((o) => { const t = o.querySelector(".cal-opt-tag"); return !!t && t.hidden; });
   click(sel);
   const popOpen = !!list && !list.hidden && sel.getAttribute("aria-expanded") === "true" &&
     !!optOf("ALL") && optOf("ALL").classList.contains("act") && !!optOf("ALL").getAttribute("aria-selected");
   click(sel);
   const popClosed = !!list && list.hidden && sel.getAttribute("aria-expanded") === "false";
-  check("收益日历 · 筛选精简：自绘下拉 #cal-sel（按钮 ＋ 浮层 listbox：组合合计 ＋ 场内 6 只 / 场外 8 只分组）＋ 口径 chips，旧的两排 chips 已移除",
+  check("收益日历 · 筛选精简：自绘下拉 #cal-sel（按钮 ＋ 浮层 listbox：组合合计 ＋ 场内 6 只 / 场外 8 只分组）＋ 口径 chips，旧的两排 chips 已移除；12 月无数据的 4 只已清仓标的置灰 ＋「本月无数据」",
     !!sel && sel.tagName === "BUTTON" && !!list && list.getAttribute("role") === "listbox" &&
     sel.getAttribute("aria-haspopup") === "listbox" && sel.getAttribute("aria-controls") === "cal-list" &&
     !!selTx && selTx.textContent === "组合合计" && sel.getAttribute("aria-expanded") === "false" && !!list.hidden &&
@@ -1784,10 +1790,11 @@ check("走势卡读数含最新累计收益 " + money(latest.pl - closedGap), in
     optOf("ALL").classList.contains("on") && optOf("ALL").getAttribute("aria-selected") === "true" && grpOf(optOf("ALL")) === 0 &&
     ghTxt.join("/") === "场内 6 只/场外 8 只" && nEtf === 6 && nOtc === 8 && grpOf(opt159) === 1 && grpOf(optOtc) === 2 && grpOf(opt159) < grpOf(optOtc) &&
     optLabel(opt159) === "纳指ETF广发（159941）" && optLabel(optOtc) === "广发纳指100ETF联接(QDII)F（021778）" &&
+    offV === "015884,023402,160644,513310" && offTagOk &&
     popOpen && popClosed &&
     d.querySelectorAll("#cal-codes, #cal-group, #cal-card select, #cal-card .tchip[data-c]").length === 0,
     sel ? ("触发器 <" + sel.tagName.toLowerCase() + ">「" + (selTx ? selTx.textContent : "—") + "」· 选项 " + optEls.length + " 个 · 分组「" +
-      ghTxt.join("」「") + "」· 159941「" + optLabel(opt159) + "」· 开合 " + (popOpen && popClosed ? "✓" : "✗"))
+      ghTxt.join("」「") + "」· 159941「" + optLabel(opt159) + "」· 12 月置灰「" + offV + "」· 小标 " + (offTagOk ? "✓" : "✗") + " · 开合 " + (popOpen && popClosed ? "✓" : "✗"))
       : "找不到 #cal-sel ✗");
   /* ② 组合合计：2026-12 逐日复算 */
   const expAll = [];
@@ -1870,18 +1877,19 @@ check("走势卡读数含最新累计收益 " + money(latest.pl - closedGap), in
   const prevB = d.getElementById("cal-prev");
   click(prevB); click(prevB);
   const ymTxt = ((d.getElementById("cal-ym") || {}).textContent || "");
+  const offOct = offEls().map((o) => o.getAttribute("data-v")).join(",");   // 10 月：已清仓的 4 只当月都有记录；588170 尚未建仓 → 只置灰它
   setSel("160644");
   const closeCell = d.querySelector('#cal-grid .cal-has[data-d="2026-10-09"]');
   const p8 = snaps.find((s) => s.d === "2026-10-08"), c9 = snaps.find((s) => s.d === "2026-10-09");
   const sell160 = posLog.filter((e) => isSell(e.act) && e.sym === "港美互联网LOF" && e.d > "2026-10-08" && e.d <= "2026-10-09")[0];
   const wantClose = (sell160 && p8 && c9) ? (sell160.realized + nz(p8.items["160644"].cost)) - nz(p8.items["160644"].val) : NaN;
   const k160 = kpiMap();
-  check("收益日历 · 月份切到「" + ymTxt + "」＋ 选「港美互联网LOF（160644）」：清仓日 10-09 有格子、标注清仓、金额 ≡ 回款 − 期初市值 ＋ 无指数映射 → 同期基准「—」",
-    /2026 年 10 月/.test(ymTxt) && selTx.textContent === "港美互联网LOF（160644）" && !!closeCell && /清仓日/.test(closeCell.getAttribute("title") || "") &&
+  check("收益日历 · 月份切到「" + ymTxt + "」＋ 选「港美互联网LOF（160644）」：10 月置灰项只随当月有无记录变化（已清仓 4 只当月有记录不置灰，未建仓的 588170 置灰）＋ 清仓日 10-09 有格子、标注清仓、金额 ≡ 回款 − 期初市值 ＋ 无指数映射 → 同期基准「—」",
+    /2026 年 10 月/.test(ymTxt) && offOct === "588170" && selTx.textContent === "港美互联网LOF（160644）" && !!closeCell && /清仓日/.test(closeCell.getAttribute("title") || "") &&
     Number.isFinite(wantClose) && Math.abs(+closeCell.getAttribute("data-v") - wantClose) <= 0.02 &&
     k160["同期基准"].v === "—" && k160["同期基准"].e === "无对应指数",
     closeCell ? ("10-09 值 " + closeCell.getAttribute("data-v") + " vs 复算 " + (Number.isFinite(wantClose) ? wantClose.toFixed(2) : "—") +
-      " · 基准「" + k160["同期基准"].v + " / " + k160["同期基准"].e + "」· " + String(closeCell.getAttribute("title") || "").slice(0, 72))
+      " · 10 月置灰项「" + offOct + "」· 基准「" + k160["同期基准"].v + " / " + k160["同期基准"].e + "」· " + String(closeCell.getAttribute("title") || "").slice(0, 72))
       : "没有 10-09 的格子 ✗");
   /* ⑥ 历史整月（日经225ETF华安 513880 · 2026-10）：同期基准 = 日经225 当月涨跌（上月末最后收盘 → 10 月最后收盘）＋ 超额 / 回撤 */
   setSel("513880");
@@ -1919,6 +1927,16 @@ check("走势卡读数含最新累计收益 " + money(latest.pl - closedGap), in
   check("收益日历 · 无指数映射「科创半导体ETF华夏（588170）」：同期基准显示「—」+「无对应指数」，不硬凑",
     selTx.textContent === "科创半导体ETF华夏（588170）" && kK["同期基准"].v === "—" && kK["同期基准"].e === "无对应指数",
     "同期基准「" + kK["同期基准"].v + " / " + kK["同期基准"].e + "」");
+  /* ⑩ 点置灰项（12 月无数据）→ 自动落到它有数据的月份（2026-10），该项恢复常规色并高亮；再回 12 月 */
+  setSel("160644");
+  const clampYm = ((d.getElementById("cal-ym") || {}).textContent || "");
+  const o160 = optOf("160644");
+  check("收益日历 · 点「本月无数据」置灰项（港美互联网LOF 160644，12 月无记录）→ 自动落到它有数据的 2026-10 并恢复常规色高亮",
+    /2026 年 10 月/.test(clampYm) && !!o160 && !o160.classList.contains("cal-off") && o160.classList.contains("on") &&
+    selTx.textContent === "港美互联网LOF（160644）" && !!d.querySelector('#cal-grid .cal-has[data-d="2026-10-09"]'),
+    "月份「" + clampYm + "」· 置灰 " + (o160 && o160.classList.contains("cal-off") ? "✗ 仍置灰" : "✓ 已恢复") + " · 高亮 " + (o160 && o160.classList.contains("on") ? "✓" : "✗"));
+  setSel("ALL");
+  click(d.getElementById("cal-next")); click(d.getElementById("cal-next"));
   /* ⑨ 自绘下拉的键盘与外部点击：↓ 打开并高亮当前项 → ↓ 移下项 → Enter 选中 → 再开 → Esc 关闭并还焦点；点外部关闭 */
   setSel("ALL");
   sel.focus();

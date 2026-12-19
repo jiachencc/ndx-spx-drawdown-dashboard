@@ -8,8 +8,8 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230a0d13'/%3E%3Cpath d='M10 46 L24 30 L34 38 L54 16' stroke='%232dd4a7' stroke-width='6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M40 16 h14 v14' stroke='%232dd4a7' stroke-width='6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="font.css">
 <!-- 跨页共享令牌（色板 / 字体栈，2026-10-12 从本页 :root 抽出一份）—— 必须先于本页样式表 -->
-<link rel="stylesheet" href="tokens.css?v=20261219e">
-<link rel="stylesheet" href="positions.css?v=20261219e">
+<link rel="stylesheet" href="tokens.css?v=20261219f">
+<link rel="stylesheet" href="positions.css?v=20261219f">
 </head>
 <body>
 <script>
@@ -379,13 +379,13 @@ try {
   另见：<a href="finance/index.html">💰 个人财务看板（收益 ＋ 资产）</a>（账户 × 月 ＋ 9 月末总资产构成，7 个账户含招行理财/蚂蚁，口径与本页不同：那边是月频账户级账单，这边是日频持仓级快照）
 </footer>
 
-<script src="data.js?v=20261219e"></script>
-<script src="positions-data.js?v=20261219e"></script>
+<script src="data.js?v=20261219f"></script>
+<script src="positions-data.js?v=20261219f"></script>
 <!-- 共享口径（2026-10-16 加）：「本期已同步」/ 场外当日合计的有效集合 /「组合已到」的日期，
      三处判据原先在本页、scripts/apply-screenshot.mjs、scripts/dom-check.mjs 各写一份 → 一次更新里漂了 3 处 ✗。
      现在只定义在这一个文件里，本页直接调用、脚本侧用 data-quality.mjs 的 readPosLogic() 读同一份源码 ✓。
      ⚠ 只放判据不放数据；改它的同时要同步 scripts/lint.mjs 的 positions.inline 拼接顺序 ✗。 -->
-<script src="positions-logic.js?v=20261219e"></script>
+<script src="positions-logic.js?v=20261219f"></script>
 <!-- 财务页的数据（2026-10-04 加）：本页「盈亏全程」要读**场外的月度收益**（FIN_PL 里 kind === "fund"
      的 5 个渠道）。直接从源头读、不在 data.js 里再抄一份 —— 同一批数字两处存放必然漂移，
      并让 dom-check 把渲染值与该文件独立复算对一遍。这是纯数据文件（只定义常量），无副作用。 -->
@@ -9304,7 +9304,8 @@ document.addEventListener("click", (e) => {
         · 同期基准：只有标的有指数映射（HOLD_HIST.idx / OTC.funds.theme ∈ ndx/spx/n225）才算；
           组合合计、科创半导体ETF华夏（588170）、已清仓的港美/中韩/场外两只无对应指数 → 显示「—」✗ 不硬凑。
           取 RECENT 日线：上月末最后收盘 → 当月最后收盘（当月未走完＝MTD）；超额 ＝ 本月收益率 − 基准涨跌。
-   交互：自绘标的下拉（button #cal-sel ＋ 浮层 #cal-list[role=listbox]：组合合计 ＋ 场内 / 场外分组）
+   交互：自绘标的下拉（button #cal-sel ＋ 浮层 #cal-list[role=listbox]：组合合计 ＋ 场内 / 场外分组；
+        当月无数据（已清仓 / 当月未持有）的标的置灰并标「本月无数据」）
         ＋ 金额/收益率 chips ＋ 月份 ‹ ›；悬停 / 点选格子 → 读数条显示当日明细。 */
 let calKey = "ALL";                      // 当前标的："ALL" = 组合合计，其余为代码
 let calMode = "amount";                  // amount = 金额 / rate = 收益率
@@ -9482,7 +9483,8 @@ function renderCal() {
      组合合计 ＋ 场内 / 场外分组（组头写只数）；每项左侧全称、右侧代码；只建一次，选中态每次刷新 */
   if (list && !list.children.length) {
     const opt = (v, nm, code) => '<button type="button" class="cal-opt" role="option" id="cal-opt-' + esc(v) + '" data-v="' + esc(v) +
-      '" aria-selected="false"><span class="cal-opt-n">' + esc(nm) + "</span>" + (code ? '<span class="cal-opt-c">' + esc(code) + "</span>" : "") + "</button>";
+      '" aria-selected="false"><span class="cal-opt-n"><span class="cal-opt-nm">' + esc(nm) + '</span><em class="cal-opt-tag" hidden>本月无数据</em></span>' +
+      (code ? '<span class="cal-opt-c">' + esc(code) + "</span>" : "") + "</button>";
     let oh = opt("ALL", "组合合计", "");
     [["etf", "场内"], ["otc", "场外"]].forEach((g) => {
       if (!C.order[g[0]].length) return;
@@ -9494,17 +9496,25 @@ function renderCal() {
   const curLabel = key === "ALL" ? "组合合计" : C.meta[key].name + "（" + key + "）";
   if (selTx) selTx.textContent = curLabel;
   if (sel) sel.setAttribute("aria-label", "选择标的：" + curLabel);
-  if (list) Array.prototype.forEach.call(list.querySelectorAll(".cal-opt"), (o) => {
-    const on = o.getAttribute("data-v") === key;
-    o.classList.toggle("on", on);
-    o.setAttribute("aria-selected", on ? "true" : "false");
-  });
   if (modeEl) Array.prototype.forEach.call(modeEl.children, (x) => x.classList.toggle("on", x.dataset.m === calMode));
   const ymEl = $("cal-ym"), sumEl = $("cal-sum"), roEl = $("cal-readout");
   if (!ser || !ser.items.length) {
     grid.innerHTML = ""; if (ymEl) ymEl.textContent = "—"; if (sumEl) sumEl.innerHTML = ""; return;
   }
   calClampYm(ser);
+  /* 下拉项状态（2026-12-19 四改，用户：「已经清仓不在这个月里的可以置灰或者区分一下」）：
+     选中态 .on ＋「本月无数据」置灰——某标的在 calYm 这一月没有记录（已清仓 / 当月未持有）→ 灰字 + 小标，
+     仍可选（选中后 calClampYm 自动落到它有数据的月份）。放在 calClampYm 之后，月份切换时同步刷新 */
+  if (list) Array.prototype.forEach.call(list.querySelectorAll(".cal-opt"), (o) => {
+    const v = o.getAttribute("data-v");
+    const on = v === key;
+    const has = on || v === "ALL" || !!(C.series[v] && C.series[v].months.indexOf(calYm) >= 0);
+    const tag = o.querySelector(".cal-opt-tag");
+    o.classList.toggle("on", on);
+    o.classList.toggle("cal-off", !has);
+    if (tag) tag.hidden = has;
+    o.setAttribute("aria-selected", on ? "true" : "false");
+  });
   const mi = ser.months.indexOf(calYm);
   const prevB = $("cal-prev"), nextB = $("cal-next");
   if (prevB) prevB.disabled = mi <= 0;

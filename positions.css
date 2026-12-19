@@ -2328,6 +2328,8 @@
    · 三改把原生 select 换成「按钮触发器 ＋ 自绘浮层 #cal-list」—— 原生弹出层由系统画（白底/系统字体/直角），
      CSS 改不了 ✗；自绘后弹出层用全页浮层同一套令牌：--pop-bg / --pop-line / --pop-shadow + accent-line 描边
      （与 .idx-pop / .tip-pop 同源），圆角 var(--radius)，分组头（场内 / 场外 · 只数）+ 左名称右代码
+   · 四改（用户：「已经清仓不在这个月里的可以置灰或者区分一下」）：当月无记录的选项 .cal-off 灰字 +
+     「本月无数据」小标（.cal-opt-tag），随月份切换 / 选中标的实时刷新；仍可选，选中后自动落到它有数据的月份
    · 触发器右侧「▾」由外层 .cal-selwrap::after 画（与全页折叠 summary 同一个符号），展开时翻转并变蓝
    · 悬停 / 聚焦沿用 .cal-nav 与 .tchip.on 的「蓝边 + 淡蓝底」*/
 .cal-bar .tchip { display: inline-flex; align-items: center; height: 28px; padding: 0 11px; }
@@ -2351,7 +2353,12 @@
 .cal-gh ~ .cal-gh { margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--line-soft); }
 .cal-opt { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; width: 100%; padding: 7px 9px; border: 1px solid transparent; border-radius: 9px; background: none; color: var(--tx); font-family: var(--sans); font-size: var(--fs-xs); line-height: 1.4; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .cal-opt-n { min-width: 0; overflow-wrap: anywhere; }
+.cal-opt-tag { margin-left: 5px; font-style: normal; font-family: var(--sans); font-size: var(--fs-xxs); font-weight: 400; line-height: 1.3; padding: 1px 4px; border: 1px solid var(--line); border-radius: 4px; color: var(--tx3); white-space: nowrap; vertical-align: 1px; }
+.cal-opt-tag[hidden] { display: none; }
 .cal-opt-c { flex: none; font-family: var(--mono); font-size: var(--fs-xxs); color: var(--tx3); font-feature-settings: "tnum"; }
+/* 当月无数据（已清仓 / 当月未持有）→ 置灰 ＋「本月无数据」小标（2026-12-19 四改；仍可选，选中后月份自动落到它有数据的月份） */
+.cal-opt.cal-off { color: var(--tx3); }
+.cal-opt.cal-off .cal-opt-c { opacity: .7; }
 .cal-opt:hover, .cal-opt.act { background: var(--card2); }
 .cal-opt:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
 .cal-opt.on { background: var(--accent-bg); border-color: var(--accent-line); color: var(--blue); font-weight: 600; }
