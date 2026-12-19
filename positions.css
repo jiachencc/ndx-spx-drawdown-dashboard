@@ -2322,10 +2322,21 @@
    · 月 KPI 8 格：宽屏 4 列 × 2 行，≤767px 2 列 × 4 行；≤430px 格子最小高 44px、主值 9.5px（380px 宽实测 7 列不溢出 ✓） */
 #cal-card { padding: 10px 10px 8px; }
 .cal-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px 8px; flex-wrap: wrap; margin: 0 0 6px; }
-.cal-bar .trend-chips { margin: 0; flex: none; }
-.cal-sel { flex: 1 1 170px; min-width: 0; max-width: min(100%, 460px); height: 30px; padding: 0 8px; font: inherit; font-size: var(--fs-xs); color: var(--tx); background: var(--card2); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.cal-sel:hover { border-color: var(--accent-line); }
+.cal-bar .trend-chips { margin: 0; flex: none; align-items: center; }
+/* 控件统一（2026-12-19 三改，用户：「下拉框还能优化一下UI吗？更统一一些」）：
+   下拉、金额/收益率 chips、月份 ‹ › 三组控件统一成 28px 高、999px 药丸、等宽字体、透明底 + 1px --line 边框 ✓
+   · 下拉去掉原生箭头（appearance:none），由外层 .cal-selwrap::after 画「▾」——与全页折叠 summary 同一个符号，
+     颜色跟主题走（不写死图片/SVG 色值）
+   · 悬停 / 聚焦沿用 .cal-nav 与 .tchip.on 的「蓝边 + 淡蓝底」；聚焦态箭头同步变蓝 */
+.cal-bar .tchip { display: inline-flex; align-items: center; height: 28px; padding: 0 11px; }
+.cal-selwrap { position: relative; display: block; flex: 1 1 170px; min-width: 0; max-width: min(100%, 460px); }
+.cal-selwrap::after { content: "▾"; position: absolute; right: 12px; top: 50%; transform: translateY(-54%); font-family: var(--mono); font-size: var(--fs-xxs); line-height: 1; color: var(--tx3); pointer-events: none; }
+.cal-selwrap:hover::after, .cal-selwrap:focus-within::after { color: var(--blue); }
+.cal-sel { display: block; width: 100%; height: 28px; padding: 0 26px 0 12px; font-family: var(--mono); font-size: var(--fs-xs); font-weight: 600; color: var(--tx); background: transparent; border: 1px solid var(--line); border-radius: 999px; cursor: pointer; -webkit-appearance: none; appearance: none; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; -webkit-tap-highlight-color: transparent; }
+.cal-sel:hover { border-color: var(--accent-line); background: var(--accent-bg); }
 .cal-sel:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.cal-sel option { background: var(--card); color: var(--tx); font-weight: 400; }
+.cal-sel optgroup { background: var(--card); color: var(--tx3); font-weight: 600; }
 .cal-head { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 2px 0 8px; }
 .cal-nav { width: 28px; height: 28px; flex: none; border-radius: 999px; border: 1px solid var(--line); background: none; color: var(--tx2); font: 700 14px/1 var(--mono); cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .cal-nav:hover:not(:disabled) { color: var(--blue); border-color: var(--accent-line); background: var(--accent-bg); }
