@@ -52,24 +52,40 @@ function recentCloses() {
     return ctx.r;
   } catch (e) { return null; }
 }
+/* ⚠ 2026-12-19 改：超时 30s→15s，超时/5xx/429 隔 3 秒重试一次；403 等 4xx 不重试（立刻转向兜底源）。
+   起因：FRED 当日整段 403（NASDAQ100 / NIKKEI225），超时 30s×N 会把整步拖得很慢 */
 async function fredSeries(id) {
-  const r = await fetch("https://fred.stlouisfed.org/graph/fredgraph.csv?id=" + id,
-    { headers: UA, signal: AbortSignal.timeout(30000) });
-  if (!r.ok) throw new Error("FRED " + id + " HTTP " + r.status);
-  const t = await r.text();
-  const seen = new Set();
-  const out = [];
-  t.trim().split("\n").slice(1).forEach((l) => {
-    const [d, v] = l.split(",");
-    if (!d || !v || v === "." || seen.has(d)) return;
-    const c = +v;
-    if (!Number.isFinite(c) || c <= 0) return;
-    seen.add(d);
-    out.push({ d, c });
-  });
-  out.sort((a, b) => (a.d < b.d ? -1 : 1));
-  if (!out.length) throw new Error("FRED " + id + " 无有效行");
-  return out;
+  const u = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=" + id;
+  let last;
+  for (let i = 0; i < 2; i++) {
+    try {
+      const r = await fetch(u, { headers: UA, signal: AbortSignal.timeout(15000) });
+      if (!r.ok) {
+        const err = new Error("FRED " + id + " HTTP " + r.status);
+        err.noRetry = r.status >= 400 && r.status < 500 && r.status !== 429;
+        throw err;
+      }
+      const t = await r.text();
+      const seen = new Set();
+      const out = [];
+      t.trim().split("\n").slice(1).forEach((l) => {
+        const [d, v] = l.split(",");
+        if (!d || !v || v === "." || seen.has(d)) return;
+        const c = +v;
+        if (!Number.isFinite(c) || c <= 0) return;
+        seen.add(d);
+        out.push({ d, c });
+      });
+      out.sort((a, b) => (a.d < b.d ? -1 : 1));
+      if (!out.length) throw new Error("FRED " + id + " 无有效行");
+      return out;
+    } catch (e) {
+      last = e;
+      if (e.noRetry || i === 1) break;
+      await new Promise((res) => setTimeout(res, 3000));
+    }
+  }
+  throw last;
 }
 
 /* 腾讯**区间**接口：用 from,to 指定日期窗口、count 只当窗口内上限（上限 1000，
@@ -215,18 +231,26 @@ const DEFS = [
 
 /* 旧块（含 NDX_DD 迁移期）—— 只用来做「事件数不许腰斩」的保护 */
 const src0 = readFileSync(DATA, "utf8");
+/* ⚠ 2026-12-19 修：旧块是 **JS 对象字面量**（写回时用 `key: value` 去掉了键的引号），
+   原来用 JSON.parse 读它永远返回 null → prev/prevN 恒为 0 →「事件数不许腰斩」的防线从没生效过 ✗
+   （2026-12-19 FRED 403 时，腾讯 usNDX 的 1000 根凑出 6 个事件，正好绕过 MIN_EVENTS=6，
+     截断数据被写进 data.js，终审直接拒掉整批行情）→ 改用 vm 解析 ✓ */
 function oldBlock() {
-  const m = /const DD_HIST = \{/.exec(src0);
-  if (m) {
+  const lit = (re) => {
+    const m = re.exec(src0);
+    if (!m) return null;
     const end = src0.indexOf(";\n\n", m.index);
-    try { return JSON.parse(src0.slice(src0.indexOf("{", m.index), end)); } catch (e) { return null; }
-  }
-  const n = /const NDX_DD = \{/.exec(src0);
-  if (n) {
-    const end = src0.indexOf(";\n\n", n.index);
-    try { return { indices: { ndx: JSON.parse(src0.slice(src0.indexOf("{", n.index), end)) } }; } catch (e) { return null; }
-  }
-  return null;
+    if (end < 0) return null;
+    try {
+      const ctx = vm.createContext({});
+      vm.runInContext("this.o = " + src0.slice(src0.indexOf("{", m.index), end), ctx, { timeout: 1500 });
+      return ctx.o;
+    } catch (e) { return null; }
+  };
+  const h = lit(/const DD_HIST = \{/);
+  if (h) return h;
+  const n = lit(/const NDX_DD = \{/);
+  return n ? { indices: { ndx: n } } : null;
 }
 const OLD = oldBlock();
 
@@ -242,8 +266,19 @@ for (const def of DEFS) {
     continue;
   }
   const S = got.rows.filter((x) => x.d >= def.since);
-  const ev = findEvents(S);
   const prev = OLD && OLD.indices && OLD.indices[def.k];
+  /* ⚠ 2026-12-19 覆盖度守卫（先于事件数门槛）：降级源（如腾讯 usNDX 仅近 1000 根）或序列起点
+     比 since 晚 1 年以上 → 不管事件数凑没凑够，一律沿用旧块。截断历史一旦写进去，
+     终审「since vs 根数」必红 → 整批行情不提交 ✗（宁可这块旧一天，也不写坏历史） */
+  const lateYears = S.length ? (Date.parse(S[0].d) - Date.parse(def.since)) / 31536000000 : Infinity;
+  if (!S.length || got.degraded || lateYears > 1) {
+    console.log("⚠ " + def.name + " 来源降级/截断（" + got.source + " · " + S.length + " 根 · 起点 "
+      + (S.length ? S[0].d + "，晚于 since " + def.since + " " + lateYears.toFixed(1) + " 年" : "无")
+      + "）→ 沿用旧数据");
+    if (prev) indices[def.k] = prev;
+    continue;
+  }
+  const ev = findEvents(S);
   const prevN = prev && Array.isArray(prev.events) ? prev.events.length : 0;
   /* 两道门槛：① 绝对下限 ② 不许比旧数据少 30% 以上（样本被截断的典型症状） */
   if (ev.length < MIN_EVENTS || (prevN >= MIN_EVENTS && ev.length < prevN * 0.7)) {
@@ -294,10 +329,26 @@ let next = src0;
 const hasHist = src0.includes("const DD_HIST = ");
 const hasOld = src0.includes("const NDX_DD = ");
 if (hasHist) {
-  const start = src0.indexOf("/**\n * DD_HIST");
-  const from = start >= 0 ? start : src0.indexOf("const DD_HIST = ");
-  const end = src0.indexOf(";\n\n", src0.indexOf("const DD_HIST = ")) + 3;
-  next = src0.slice(0, from) + block + src0.slice(end);
+  /* ⚠ 2026-12-19 修：原来 from =「DD_HIST 注释」开头、end = DD_HIST 块末尾 ——
+     而 build-prem-hist 把 PREM_HIST 插在 `const DD_HIST = {` 之前 → 注释与 const 之间夹着整个 PREM_HIST，
+     这一刀会把 PREM_HIST 一起删掉（本机实测终审报「PREM_HIST is not defined」；
+     CI 里只是碰巧因为 premhist 步骤排在 ddhist 之后又把它写回来了，才没暴露）✗
+     → 只有「注释紧邻 const」才连注释一起换；否则只换注释本身与 const 块本身，中间的原样保留 ✓ */
+  const ddAt = src0.indexOf("const DD_HIST = ");
+  const ddEnd = src0.indexOf(";\n\n", ddAt) + 3;
+  const cStart = src0.indexOf("/**\n * DD_HIST");
+  if (cStart >= 0 && cStart < ddAt) {
+    const cEnd = src0.indexOf("*/", cStart) + 2;
+    const between = src0.slice(cEnd, ddAt);
+    if (!between.trim()) {
+      next = src0.slice(0, cStart) + block + src0.slice(ddEnd);
+    } else {
+      next = src0.slice(0, cStart) + block + between.replace(/^\s+/, "") + src0.slice(ddEnd);
+      console.log("⚠ DD_HIST 注释与 const 之间夹着其它块 → 只替换两端、中间原样保留 ✓");
+    }
+  } else {
+    next = src0.slice(0, ddAt) + block + src0.slice(ddEnd);
+  }
   console.log("DD_HIST 已替换");
 } else if (hasOld) {
   const start = src0.indexOf("/**\n * NDX_DD");

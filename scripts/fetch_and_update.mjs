@@ -145,8 +145,24 @@ async function cboeCsv(name) {
   }
   throw new Error("no dated CBOE close");
 }
+/* ⚠ 2026-12-19 改：超时 15s→10s，超时/5xx/429 隔 3 秒重试一次；403 等 4xx 不重试。
+   起因：当日 FRED 整段 403/超时 —— 这里是 tnx/tnx2 的兜底源（主源是 Yahoo/财政部），
+   主源一挂就会走到这里，兜底自己再卡 15s×不重试 或 403 直接失败都不合适 */
 async function fredSeries(id) {
-  const text = (await (await get("https://fred.stlouisfed.org/graph/fredgraph.csv?id=" + id, { retries: 1 })).text()).replace(/^\uFEFF/, "");
+  const u = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=" + id;
+  let text = "", last;
+  for (let i = 0; i < 2; i++) {
+    try {
+      text = (await (await get(u, { retries: 1, timeout: 10000 })).text()).replace(/^\uFEFF/, "");
+      last = null;
+      break;
+    } catch (e) {
+      last = e;
+      if (/HTTP 40[03]/.test(String(e.message || "")) || i === 1) break;
+      await new Promise((res) => setTimeout(res, 3000));
+    }
+  }
+  if (last) throw last;
   const lines = text.trim().split(/\r?\n/);
   for (let i = lines.length - 1; i > 0; i--) {
     const [date, val] = lines[i].split(",");

@@ -47,25 +47,40 @@ async function fredSeries(id, from) {
      全量是 10,669 行、只取当年是 233 行，日更时省 97% 流量 ✓
      FRED 不支持增量追加，所以「历史已完整」时只拉当年即可：
      YTD 的三列（年度/年内最高/年内回撤）**只需要当年数据**，
-     历史那部分连同它的 stats 都已在 yearly.js 里、不必重算 ✓ */
-  const r = await fetch("https://fred.stlouisfed.org/graph/fredgraph.csv?id=" + id
-    + (from ? "&cosd=" + from : ""),
-    { headers: UA, signal: AbortSignal.timeout(30000) });
-  if (!r.ok) throw new Error(id + " HTTP " + r.status);
-  const t = await r.text();
-  const seen = new Set();
-  const out = [];
-  t.trim().split("\n").slice(1).forEach((l) => {
-    const [d, v] = l.split(",");
-    if (!d || !v || v === "." || seen.has(d)) return;      // FRED 偶有重复行
-    const c = +v;
-    if (!Number.isFinite(c) || c <= 0) return;
-    seen.add(d);
-    out.push({ d, c });
-  });
-  out.sort((a, b) => (a.d < b.d ? -1 : 1));
-  if (!out.length) throw new Error(id + " 无有效行");
-  return out;
+     历史那部分连同它的 stats 都已在 yearly.js 里、不必重算 ✓
+     ⚠ 2026-12-19 改：超时 30s→15s，超时/5xx/429 隔 3 秒重试一次；403 等 4xx 不重试（立刻转向兜底源）——
+       当日 FRED 整段 403（NASDAQ100 / NIKKEI225）把整轮年度表拖死 */
+  const u = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=" + id + (from ? "&cosd=" + from : "");
+  let last;
+  for (let i = 0; i < 2; i++) {
+    try {
+      const r = await fetch(u, { headers: UA, signal: AbortSignal.timeout(15000) });
+      if (!r.ok) {
+        const err = new Error(id + " HTTP " + r.status);
+        err.noRetry = r.status >= 400 && r.status < 500 && r.status !== 429;
+        throw err;
+      }
+      const t = await r.text();
+      const seen = new Set();
+      const out = [];
+      t.trim().split("\n").slice(1).forEach((l) => {
+        const [d, v] = l.split(",");
+        if (!d || !v || v === "." || seen.has(d)) return;      // FRED 偶有重复行
+        const c = +v;
+        if (!Number.isFinite(c) || c <= 0) return;
+        seen.add(d);
+        out.push({ d, c });
+      });
+      out.sort((a, b) => (a.d < b.d ? -1 : 1));
+      if (!out.length) throw new Error(id + " 无有效行");
+      return out;
+    } catch (e) {
+      last = e;
+      if (e.noRetry || i === 1) break;
+      await new Promise((res) => setTimeout(res, 3000));
+    }
+  }
+  throw last;
 }
 
 /* ⚠ 腾讯美股日线（2026-11-26 加）—— GitHub Actions 的 runner 在海外，
@@ -131,6 +146,42 @@ async function eastmoneySeries(secid, beg) {
     .map((s) => { const a = s.split(","); return { d: a[0], c: +a[1] }; })
     .filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x.d) && Number.isFinite(x.c) && x.c > 0);
   if (!out.length) throw new Error(secid + " 无有效行");
+  return out;
+}
+
+/* Yahoo chart（2026-12-19 加）：日经的第二兜底。
+   实测（2026-12-19）：CI 的 sync-bench 抓 ^NDX 正常（2,514 根到 12-18），本机则 403
+   → 只在 CI 可用，拿来当「FRED、东财都不通」时的最后一条路 ✓
+   ⚠ 只取日线收盘；range=max 给全历史（^N225 从 1960 年代起） */
+async function yahooSeries(sym, from) {
+  let cookie = "", crumb = "";
+  try {
+    const r = await fetch("https://fc.yahoo.com", { headers: UA, signal: AbortSignal.timeout(10000) });
+    cookie = (r.headers.getSetCookie?.() || []).map((s) => s.split(";")[0]).join("; ");
+    if (cookie) {
+      const c = await fetch("https://query1.finance.yahoo.com/v1/test/getcrumb",
+        { headers: { ...UA, Cookie: cookie }, signal: AbortSignal.timeout(10000) });
+      const t = (await c.text()).trim();
+      if (/^[\w./=-]+$/.test(t)) crumb = t;
+    }
+  } catch (e) { /* chart 也可能免凭证可用 */ }
+  const u = "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(sym)
+    + "?range=max&interval=1d" + (crumb ? "&crumb=" + encodeURIComponent(crumb) : "");
+  const r = await fetch(u, { headers: { ...UA, ...(cookie ? { Cookie: cookie } : {}) }, signal: AbortSignal.timeout(20000) });
+  if (!r.ok) throw new Error("Yahoo " + sym + " HTTP " + r.status);
+  const j = await r.json();
+  const res = j && j.chart && j.chart.result && j.chart.result[0];
+  const ts = (res && res.timestamp) || [];
+  const cl = (res && res.indicators && res.indicators.quote && res.indicators.quote[0] && res.indicators.quote[0].close) || [];
+  const seen = new Map();
+  ts.forEach((t, i) => {
+    const d = new Date(t * 1000).toISOString().slice(0, 10);
+    const c = cl[i];
+    if (/^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(c) && c > 0) seen.set(d, c);
+  });
+  let out = [...seen.entries()].map(([d, c]) => ({ d, c })).sort((a, b) => (a.d < b.d ? -1 : 1));
+  if (from) out = out.filter((x) => x.d >= from);
+  if (!out.length) throw new Error("Yahoo " + sym + " 无有效行");
   return out;
 }
 
@@ -300,15 +351,37 @@ if (!needFull) {
 }
 
 /* ── N225（2026-11-28 加，用户「日经加进年度表现」）────────────────────
-   FRED `NIKKEI225` 1985 起（10,300+ 根），两个环境都通，不另设兜底：
-   缺日经时整轮不写盘，避免页面出现「只有两个 tab」的半截状态 ✓ */
-let n225Rows, n225Src;
+   ⚠ 2026-12-19 改：加兜底链 FRED → 东财 100.N225 → Yahoo ^N225。
+   起因：FRED `NIKKEI225` 当日整段 403，原来无兜底直接抛错 → 连能正常取的 NDX/SPX 也被拖得整轮不写。
+   实测（2026-12-19 本机）：东财 100.N225 给 9,739 根（1987-04-21 起，CI 里东财常不通，所以当第一兜底）；
+   Yahoo ^N225 本机 403、CI 通（同日 sync-bench 抓到 ^NDX）→ 当第二兜底。
+   三条都不通才对整轮放弃写盘（避免页面出现「只有两个 tab」的半截状态 ✓） */
+let n225Rows, n225Src, n225Fallback = false;
 try {
   n225Rows = await fredSeries("NIKKEI225", fromDay);
   n225Src = "FRED NIKKEI225";
   say("N225 ← FRED · " + n225Rows.length + " 根 · " + n225Rows[0].d + " ~ " + n225Rows[n225Rows.length - 1].d);
 } catch (e) {
-  throw new Error("N225 取数失败（" + e.message + "）→ 放弃写盘（年度表要三指数齐全）");
+  const errs = [e.message];
+  try {
+    n225Rows = await eastmoneySeries("100.N225", fromDay ? fromDay.replace(/-/g, "") : "19850101");
+    n225Src = "Eastmoney 100.N225";
+    n225Fallback = true;
+    console.warn("  ⚠ FRED N225 失败（" + errs.join("；") + "）→ 改用东财 100.N225 · "
+      + n225Rows.length + " 根 · " + n225Rows[0].d + " ~ " + n225Rows[n225Rows.length - 1].d);
+  } catch (e2) {
+    errs.push("东财 " + e2.message);
+    try {
+      n225Rows = await yahooSeries("^N225", fromDay);
+      n225Src = "Yahoo ^N225";
+      n225Fallback = true;
+      console.warn("  ⚠ FRED 与东财 N225 都失败（" + errs.join("；") + "）→ 改用 Yahoo ^N225 · "
+        + n225Rows.length + " 根 · " + n225Rows[0].d + " ~ " + n225Rows[n225Rows.length - 1].d);
+    } catch (e3) {
+      errs.push("Yahoo " + e3.message);
+      throw new Error("N225 取数失败（" + errs.join("；") + "）→ 放弃写盘（年度表要三指数齐全）");
+    }
+  }
 }
 
 const ndxAll = yearlyStats(ndxRows);
@@ -393,6 +466,18 @@ if (needFull && spxSrc !== "Eastmoney 100.SPX") {
       : "无（无缺口）") + "；既有 " + old.spx.length + " 年沿用原值 ✓");
     if (drift.length) console.warn("  ⚠ 兜底源与既有年份的差异（>0.1pp；**均未改动**，仅提示）：" + drift.join("、"));
   }
+}
+/* ⚠ 2026-12-19：N225 走兜底源（东财/Yahoo）时同理 —— 只补旧文件里没有的年份，既有年份原样沿用，
+   不拿兜底源的重算去悄悄改已验证的历史（FRED 的 NIKKEI225 与东财口径未必逐位一致）✓ */
+if (needFull && n225Fallback && oldHist && Array.isArray(oldHist.n225) && oldHist.n225.length) {
+  const old = oldHist.n225;
+  const have = new Map(old.map((x) => [x.y, x]));
+  const added = n225Hist.filter((r) => !have.has(r.y));
+  n225Hist = old.concat(added).sort((a, b) => a.y - b.y);
+  n225Src = (oldHist.sources && oldHist.sources.n225 ? oldHist.sources.n225 : "FRED NIKKEI225")
+    + " + " + n225Src + "（补 " + (added.length ? added.map((r) => r.y).join(" / ") : "无") + "）";
+  say("N225 兜底源 → 新增 " + (added.length ? added.length + " 年" : "无（无缺口）")
+    + "；既有 " + old.length + " 年沿用原值 ✓");
 }
 const ndxYtd = ndxAll.find((x) => x.y === ytdYear) || null;
 const spxYtd = spxAll.find((x) => x.y === ytdYear) || null;

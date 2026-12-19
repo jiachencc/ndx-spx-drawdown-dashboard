@@ -149,13 +149,12 @@ jobs:
       # positions-data.js，而下面「Commit」那步只 git add data.js，跑了也不会被提交 ✗。
       # continue-on-error：这几块都不影响「行情本身是否可用」，某一步失败（腾讯日K 限流、
       # 东财净值未公布等）不该阻断日更；各脚本都是「校验后才原子写」，失败即保留旧值 ✓。
-      - name: Derived blocks (TREND / RANGE_LOG / DDHIST / DD_HIST / PREM_SCAN / PREM_HIST / YEARLY / OTC nav)
+      - name: Derived blocks (TREND / RANGE_LOG / DDHIST / PREM_SCAN / PREM_HIST)
         continue-on-error: true
-        # ⚠ 2026-11-26 加 yearly（年度表现）—— 这个 step 是**白名单**（--only），
-        #   只把 step 挂进 daily.mjs 的 STEPS 是不够的，必须在这里显式列出，
-        #   否则永远不会在 CI 里跑 ✗
-        #   yearly 平时走增量（只拉上年 12 月＋当年，约 250 行、1 秒），不碰 yearly.js ✓
-        run: node scripts/daily.mjs --only=trend,rng,dd,ddhist,idx,scan,premhist,yearly
+        # ⚠ 2026-12-19：把 yearly 与 ddhist 从本步拆成独立 step（见下）—— FRED 403 时两者失败原因
+        #   混在 daily 大拼盘里，且一个源挂了两块一起不动；拆开后各自重试、各自标 warning ✓
+        #   仍然要走 --only 白名单（daily.mjs 的 STEPS 里有，但这里不列就不会在 CI 跑）
+        run: node scripts/daily.mjs --only=trend,rng,dd,idx,scan,premhist
         # ⚠ 2026-12-03 去掉 otcnav（场外净值自动推导）——
         #   它按「净值 × 份额」重算 OTC.funds 的 value/day，但**不推进 OTC.updated**，
         #   于是每天都触发终审的「OTC.updated 早于最新快照」硬失败 → 整天不提交 ✗
@@ -163,6 +162,30 @@ jobs:
         #   而且它与 SOP 冲突：场外以 **App 读数为地面真值**，自动推导会把「在途 400」
         #   算成 404.85（021000 实测）→ 交叉校验 ⑤ 判死 ✗
         #   → 先停用；将来要恢复，必须同时做两件事：写 OTC.updated、并把在途建模好 ✓
+      # ── 年度表现 / 三指数回撤事件表（2026-12-19 从 Derived blocks 拆出）──────────
+      # 起因：FRED 当日整段 403 → build-yearly 的 N225 抛错、build-dd-hist 的纳指被降级源顶替；
+      #   两块原本混在 daily 大拼盘里，失败原因不分明，且任一源挂了两块一起停更。
+      #   各自独立 step + 重试 1 次（仿 FEES/ALT_BACKTEST/BENCH）+ 明确 warning；
+      #   continue-on-error：两块失败时各自保留旧值（脚本校验后才原子写），不阻断主行情 ✓
+      #   yearly 平时走增量（只拉上年 12 月＋当年，约 250 行），不碰 yearly.js ✓
+      - name: Yearly performance (YEARLY_YTD / yearly.js)
+        continue-on-error: true
+        run: |
+          for i in 1 2; do
+            node scripts/build-yearly.mjs && exit 0
+            echo "::warning::YEARLY 第 $i 次失败，15 秒后重试"
+            sleep 15
+          done
+          exit 1
+      - name: Three-index drawdown history (DD_HIST)
+        continue-on-error: true
+        run: |
+          for i in 1 2; do
+            node scripts/build-dd-hist.mjs && exit 0
+            echo "::warning::DD_HIST 第 $i 次失败，15 秒后重试"
+            sleep 15
+          done
+          exit 1
       # 2026-10-16 删：原第 ⑥ 步「OTC nowcast inputs (NOWCAST)」—— 页面上的「场外当日预估」模块整体下线、
       # 数据侧已无消费者，故 fetch-nowcast.mjs 与 NOWCAST / NOWCAST_LOG 两块一并移除 ✓（连这一步一起拔掉）。
       # 终审（2026-12-02 改两处）：
