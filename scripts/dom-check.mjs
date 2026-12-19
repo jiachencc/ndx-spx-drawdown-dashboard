@@ -1652,24 +1652,37 @@ check("走势卡读数含最新累计收益 " + money(latest.pl - closedGap), in
     }
   }
 
-/* ④w 收益日历（2026-12-19 加，用户：「我想做一个收益日历，能支持按每个ETF看历史收益以及收益率」）——
-   月历每个格子 = 独立复算出来的「当日盈亏」（与页面 periodContrib 同一口径）：
-     · 在持 → 后一期 pl − 前一期 pl；新开仓 → 后一期 pl；清仓 → 卖出 realized ＋ 期初成本 − 期初市值
-   断言：① 区块 / 7 列周标题齐备 ② 组合合计 12 月逐日 ≡ 复算（值 ＋ 收益率）
-        ③ 月汇总 ≡ Σ 格子 / 涨跌天数 / 收益率连乘 ④ 金额 ↔ 收益率 切换
-        ⑤ 场内单只（纳指ETF广发 159941）≡ 复算 ＋ 月份切换 ＋ 清仓日（港美互联网LOF 160644）
-        ⑥ 场外 chip 用全称（广发纳指100ETF联接(QDII)F 021778），不是快照 items 里的简称 ✗ */
+/* ④w 收益日历（2026-12-19 加，用户：「我想做一个收益日历，能支持按每个ETF看历史收益以及收益率」；
+   2026-12-19 二改：用户「筛选的 ETF btn 有点多有点乱，按月还能有其他KPI数据值得显示吗」——
+     ① 筛选从「场内/场外组 + 14 个长 chips」两排按钮收进一个标的下拉 #cal-sel（组合合计 ＋ 场内/场外 optgroup，
+        全称在前、代码在括号里）
+     ② 月 KPI 6 格 → 8 格：＋ 同期基准（附超额）＋ 月内最大回撤（附峰→谷日期）；涨跌附交易日数、胜率附涨跌比
+   —— 每个数都独立复算（与页面同口径、另写一遍）：
+     · 格子在持 → 后一期 pl − 前一期 pl；新开仓 → 后一期 pl；清仓 → 卖出 realized ＋ 期初成本 − 期初市值
+     · 收益率 = 当日盈亏 ÷ 前一日市值；本月收益率 = 日收益率连乘
+     · 月内最大回撤 = 当月日收益率连乘成净值曲线（月初 = 1）的峰 → 谷最大跌幅
+     · 同期基准 = RECENT 日线「上月末最后收盘 → 当月最后收盘（当月未走完＝MTD）」涨跌；超额 = 本月收益率 − 基准涨跌
+   断言：① 区块 / 7 列周标题 / 标的下拉 optgroup / 旧的两排 chips 已移除
+        ② 组合合计 12 月逐日 ≡ 复算（值 ＋ 收益率）
+        ③ 组合合计月汇总 8 格 ≡ 复算（含月内最大回撤；无映射 → 同期基准「—」）
+        ④ 金额 ↔ 收益率 切换
+        ⑤ 下拉选 159941：逐日 ≡ 复算 ＋ 同期基准（纳指）/ 超额 / 月内最大回撤 ≡ 复算 ＋ 月份切换 ＋ 清仓日（160644）
+        ⑥ 历史整月（日经225ETF华安 513880 · 2026-10）：同期基准 = 日经225 当月涨跌 ≡ RECENT 复算 ＋ 超额 / 回撤
+        ⑦ 场外 021778：下拉用全称（不是快照 items 里的简称「广发纳指F」✗）＋ 12-18 值 ＋ 同期基准（纳指）≡ 复算
+        ⑧ 无指数映射（科创半导体ETF华夏 588170）：同期基准「—」+「无对应指数」，不硬凑 */
 {
   const snaps = (() => {
     const m = readFileSync(path.join(root, "positions-data.js"), "utf8").match(/^const SNAPSHOTS = \[[\s\S]*?^\];/m);
     if (!m) return [];
     const c = vm.createContext({}); vm.runInContext(m[0] + "\nthis.o = SNAPSHOTS;", c, { timeout: 500 }); return c.o || [];
   })().filter((s) => s && s.items);
-  const posLog = (() => {
-    const m = readFileSync(path.join(root, "data.js"), "utf8").match(/^const POSITIONS = \{[\s\S]*?^\};/m);
-    if (!m) return [];
-    const c = vm.createContext({}); vm.runInContext(m[0] + "\nthis.o = POSITIONS;", c, { timeout: 500 }); return (c.o && c.o.log) || [];
+  const D = (() => {
+    const c = vm.createContext({});
+    vm.runInContext(readFileSync(path.join(root, "data.js"), "utf8") + "\nthis.P = POSITIONS;this.R = RECENT;", c, { timeout: 9000 });
+    return { P: c.P, R: c.R };
   })();
+  const posLog = (D.P && D.P.log) || [];
+  const R = D.R || {};
   const nz = (x) => (Number.isFinite(+x) ? +x : 0);
   const isSell = (a) => /卖出|减仓|清仓/.test(String(a || ""));
   const contrib = (code, prev, cur) => {
@@ -1684,6 +1697,55 @@ check("走势卡读数含最新累计收益 " + money(latest.pl - closedGap), in
     return { v: 0, kind: "na" };
   };
   const d = win.document;
+  const fmtAmt = (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const fmtRate = (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(2) + "%";
+  const kpiMap = () => {                    // 月汇总 8 格：{ 标签: { v: 主值(.kv), e: 副注(em) } }，按 DOM 顺序
+    const o = {};
+    [...d.querySelectorAll("#cal-sum .cal-k")].forEach((k) => {
+      const kv = k.querySelector(".kv"), em = k.querySelector("em");
+      o[(k.querySelector("i") || {}).textContent || ""] = { v: kv ? kv.textContent : "", e: em ? em.textContent : "" };
+    });
+    return o;
+  };
+  const chainStats = (recs) => {            // 日收益率连乘：本月收益率 ＋ 月内最大回撤（月初净值 = 1，峰→谷）
+    let comp = 1, cu = 1, pk = 1, mdd = 0;
+    recs.forEach((x) => { if (x.r !== null && x.r !== undefined && Number.isFinite(x.r)) comp *= 1 + x.r / 100; });
+    recs.forEach((x) => {
+      if (x.r === null || x.r === undefined || !Number.isFinite(x.r)) return;
+      cu *= 1 + x.r / 100;
+      if (cu > pk) pk = cu;
+      const dd = (cu / pk - 1) * 100;
+      if (dd < mdd) mdd = dd;
+    });
+    return { mRate: (comp - 1) * 100, mdd: mdd };
+  };
+  const benchRet = (bk, ym) => {            // RECENT 日线：上月末最后收盘 → 当月最后收盘（MTD）
+    const pts = ((R[bk] || {}).pts) || [];
+    let prev = null, last = null;
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i];
+      if (!(Number.isFinite(+p.c) && +p.c > 0)) continue;
+      if (p.d < ym + "-01") { prev = p; continue; }
+      if (p.d.slice(0, 7) === ym) last = p;
+      else if (p.d.slice(0, 7) > ym) break;
+    }
+    return (prev && last) ? (last.c / prev.c - 1) * 100 : null;
+  };
+  const heldRecs = (code, ym) => {          // 整月持有（未开未清）的标的：逐日 Δ浮盈 ＋ 收益率（同页面口径）
+    const out = [];
+    for (let i = 1; i < snaps.length; i++) {
+      const prev = snaps[i - 1], cur = snaps[i];
+      if (cur.d.slice(0, 7) !== ym) continue;
+      if (!(prev.items[code] && cur.items[code])) continue;
+      const v = nz(cur.items[code].pl) - nz(prev.items[code].pl);
+      const pv = nz(prev.items[code].val);
+      out.push({ d: cur.d, v: v, r: pv > 0 ? (v / pv) * 100 : null });
+    }
+    return out;
+  };
+  const click = (el) => { if (el) el.dispatchEvent(new win.MouseEvent("click", { bubbles: true })); };
+  const sel = d.getElementById("cal-sel");
+  const setSel = (v) => { if (sel) { sel.value = v; sel.dispatchEvent(new win.Event("change", { bubbles: true })); } };
   const grid = d.getElementById("cal-grid");
   const cells = grid ? [...grid.querySelectorAll(".cal-has")] : [];
   const cellMap = {};
@@ -1694,6 +1756,21 @@ check("走势卡读数含最新累计收益 " + money(latest.pl - closedGap), in
   check("收益日历区块：标题 #sec-cal ＋ 导航「日历」入口 ＋ 7 列周标题（一~日）＋ 12 月格子已渲染",
     !!sec && /收益日历/.test(sec.textContent || "") && !!navA && wds.join("") === "一二三四五六日" && cells.length > 0,
     sec ? ("周标题 " + wds.join("") + " · 格子 " + cells.length + " 个" + (navA ? " · 导航入口在 ✓" : " ✗ 缺导航入口")) : "页面里没有 #sec-cal ✗");
+  /* ①b 筛选控件：一个标的下拉（组合合计 ＋ 场内 / 场外 optgroup）＋ 金额/收益率 chips，旧的两排 chips 已移除 */
+  const optEls = sel ? [...sel.querySelectorAll("option")] : [];
+  const ogEls = sel ? [...sel.querySelectorAll("optgroup")] : [];
+  const optOf = (v) => optEls.find((o) => o.value === v);
+  const groupOf = (o) => (o && o.parentElement && o.parentElement.tagName === "OPTGROUP") ? o.parentElement.label : "";
+  const opt159 = optOf("159941"), optOtc = optOf("021778");
+  check("收益日历 · 筛选精简：一个标的下拉 #cal-sel（组合合计 ＋ 场内 6 只 / 场外 8 只 optgroup）＋ 口径 chips，旧的两排 chips 已移除",
+    !!sel && sel.value === "ALL" && optEls.length === 15 && ogEls.map((g) => g.label).join("/") === "场内/场外" &&
+    ogEls[0].children.length === 6 && ogEls[1].children.length === 8 &&
+    !!opt159 && opt159.textContent === "纳指ETF广发（159941）" && groupOf(opt159) === "场内" &&
+    !!optOtc && optOtc.textContent === "广发纳指100ETF联接(QDII)F（021778）" && groupOf(optOtc) === "场外" &&
+    d.querySelectorAll("#cal-codes, #cal-group, #cal-card .tchip[data-c]").length === 0,
+    sel ? ("options " + optEls.length + " 个 · " + ogEls.map((g) => g.label + " " + g.children.length + " 只").join(" / ") + " · 默认 " + sel.value +
+      " · 159941「" + (opt159 ? opt159.textContent : "—") + "」")
+      : "找不到 #cal-sel ✗");
   /* ② 组合合计：2026-12 逐日复算 */
   const expAll = [];
   for (let i = 1; i < snaps.length; i++) {
@@ -1719,20 +1796,23 @@ check("走势卡读数含最新累计收益 " + money(latest.pl - closedGap), in
   check("收益日历 · 组合合计 2026-12：逐日盈亏与收益率 ≡ 快照逐只贡献独立复算（" + expAll.length + " 个交易日）",
     expAll.length > 0 && cells.length === expAll.length && badAll.length === 0,
     badAll.length ? badAll.slice(0, 4).join("；") : "逐日一致 ✓（" + expAll.map((x) => x.d.slice(5) + " " + x.v.toFixed(2)).join(" · ").slice(0, 90) + "…）");
-  /* ③ 月汇总 ≡ 复算 */
+  /* ③ 月汇总 8 格 ≡ 复算 */
   const sumTxt = ((d.getElementById("cal-sum") || {}).textContent || "").replace(/\s+/g, " ");
   const sumPnl = expAll.reduce((a, x) => a + x.v, 0);
   const ups = expAll.filter((x) => x.v > 0).length, dns = expAll.filter((x) => x.v < 0).length;
-  let comp = 1; expAll.forEach((x) => { if (x.r !== null) comp *= 1 + x.r / 100; });
-  const mRate = (comp - 1) * 100;
-  const fmtAmt = (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const fmtRate = (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(2) + "%";
-  check("收益日历 · 月汇总 ≡ 独立复算（本月盈亏 / 本月收益率连乘 / 上涨下跌天数 / 胜率）",
+  const stAll = chainStats(expAll);
+  const mRate = stAll.mRate;
+  const kAll = kpiMap();
+  check("收益日历 · 月汇总 8 格 ≡ 独立复算（本月盈亏 / 收益率连乘 / 同期基准 / 月内最大回撤 / 涨跌天数 / 胜率 / 最好・最差单日）",
     sumTxt.indexOf(fmtAmt(sumPnl)) >= 0 && sumTxt.indexOf(fmtRate(mRate)) >= 0 &&
-    sumTxt.indexOf(ups + " / " + dns + " 天") >= 0 && sumTxt.indexOf(((ups / (ups + dns)) * 100).toFixed(1) + "%") >= 0,
-    "汇总「" + sumTxt.slice(0, 90) + "」 vs 复算 " + fmtAmt(sumPnl) + " / " + fmtRate(mRate) + " / " + ups + " / " + dns);
+    sumTxt.indexOf(ups + " / " + dns + " 天") >= 0 && sumTxt.indexOf(((ups / (ups + dns)) * 100).toFixed(1) + "%") >= 0 &&
+    Object.keys(kAll).join("/") === "本月盈亏/本月收益率/同期基准/月内最大回撤/上涨 / 下跌/胜率/最好单日/最差单日" &&
+    kAll["本月盈亏"].v === fmtAmt(sumPnl) && kAll["本月收益率"].v === fmtRate(mRate) &&
+    kAll["同期基准"].v === "—" && kAll["同期基准"].e === "无对应指数" &&
+    kAll["月内最大回撤"].v === fmtRate(stAll.mdd) &&
+    kAll["上涨 / 下跌"].e === "共 " + expAll.length + " 个交易日" && kAll["胜率"].e === ups + " / " + (ups + dns),
+    "汇总「" + sumTxt.slice(0, 120) + "」 vs 复算 " + fmtAmt(sumPnl) + " / " + fmtRate(mRate) + " / 回撤 " + fmtRate(stAll.mdd) + " / 涨跌 " + ups + "·" + dns);
   /* ④ 金额 ↔ 收益率 切换 */
-  const click = (el) => { if (el) el.dispatchEvent(new win.MouseEvent("click", { bubbles: true })); };
   click(d.querySelector('#cal-mode [data-m="rate"]'));
   const cellsR = [...d.querySelectorAll("#cal-grid .cal-has")];
   const badR = cellsR.filter((c) => {
@@ -1744,56 +1824,83 @@ check("走势卡读数含最新累计收益 " + money(latest.pl - closedGap), in
     cellsR.length === expAll.length && badR.length === 0,
     badR.length ? badR.slice(0, 3).map((c) => c.getAttribute("data-d") + " " + ((c.querySelector(".cal-v") || {}).textContent || "")).join("；") : "逐格一致 ✓");
   click(d.querySelector('#cal-mode [data-m="amount"]'));
-  /* ⑤ 场内 · 单只（纳指ETF广发 159941）＋ 月份切换 ＋ 清仓日（港美互联网LOF 160644） */
-  click(d.querySelector('#cal-group [data-g="etf"]'));
-  const chips = [...d.querySelectorAll("#cal-codes .tchip")];
-  const chip159 = chips.find((x) => x.getAttribute("data-c") === "159941");
-  click(chip159);
+  /* ⑤ 下拉选「纳指ETF广发（159941）」：12 月逐日 ≡ 复算 ＋ 同期基准（纳指）/ 超额 / 月内最大回撤 ≡ 复算；再切 10 月看清仓日 */
+  setSel("159941");
+  const recE = heldRecs("159941", "2026-12");
   const cellsE = [...d.querySelectorAll("#cal-grid .cal-has")];
   const mapE = {}; cellsE.forEach((c) => { mapE[c.getAttribute("data-d")] = c; });
   const badE = [];
-  for (let i = 1; i < snaps.length; i++) {
-    const prev = snaps[i - 1], cur = snaps[i];
-    if (cur.d.slice(0, 7) !== "2026-12") continue;
-    if (!(prev.items["159941"] && cur.items["159941"])) continue;
-    const want = nz(cur.items["159941"].pl) - nz(prev.items["159941"].pl);
-    const c = mapE[cur.d];
-    if (!c || Math.abs(+c.getAttribute("data-v") - want) > 0.02) badE.push(cur.d + " " + (c ? c.getAttribute("data-v") : "缺格") + " ≠ " + want.toFixed(2));
-  }
-  check("收益日历 · 场内选「纳指ETF广发（159941）」：chip 出现（6 只：在持 4 ＋ 已清仓 2）＋ 12 月逐日 ≡ 快照 Δ浮盈",
-    chips.length === 6 && !!chip159 && /纳指ETF广发/.test((chip159 || {}).textContent || "") && cellsE.length === expAll.length && badE.length === 0,
-    chip159 ? ("chip " + chips.length + " 个 · " + chip159.textContent + (badE.length ? " · 对不上：" + badE.slice(0, 3).join("；") : " · 逐日一致 ✓"))
-      : "找不到 159941 的 chip ✗（现有：" + chips.map((x) => x.textContent).join("、") + "）");
+  recE.forEach((x) => {
+    const c = mapE[x.d];
+    if (!c || Math.abs(+c.getAttribute("data-v") - x.v) > 0.02) badE.push(x.d + " " + (c ? c.getAttribute("data-v") : "缺格") + " ≠ " + x.v.toFixed(2));
+  });
+  const stE = chainStats(recE);
+  const bNdx = benchRet("ndx", "2026-12");
+  const kE = kpiMap();
+  const expBenchE = bNdx == null ? "—" : "纳指 " + fmtRate(bNdx);
+  const expExE = (bNdx == null || !recE.length) ? "" : "超额 " + fmtRate(stE.mRate - bNdx);
+  check("收益日历 · 下拉选「纳指ETF广发（159941）」：12 月逐日 ≡ 快照 Δ浮盈（" + recE.length + " 个交易日）＋ 同期基准 / 超额 / 月内最大回撤 ≡ 复算",
+    !!opt159 && sel.value === "159941" && recE.length > 0 && cellsE.length === recE.length && badE.length === 0 &&
+    kE["本月收益率"].v === fmtRate(stE.mRate) &&
+    kE["同期基准"].v === expBenchE && kE["同期基准"].e === expExE &&
+    kE["月内最大回撤"].v === fmtRate(stE.mdd) &&
+    (kE["月内最大回撤"].e !== "") === (stE.mdd < 0),
+    badE.length ? ("逐日对不上：" + badE.slice(0, 3).join("；"))
+      : ("逐日 " + cellsE.length + " 天一致 ✓ · 基准「" + kE["同期基准"].v + " / " + kE["同期基准"].e + "」vs 复算「" + expBenchE + " / " + expExE +
+        "」· 回撤 " + kE["月内最大回撤"].v + "（" + kE["月内最大回撤"].e + "）vs 复算 " + fmtRate(stE.mdd)));
   const prevB = d.getElementById("cal-prev");
   click(prevB); click(prevB);
   const ymTxt = ((d.getElementById("cal-ym") || {}).textContent || "");
-  const chip160 = [...d.querySelectorAll("#cal-codes .tchip")].find((x) => x.getAttribute("data-c") === "160644");
-  click(chip160);
+  setSel("160644");
   const closeCell = d.querySelector('#cal-grid .cal-has[data-d="2026-10-09"]');
   const p8 = snaps.find((s) => s.d === "2026-10-08"), c9 = snaps.find((s) => s.d === "2026-10-09");
   const sell160 = posLog.filter((e) => isSell(e.act) && e.sym === "港美互联网LOF" && e.d > "2026-10-08" && e.d <= "2026-10-09")[0];
   const wantClose = (sell160 && p8 && c9) ? (sell160.realized + nz(p8.items["160644"].cost)) - nz(p8.items["160644"].val) : NaN;
-  check("收益日历 · 月份切到「" + ymTxt + "」＋ 选「港美互联网LOF（160644）」：清仓日 10-09 有格子、标注清仓、金额 ≡ 回款 − 期初市值",
-    /2026 年 10 月/.test(ymTxt) && !!closeCell && /清仓日/.test(closeCell.getAttribute("title") || "") &&
-    Number.isFinite(wantClose) && Math.abs(+closeCell.getAttribute("data-v") - wantClose) <= 0.02,
-    closeCell ? ("10-09 值 " + closeCell.getAttribute("data-v") + " vs 复算 " + (Number.isFinite(wantClose) ? wantClose.toFixed(2) : "—") + " · " + String(closeCell.getAttribute("title") || "").slice(0, 78))
+  const k160 = kpiMap();
+  check("收益日历 · 月份切到「" + ymTxt + "」＋ 选「港美互联网LOF（160644）」：清仓日 10-09 有格子、标注清仓、金额 ≡ 回款 − 期初市值 ＋ 无指数映射 → 同期基准「—」",
+    /2026 年 10 月/.test(ymTxt) && sel.value === "160644" && !!closeCell && /清仓日/.test(closeCell.getAttribute("title") || "") &&
+    Number.isFinite(wantClose) && Math.abs(+closeCell.getAttribute("data-v") - wantClose) <= 0.02 &&
+    k160["同期基准"].v === "—" && k160["同期基准"].e === "无对应指数",
+    closeCell ? ("10-09 值 " + closeCell.getAttribute("data-v") + " vs 复算 " + (Number.isFinite(wantClose) ? wantClose.toFixed(2) : "—") +
+      " · 基准「" + k160["同期基准"].v + " / " + k160["同期基准"].e + "」· " + String(closeCell.getAttribute("title") || "").slice(0, 72))
       : "没有 10-09 的格子 ✗");
-  /* ⑥ 场外：chip 用全称（不是快照 items 里的简称「广发纳指F」✗）；切回 12 月核对 12-18 值 */
-  click(d.querySelector('#cal-group [data-g="otc"]'));
+  /* ⑥ 历史整月（日经225ETF华安 513880 · 2026-10）：同期基准 = 日经225 当月涨跌（上月末最后收盘 → 10 月最后收盘）＋ 超额 / 回撤 */
+  setSel("513880");
+  const recN = heldRecs("513880", "2026-10");
+  const stN = chainStats(recN);
+  const bNik = benchRet("nikkei", "2026-10");
+  const kN = kpiMap();
+  check("收益日历 · 历史整月「日经225ETF华安（513880）· 2026-10」：同期基准 = 日经225 当月涨跌 ≡ RECENT 复算 ＋ 超额 / 回撤 ≡ 复算",
+    recN.length > 0 && bNik !== null && kN["同期基准"].v === "日经225 " + fmtRate(bNik) &&
+    kN["同期基准"].e === "超额 " + fmtRate(stN.mRate - bNik) && kN["本月收益率"].v === fmtRate(stN.mRate) &&
+    kN["月内最大回撤"].v === fmtRate(stN.mdd),
+    "基准「" + kN["同期基准"].v + " / " + kN["同期基准"].e + "」vs 复算 日经225 " + fmtRate(bNik) + " / 超额 " + fmtRate(stN.mRate - bNik) +
+    " · 本月收益率 " + kN["本月收益率"].v + " · 回撤 " + kN["月内最大回撤"].v + " vs 复算 " + fmtRate(stN.mdd));
+  /* ⑦ 场外 021778：下拉用全称（不是快照 items 里的简称「广发纳指F」✗）；切回 12 月核对 12-18 值 ＋ 同期基准（纳指） */
   click(d.getElementById("cal-next")); click(d.getElementById("cal-next"));
-  const otcChips = [...d.querySelectorAll("#cal-codes .tchip")];
-  const chipOt = otcChips.find((x) => x.getAttribute("data-c") === "021778");
+  setSel("021778");
   const wantFull = "广发纳指100ETF联接(QDII)F（021778）";
   const otcCell = d.querySelector('#cal-grid .cal-has[data-d="2026-12-18"]');
   const pO = snaps.find((s) => s.d === "2026-12-17"), cO = snaps.find((s) => s.d === "2026-12-18");
   const wantO = (pO && cO && pO.items["021778"] && cO.items["021778"]) ? nz(cO.items["021778"].pl) - nz(pO.items["021778"].pl) : NaN;
-  check("收益日历 · 场外（8 只）：chip 用全称「" + wantFull + "」不是简称 ＋ 12-18 盈亏 ≡ 快照 Δ浮盈",
-    otcChips.length === 8 && !!chipOt && chipOt.textContent === wantFull && /2026 年 12 月/.test((d.getElementById("cal-ym") || {}).textContent || "") &&
-    !!otcCell && Number.isFinite(wantO) && Math.abs(+otcCell.getAttribute("data-v") - wantO) <= 0.02 && String(otcCell.getAttribute("title") || "").indexOf(wantFull) >= 0,
-    (chipOt ? ("chip「" + chipOt.textContent + "」· 共 " + otcChips.length + " 只") : "找不到 021778 的 chip ✗")
+  const recO = heldRecs("021778", "2026-12");
+  const stO = chainStats(recO);
+  const kO = kpiMap();
+  check("收益日历 · 场外「" + wantFull + "」：下拉用全称不是简称 ＋ 12-18 盈亏 ≡ 快照 Δ浮盈 ＋ 同期基准（纳指）/ 超额 ≡ 复算",
+    !!optOtc && optOtc.textContent === wantFull && sel.value === "021778" && /2026 年 12 月/.test((d.getElementById("cal-ym") || {}).textContent || "") &&
+    !!otcCell && Number.isFinite(wantO) && Math.abs(+otcCell.getAttribute("data-v") - wantO) <= 0.02 && String(otcCell.getAttribute("title") || "").indexOf(wantFull) >= 0 &&
+    recO.length > 0 && bNdx !== null && kO["同期基准"].v === "纳指 " + fmtRate(bNdx) && kO["同期基准"].e === "超额 " + fmtRate(stO.mRate - bNdx) &&
+    kO["本月收益率"].v === fmtRate(stO.mRate),
+    (optOtc ? ("下拉「" + optOtc.textContent + "」· 同期基准「" + kO["同期基准"].v + " / " + kO["同期基准"].e + "」vs 复算 纳指 " + fmtRate(bNdx) + " / 超额 " + fmtRate(stO.mRate - bNdx)) : "找不到 021778 的 option ✗")
       + (otcCell ? (" · 12-18 值 " + otcCell.getAttribute("data-v") + " vs 复算 " + (Number.isFinite(wantO) ? wantO.toFixed(2) : "—")) : " · 没有 12-18 格子 ✗"));
+  /* ⑧ 无指数映射（科创半导体ETF华夏 588170）：同期基准「—」+「无对应指数」，不硬凑 */
+  setSel("588170");
+  const kK = kpiMap();
+  check("收益日历 · 无指数映射「科创半导体ETF华夏（588170）」：同期基准显示「—」+「无对应指数」，不硬凑",
+    sel.value === "588170" && kK["同期基准"].v === "—" && kK["同期基准"].e === "无对应指数",
+    "同期基准「" + kK["同期基准"].v + " / " + kK["同期基准"].e + "」");
   /* 复位（后面还有断言） */
-  click(d.querySelector('#cal-group [data-g="all"]'));
+  setSel("ALL");
   click(d.querySelector('#cal-mode [data-m="amount"]'));
 }
 

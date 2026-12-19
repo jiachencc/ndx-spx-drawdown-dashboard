@@ -8,8 +8,8 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230a0d13'/%3E%3Cpath d='M10 46 L24 30 L34 38 L54 16' stroke='%232dd4a7' stroke-width='6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M40 16 h14 v14' stroke='%232dd4a7' stroke-width='6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="font.css">
 <!-- 跨页共享令牌（色板 / 字体栈，2026-10-12 从本页 :root 抽出一份）—— 必须先于本页样式表 -->
-<link rel="stylesheet" href="tokens.css?v=20261219b">
-<link rel="stylesheet" href="positions.css?v=20261219b">
+<link rel="stylesheet" href="tokens.css?v=20261219c">
+<link rel="stylesheet" href="positions.css?v=20261219c">
 </head>
 <body>
 <script>
@@ -236,25 +236,21 @@ try {
   <div class="card tight" id="snap-list" style="padding:4px 14px;"></div>
 
   <!-- 收益日历（2026-12-19 加，用户：「我想做一个收益日历，能支持按每个ETF看历史收益以及收益率」）——
-       放在「快照对比」之后（原盈亏归因的位置）。控件：范围 chips（组合合计 / 场内 / 场外 → 具体标的）
-       ＋ 口径 chips（金额 / 收益率）＋ 月份 ‹ › 切换。
+       放在「快照对比」之后（原盈亏归因的位置）。控件：标的下拉（组合合计 ＋ 场内 / 场外两个 optgroup，
+       全称在前、代码在括号里 —— 2026-12-19 二改：用户「筛选的 ETF btn 有点多有点乱」→ 原「场内/场外＋
+       14 个长 chips」两行收进一个下拉）＋ 口径 chips（金额 / 收益率）＋ 月份 ‹ › 切换。
        数据：快照日度（2026-09-08 起，调 periodContrib 与「逐期明细」同一口径）
              ＋ 场内用 HOLD_HIST 补 2026-06-23 ~ 2026-09-07；场外 / 组合合计从 2026-09-08 起。
        口径与实现见 JS 的「收益日历」段注释；读数条 #cal-readout 同时是悬停 / 点选明细。 -->
   <h2 class="sec-title" id="sec-cal"><span aria-hidden="true">📅</span> 收益日历 <span class="cnt" id="cal-cnt"></span></h2>
   <div class="card tight" id="cal-card">
-    <div class="trend-bar">
-      <div class="trend-chips" id="cal-group" role="group" aria-label="收益日历范围">
-        <button class="tchip on" type="button" data-g="all">组合合计</button>
-        <button class="tchip" type="button" data-g="etf">场内</button>
-        <button class="tchip" type="button" data-g="otc">场外</button>
-      </div>
+    <div class="cal-bar">
+      <select class="cal-sel" id="cal-sel" aria-label="选择标的"></select>
       <div class="trend-chips" id="cal-mode" role="group" aria-label="收益日历口径">
         <button class="tchip on" type="button" data-m="amount">金额</button>
         <button class="tchip" type="button" data-m="rate">收益率</button>
       </div>
     </div>
-    <div class="trend-chips cal-codes" id="cal-codes" hidden></div>
     <div class="cal-head">
       <button type="button" class="cal-nav" id="cal-prev" aria-label="上一月">‹</button>
       <b class="cal-ym" id="cal-ym">—</b>
@@ -378,13 +374,13 @@ try {
   另见：<a href="finance/index.html">💰 个人财务看板（收益 ＋ 资产）</a>（账户 × 月 ＋ 9 月末总资产构成，7 个账户含招行理财/蚂蚁，口径与本页不同：那边是月频账户级账单，这边是日频持仓级快照）
 </footer>
 
-<script src="data.js?v=20261219b"></script>
-<script src="positions-data.js?v=20261219b"></script>
+<script src="data.js?v=20261219c"></script>
+<script src="positions-data.js?v=20261219c"></script>
 <!-- 共享口径（2026-10-16 加）：「本期已同步」/ 场外当日合计的有效集合 /「组合已到」的日期，
      三处判据原先在本页、scripts/apply-screenshot.mjs、scripts/dom-check.mjs 各写一份 → 一次更新里漂了 3 处 ✗。
      现在只定义在这一个文件里，本页直接调用、脚本侧用 data-quality.mjs 的 readPosLogic() 读同一份源码 ✓。
      ⚠ 只放判据不放数据；改它的同时要同步 scripts/lint.mjs 的 positions.inline 拼接顺序 ✗。 -->
-<script src="positions-logic.js?v=20261219b"></script>
+<script src="positions-logic.js?v=20261219c"></script>
 <!-- 财务页的数据（2026-10-04 加）：本页「盈亏全程」要读**场外的月度收益**（FIN_PL 里 kind === "fund"
      的 5 个渠道）。直接从源头读、不在 data.js 里再抄一份 —— 同一批数字两处存放必然漂移，
      并让 dom-check 把渲染值与该文件独立复算对一遍。这是纯数据文件（只定义常量），无副作用。 -->
@@ -9285,7 +9281,6 @@ document.addEventListener("click", (e) => {
 });
 
 /* ---- 错误兜底 ---- */
-/* 单卡渲染兜底：把失败限制在该卡容器内，其余卡片照常出图 */
 /* ===== 收益日历（2026-12-19 加，用户：「我想做一个收益日历，能支持按每个ETF看历史收益以及收益率」）=====
    数据与口径：
      · 组合合计 / 场外 / 场内（2026-09-08 起）：SNAPSHOTS 相邻两期 → periodContrib()（★ 与「逐期明细」同一实现）
@@ -9298,10 +9293,16 @@ document.addEventListener("click", (e) => {
        它的「累计」是相对 09-07 基准日的累计变化（不是持仓累计浮盈 ✗）。
    月历：周一开头 7 列；格内主值随「金额 / 收益率」切换；色块底 intensity ∝ 当月 |值| ÷ 当月最大 |值|（8%~26%）；
         文字一律 var(--tx)（浅色主题下彩字压色块到不了 4.5:1 ✗ —— 实测见 check-contrast 的思路）。
-   交互：范围 chips（all/etf/otc）→ 场内 / 场外再选具体标的；月份 ‹ ›；悬停 / 点选格子 → 读数条显示当日明细。 */
-let calGroup = "all";                    // all = 组合合计 / etf = 场内 / otc = 场外
+   月 KPI（8 格）：本月盈亏 / 本月收益率（日收益率连乘）/ 同期基准（纳指・标普500・日经225）
+        / 月内最大回撤（当月日收益率连乘成净值曲线 月初=1 → 峰到谷最大跌幅，附峰谷日期）
+        / 上涨·下跌（附交易日数）/ 胜率（附涨跌比）/ 最好单日 / 最差单日
+        · 同期基准：只有标的有指数映射（HOLD_HIST.idx / OTC.funds.theme ∈ ndx/spx/n225）才算；
+          组合合计、科创半导体ETF华夏（588170）、已清仓的港美/中韩/场外两只无对应指数 → 显示「—」✗ 不硬凑。
+          取 RECENT 日线：上月末最后收盘 → 当月最后收盘（当月未走完＝MTD）；超额 ＝ 本月收益率 − 基准涨跌。
+   交互：一个标的 <select>（组合合计 ＋ 场内 / 场外 optgroup）＋ 金额/收益率 chips ＋ 月份 ‹ ›；
+        悬停 / 点选格子 → 读数条显示当日明细。 */
+let calKey = "ALL";                      // 当前标的："ALL" = 组合合计，其余为代码
 let calMode = "amount";                  // amount = 金额 / rate = 收益率
-let calPick = { etf: null, otc: null };  // 场内 / 场外各自选中的代码（null → 默认第一只）
 let calYm = "";                          // 当前月份 "YYYY-MM"（空 → 取该序列最新月）
 let calSelD = null;                      // 当前点选的日期（读数条锁定）
 let CAL = null;                          // 懒构建的数据缓存
@@ -9341,11 +9342,17 @@ function calBuild() {
   ((typeof OTC !== "undefined" && OTC.funds) || []).forEach((f) => { if (f && f.code && f.name) fullName[f.code] = f.name; });
   ((typeof POSITIONS !== "undefined" && POSITIONS.hold) || []).forEach((x) => { if (x && x.code && x.sym) fullName[x.code] = x.sym; });
   Object.keys(cleared).forEach((c) => { fullName[c] = cleared[c]; });
+  /* 指数映射（给「同期基准」用）：场内取 HOLD_HIST.idx，场外取 OTC.funds.theme；没映射的留空 → 显示「—」 */
+  const HH = ((typeof HOLD_HIST !== "undefined" && HOLD_HIST) || {}).items || [];
+  const idxOf = {};
+  ((typeof OTC !== "undefined" && OTC.funds) || []).forEach((f) => { if (f && f.code && f.theme) idxOf[f.code] = f.theme; });
+  HH.forEach((it) => { if (it && it.code && it.idx) idxOf[it.code] = it.idx; });
   const reg = (code, name) => {
     if (!code || C.meta[code]) return;
     C.meta[code] = {
       name: fullName[code] || cleared[code] || name || code,
       group: (holdOtc.indexOf(code) >= 0 || /^0/.test(code)) ? "otc" : "etf",
+      idx: idxOf[code] || "",
     };
   };
   /* ① 快照日度（2026-09-08 起）：逐只 periodContrib ＋ 同日合计 */
@@ -9369,7 +9376,6 @@ function calBuild() {
   }
   /* ② 场内 2026-09-07 及以前：HOLD_HIST 日频补段（早于快照首个有盈亏的日期 09-08） */
   const snapStartD = snaps.length > 1 ? snaps[1].d : "";
-  const HH = ((typeof HOLD_HIST !== "undefined" && HOLD_HIST) || {}).items || [];
   HH.forEach((it) => {
     if (!it || !it.code) return;
     reg(it.code, it.name);
@@ -9407,10 +9413,30 @@ function calBuild() {
   return C;
 }
 function calSeriesKey(C) {
-  if (calGroup === "all") return "ALL";
-  const list = C.order[calGroup] || [];
-  if (!calPick[calGroup] || list.indexOf(calPick[calGroup]) < 0) calPick[calGroup] = list[0] || "";
-  return calPick[calGroup];
+  return (calKey && C.series[calKey]) ? calKey : "ALL";
+}
+/* 同期基准：标的有指数映射才算（ndx / spx / n225）；组合合计、科创半导体（588170）、已清仓的港美 / 中韩 / 场外两只 → null */
+const CAL_BENCH = { ndx: ["ndx", "纳指"], spx: ["spx", "标普500"], n225: ["nikkei", "日经225"] };
+function calBenchOf(C, key) {
+  if (!key || key === "ALL" || !C.meta[key]) return null;
+  const b = CAL_BENCH[C.meta[key].idx || ""];
+  return b ? { key: b[0], name: b[1] } : null;
+}
+/* 基准指数当月涨跌（RECENT 日线）：上月末最后一个收盘 → 当月最后一个收盘（当月未走完＝MTD） */
+function calBenchRet(benchKey, ym) {
+  const R = (typeof RECENT !== "undefined" && RECENT) || {};
+  const pts = (R[benchKey] && R[benchKey].pts) || [];
+  if (!pts.length) return null;
+  const start = ym + "-01";
+  let prev = null, last = null;
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i];
+    if (!p || !(Number.isFinite(+p.c) && +p.c > 0)) continue;
+    if (p.d < start) { prev = p; continue; }
+    if (p.d.slice(0, 7) === ym) last = p;
+    else if (p.d.slice(0, 7) > ym) break;
+  }
+  return (prev && last) ? ((last.c / prev.c - 1) * 100) : null;
 }
 function calClampYm(ser) {
   const ms = ser.months;
@@ -9444,23 +9470,23 @@ function renderCal() {
   if (!grid) return;
   const key = calSeriesKey(C);
   const ser = C.series[key];
-  const grp = $("cal-group"), modeEl = $("cal-mode"), chips = $("cal-codes");
+  const sel = $("cal-sel"), modeEl = $("cal-mode");
   const cnt = $("cal-cnt");
   if (cnt) cnt.textContent = "（场内 " + C.order.etf.length + " 只 · 场外 " + C.order.otc.length + " 只）";
-  if (grp) Array.prototype.forEach.call(grp.children, (x) => x.classList.toggle("on", x.dataset.g === calGroup));
-  if (modeEl) Array.prototype.forEach.call(modeEl.children, (x) => x.classList.toggle("on", x.dataset.m === calMode));
-  if (chips) {
-    if (calGroup === "all") { chips.hidden = true; chips.innerHTML = ""; }
-    else {
-      chips.hidden = false;
-      chips.innerHTML = C.order[calGroup].map((code) => {
-        const m = C.meta[code];
-        const label = m.name + "（" + code + "）";
-        return '<button type="button" class="tchip' + (code === key ? " on" : "") + '" data-c="' + esc(code) +
-          '" title="' + esc(label) + '">' + esc(label) + "</button>";
-      }).join("");
-    }
+  /* 标的下拉（2026-12-19 二改）：组合合计 ＋ 场内 / 场外两个 optgroup；全称在前、代码在括号里；只建一次 */
+  if (sel && sel.options.length !== 1 + C.order.etf.length + C.order.otc.length) {
+    let oh = '<option value="ALL">组合合计</option>';
+    [["etf", "场内"], ["otc", "场外"]].forEach((g) => {
+      if (!C.order[g[0]].length) return;
+      oh += '<optgroup label="' + g[1] + '">' + C.order[g[0]].map((code) => {
+        const label = C.meta[code].name + "（" + code + "）";
+        return '<option value="' + esc(code) + '">' + esc(label) + "</option>";
+      }).join("") + "</optgroup>";
+    });
+    sel.innerHTML = oh;
   }
+  if (sel) sel.value = key;
+  if (modeEl) Array.prototype.forEach.call(modeEl.children, (x) => x.classList.toggle("on", x.dataset.m === calMode));
   const ymEl = $("cal-ym"), sumEl = $("cal-sum"), roEl = $("cal-readout");
   if (!ser || !ser.items.length) {
     grid.innerHTML = ""; if (ymEl) ymEl.textContent = "—"; if (sumEl) sumEl.innerHTML = ""; return;
@@ -9499,7 +9525,8 @@ function renderCal() {
       esc(main) + "</b></button>";
   }
   grid.innerHTML = h;
-  /* 月汇总：本月盈亏 / 本月收益率（日收益率连乘）/ 涨跌天数 / 胜率 / 最好・最差单日 */
+  /* 月 KPI（8 格）：本月盈亏 / 本月收益率（日收益率连乘）/ 同期基准（附超额）/ 月内最大回撤
+       / 上涨·下跌（附交易日数）/ 胜率 / 最好单日 / 最差单日 */
   if (sumEl) {
     if (!recs.length) sumEl.innerHTML = '<div class="cal-nok">本月无数据</div>';
     else {
@@ -9508,17 +9535,38 @@ function renderCal() {
       recs.forEach((r) => { if (r.rate != null && Number.isFinite(r.rate)) { comp *= 1 + r.rate / 100; hasRate = true; } });
       const mRate = hasRate ? (comp - 1) * 100 : null;
       const ups = recs.filter((r) => r.pnl > 0).length, dns = recs.filter((r) => r.pnl < 0).length;
+      /* 月内最大回撤：当月有收益率的交易日按日收益率连乘成净值曲线（月初 = 1），峰 → 谷最大跌幅 */
+      let curve = 1, peak = 1, mdd = 0, pkD = "", trD = "";
+      recs.forEach((r) => {
+        if (r.rate == null || !Number.isFinite(r.rate)) return;
+        curve *= 1 + r.rate / 100;
+        if (curve > peak) { peak = curve; pkD = r.d; }
+        const dd = (curve / peak - 1) * 100;
+        if (dd < mdd) { mdd = dd; trD = r.d; }
+      });
+      /* 同期基准：只有有指数映射的标的才算（无映射 / 无映射数据 → 「—」不硬凑）；超额 = 本月收益率 − 基准涨跌（MTD） */
+      const bench = calBenchOf(C, key);
+      const bRet = bench ? calBenchRet(bench.key, calYm) : null;
+      let benchV = "—", benchCls = "", benchEm = bench ? "" : "无对应指数";
+      if (bench && bRet != null) {
+        benchV = bench.name + " " + calRateShort(bRet);
+        benchCls = bRet > 0 ? "up" : bRet < 0 ? "down" : "";
+        benchEm = mRate == null ? "" : "超额 " + calRateShort(mRate - bRet);
+      }
       let best = null, worst = null;
       recs.forEach((r) => { if (!best || metric(r) > metric(best)) best = r; if (!worst || metric(r) < metric(worst)) worst = r; });
-      const k = (label, val, cls2, extra) => '<div class="cal-k"><i>' + label + "</i><b" + (cls2 ? ' class="' + cls2 + '"' : "") + ">" + val +
+      const k = (label, val, cls2, extra) => '<div class="cal-k"><i>' + label + '</i><b' + (cls2 ? ' class="' + cls2 + '"' : "") + '><span class="kv">' + val + "</span>" +
         (extra ? "<em>" + extra + "</em>" : "") + "</b></div>";
       const bestV = best ? (calMode === "rate" ? calRateShort(best.rate) : calAmtFull(best.pnl)) : "—";
       const worstV = worst ? (calMode === "rate" ? calRateShort(worst.rate) : calAmtFull(worst.pnl)) : "—";
+      const den = ups + dns;
       sumEl.innerHTML =
         k("本月盈亏", esc(calAmtFull(sumPnl)), sumPnl > 0 ? "up" : sumPnl < 0 ? "down" : "") +
         k("本月收益率", mRate == null ? "—" : esc(calRateShort(mRate)), mRate == null ? "" : mRate > 0 ? "up" : mRate < 0 ? "down" : "") +
-        k("上涨 / 下跌", ups + " / " + dns + " 天", "") +
-        k("胜率", (ups + dns) ? ((ups / (ups + dns)) * 100).toFixed(1) + "%" : "—", "") +
+        k("同期基准", esc(benchV), benchCls, esc(benchEm)) +
+        k("月内最大回撤", esc(calRateShort(mdd)), mdd < 0 ? "down" : "", mdd < 0 ? (pkD ? pkD.slice(5) : "月初") + "→" + trD.slice(5) : "") +
+        k("上涨 / 下跌", ups + " / " + dns + " 天", "", "共 " + recs.length + " 个交易日") +
+        k("胜率", den ? ((ups / den) * 100).toFixed(1) + "%" : "—", "", den ? ups + " / " + den : "") +
         k("最好单日", esc(bestV), "up", best ? best.d.slice(5) : "") +
         k("最差单日", esc(worstV), "down", worst ? worst.d.slice(5) : "");
     }
@@ -9537,18 +9585,14 @@ function calMove(dir) {
   renderCal();
 }
 (function bindCal() {
-  const grp = $("cal-group"), modeEl = $("cal-mode"), chips = $("cal-codes"), grid = $("cal-grid");
-  const onChip = (el, attr, fn) => {
-    if (!el) return;
-    el.addEventListener("click", (e) => {
-      const b = (e.target && e.target.closest) ? e.target.closest(".tchip") : null;
-      if (!b || !b.dataset[attr]) return;
-      fn(b.dataset[attr]);
-    });
-  };
-  onChip(grp, "g", (g) => { calGroup = g; calSelD = null; renderCal(); });
-  onChip(modeEl, "m", (m) => { calMode = m; renderCal(); });
-  onChip(chips, "c", (c) => { calPick[calGroup] = c; calSelD = null; renderCal(); });
+  const sel = $("cal-sel"), modeEl = $("cal-mode"), grid = $("cal-grid");
+  if (sel) sel.addEventListener("change", () => { calKey = sel.value || "ALL"; calSelD = null; renderCal(); });
+  if (modeEl) modeEl.addEventListener("click", (e) => {
+    const b = (e.target && e.target.closest) ? e.target.closest(".tchip") : null;
+    if (!b || !b.dataset.m) return;
+    calMode = b.dataset.m;
+    renderCal();
+  });
   const prevB = $("cal-prev"), nextB = $("cal-next");
   if (prevB) prevB.addEventListener("click", () => calMove(-1));
   if (nextB) nextB.addEventListener("click", () => calMove(1));
