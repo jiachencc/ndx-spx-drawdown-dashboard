@@ -1652,6 +1652,151 @@ check("走势卡读数含最新累计收益 " + money(latest.pl - closedGap), in
     }
   }
 
+/* ④w 收益日历（2026-12-19 加，用户：「我想做一个收益日历，能支持按每个ETF看历史收益以及收益率」）——
+   月历每个格子 = 独立复算出来的「当日盈亏」（与页面 periodContrib 同一口径）：
+     · 在持 → 后一期 pl − 前一期 pl；新开仓 → 后一期 pl；清仓 → 卖出 realized ＋ 期初成本 − 期初市值
+   断言：① 区块 / 7 列周标题齐备 ② 组合合计 12 月逐日 ≡ 复算（值 ＋ 收益率）
+        ③ 月汇总 ≡ Σ 格子 / 涨跌天数 / 收益率连乘 ④ 金额 ↔ 收益率 切换
+        ⑤ 场内单只（纳指ETF广发 159941）≡ 复算 ＋ 月份切换 ＋ 清仓日（港美互联网LOF 160644）
+        ⑥ 场外 chip 用全称（广发纳指100ETF联接(QDII)F 021778），不是快照 items 里的简称 ✗ */
+{
+  const snaps = (() => {
+    const m = readFileSync(path.join(root, "positions-data.js"), "utf8").match(/^const SNAPSHOTS = \[[\s\S]*?^\];/m);
+    if (!m) return [];
+    const c = vm.createContext({}); vm.runInContext(m[0] + "\nthis.o = SNAPSHOTS;", c, { timeout: 500 }); return c.o || [];
+  })().filter((s) => s && s.items);
+  const posLog = (() => {
+    const m = readFileSync(path.join(root, "data.js"), "utf8").match(/^const POSITIONS = \{[\s\S]*?^\};/m);
+    if (!m) return [];
+    const c = vm.createContext({}); vm.runInContext(m[0] + "\nthis.o = POSITIONS;", c, { timeout: 500 }); return (c.o && c.o.log) || [];
+  })();
+  const nz = (x) => (Number.isFinite(+x) ? +x : 0);
+  const isSell = (a) => /卖出|减仓|清仓/.test(String(a || ""));
+  const contrib = (code, prev, cur) => {
+    const a = prev.items[code] || null, b = cur.items[code] || null;
+    if (a && b) return { v: nz(b.pl) - nz(a.pl), kind: "hold" };
+    if (!a && b) return { v: nz(b.pl), kind: "open" };
+    if (a && !b) {
+      const sell = posLog.filter((e) => isSell(e.act) && e.sym === (a.name || "") && e.d > prev.d && e.d <= cur.d)[0];
+      if (sell && Number.isFinite(sell.realized)) return { v: (sell.realized + nz(a.cost)) - nz(a.val), kind: "close" };
+      return { v: 0, kind: "na" };
+    }
+    return { v: 0, kind: "na" };
+  };
+  const d = win.document;
+  const grid = d.getElementById("cal-grid");
+  const cells = grid ? [...grid.querySelectorAll(".cal-has")] : [];
+  const cellMap = {};
+  cells.forEach((c) => { cellMap[c.getAttribute("data-d")] = c; });
+  const wds = grid ? [...grid.querySelectorAll(".cal-wd")].map((x) => x.textContent) : [];
+  const sec = d.getElementById("sec-cal");
+  const navA = d.querySelector('.sec-nav a[href="#sec-cal"]');
+  check("收益日历区块：标题 #sec-cal ＋ 导航「日历」入口 ＋ 7 列周标题（一~日）＋ 12 月格子已渲染",
+    !!sec && /收益日历/.test(sec.textContent || "") && !!navA && wds.join("") === "一二三四五六日" && cells.length > 0,
+    sec ? ("周标题 " + wds.join("") + " · 格子 " + cells.length + " 个" + (navA ? " · 导航入口在 ✓" : " ✗ 缺导航入口")) : "页面里没有 #sec-cal ✗");
+  /* ② 组合合计：2026-12 逐日复算 */
+  const expAll = [];
+  for (let i = 1; i < snaps.length; i++) {
+    const prev = snaps[i - 1], cur = snaps[i];
+    if (cur.d.slice(0, 7) !== "2026-12") continue;
+    let sum = 0, pv = 0;
+    [...new Set(Object.keys(prev.items).concat(Object.keys(cur.items)))].forEach((code) => {
+      const pc = contrib(code, prev, cur);
+      if (pc.kind === "na") return;
+      sum += pc.v;
+      pv += prev.items[code] ? nz(prev.items[code].val) : Math.max(0, nz(cur.items[code].val) - nz(cur.items[code].pl));
+    });
+    expAll.push({ d: cur.d, v: sum, r: pv > 0 ? (sum / pv) * 100 : null });
+  }
+  const badAll = [];
+  expAll.forEach((x) => {
+    const c = cellMap[x.d];
+    if (!c) { badAll.push(x.d + " 缺格子"); return; }
+    const v = +c.getAttribute("data-v"), r = c.getAttribute("data-r") === "" ? null : +c.getAttribute("data-r");
+    if (!Number.isFinite(v) || Math.abs(v - x.v) > 0.02) badAll.push(x.d + " 值 " + v + " ≠ " + x.v.toFixed(2));
+    if (x.r !== null && (!Number.isFinite(r) || Math.abs(r - x.r) > 0.005)) badAll.push(x.d + " 收益率 " + r + " ≠ " + x.r.toFixed(4));
+  });
+  check("收益日历 · 组合合计 2026-12：逐日盈亏与收益率 ≡ 快照逐只贡献独立复算（" + expAll.length + " 个交易日）",
+    expAll.length > 0 && cells.length === expAll.length && badAll.length === 0,
+    badAll.length ? badAll.slice(0, 4).join("；") : "逐日一致 ✓（" + expAll.map((x) => x.d.slice(5) + " " + x.v.toFixed(2)).join(" · ").slice(0, 90) + "…）");
+  /* ③ 月汇总 ≡ 复算 */
+  const sumTxt = ((d.getElementById("cal-sum") || {}).textContent || "").replace(/\s+/g, " ");
+  const sumPnl = expAll.reduce((a, x) => a + x.v, 0);
+  const ups = expAll.filter((x) => x.v > 0).length, dns = expAll.filter((x) => x.v < 0).length;
+  let comp = 1; expAll.forEach((x) => { if (x.r !== null) comp *= 1 + x.r / 100; });
+  const mRate = (comp - 1) * 100;
+  const fmtAmt = (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const fmtRate = (v) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(2) + "%";
+  check("收益日历 · 月汇总 ≡ 独立复算（本月盈亏 / 本月收益率连乘 / 上涨下跌天数 / 胜率）",
+    sumTxt.indexOf(fmtAmt(sumPnl)) >= 0 && sumTxt.indexOf(fmtRate(mRate)) >= 0 &&
+    sumTxt.indexOf(ups + " / " + dns + " 天") >= 0 && sumTxt.indexOf(((ups / (ups + dns)) * 100).toFixed(1) + "%") >= 0,
+    "汇总「" + sumTxt.slice(0, 90) + "」 vs 复算 " + fmtAmt(sumPnl) + " / " + fmtRate(mRate) + " / " + ups + " / " + dns);
+  /* ④ 金额 ↔ 收益率 切换 */
+  const click = (el) => { if (el) el.dispatchEvent(new win.MouseEvent("click", { bubbles: true })); };
+  click(d.querySelector('#cal-mode [data-m="rate"]'));
+  const cellsR = [...d.querySelectorAll("#cal-grid .cal-has")];
+  const badR = cellsR.filter((c) => {
+    const r = c.getAttribute("data-r");
+    const want = r === "" ? "—" : fmtRate(+r);
+    return ((c.querySelector(".cal-v") || {}).textContent || "") !== want;
+  });
+  check("收益日历 · 切「收益率」：格子主值 ≡ 当日收益率（例：" + ((cellsR[0] || {}).textContent || "").trim() + "）",
+    cellsR.length === expAll.length && badR.length === 0,
+    badR.length ? badR.slice(0, 3).map((c) => c.getAttribute("data-d") + " " + ((c.querySelector(".cal-v") || {}).textContent || "")).join("；") : "逐格一致 ✓");
+  click(d.querySelector('#cal-mode [data-m="amount"]'));
+  /* ⑤ 场内 · 单只（纳指ETF广发 159941）＋ 月份切换 ＋ 清仓日（港美互联网LOF 160644） */
+  click(d.querySelector('#cal-group [data-g="etf"]'));
+  const chips = [...d.querySelectorAll("#cal-codes .tchip")];
+  const chip159 = chips.find((x) => x.getAttribute("data-c") === "159941");
+  click(chip159);
+  const cellsE = [...d.querySelectorAll("#cal-grid .cal-has")];
+  const mapE = {}; cellsE.forEach((c) => { mapE[c.getAttribute("data-d")] = c; });
+  const badE = [];
+  for (let i = 1; i < snaps.length; i++) {
+    const prev = snaps[i - 1], cur = snaps[i];
+    if (cur.d.slice(0, 7) !== "2026-12") continue;
+    if (!(prev.items["159941"] && cur.items["159941"])) continue;
+    const want = nz(cur.items["159941"].pl) - nz(prev.items["159941"].pl);
+    const c = mapE[cur.d];
+    if (!c || Math.abs(+c.getAttribute("data-v") - want) > 0.02) badE.push(cur.d + " " + (c ? c.getAttribute("data-v") : "缺格") + " ≠ " + want.toFixed(2));
+  }
+  check("收益日历 · 场内选「纳指ETF广发（159941）」：chip 出现（6 只：在持 4 ＋ 已清仓 2）＋ 12 月逐日 ≡ 快照 Δ浮盈",
+    chips.length === 6 && !!chip159 && /纳指ETF广发/.test((chip159 || {}).textContent || "") && cellsE.length === expAll.length && badE.length === 0,
+    chip159 ? ("chip " + chips.length + " 个 · " + chip159.textContent + (badE.length ? " · 对不上：" + badE.slice(0, 3).join("；") : " · 逐日一致 ✓"))
+      : "找不到 159941 的 chip ✗（现有：" + chips.map((x) => x.textContent).join("、") + "）");
+  const prevB = d.getElementById("cal-prev");
+  click(prevB); click(prevB);
+  const ymTxt = ((d.getElementById("cal-ym") || {}).textContent || "");
+  const chip160 = [...d.querySelectorAll("#cal-codes .tchip")].find((x) => x.getAttribute("data-c") === "160644");
+  click(chip160);
+  const closeCell = d.querySelector('#cal-grid .cal-has[data-d="2026-10-09"]');
+  const p8 = snaps.find((s) => s.d === "2026-10-08"), c9 = snaps.find((s) => s.d === "2026-10-09");
+  const sell160 = posLog.filter((e) => isSell(e.act) && e.sym === "港美互联网LOF" && e.d > "2026-10-08" && e.d <= "2026-10-09")[0];
+  const wantClose = (sell160 && p8 && c9) ? (sell160.realized + nz(p8.items["160644"].cost)) - nz(p8.items["160644"].val) : NaN;
+  check("收益日历 · 月份切到「" + ymTxt + "」＋ 选「港美互联网LOF（160644）」：清仓日 10-09 有格子、标注清仓、金额 ≡ 回款 − 期初市值",
+    /2026 年 10 月/.test(ymTxt) && !!closeCell && /清仓日/.test(closeCell.getAttribute("title") || "") &&
+    Number.isFinite(wantClose) && Math.abs(+closeCell.getAttribute("data-v") - wantClose) <= 0.02,
+    closeCell ? ("10-09 值 " + closeCell.getAttribute("data-v") + " vs 复算 " + (Number.isFinite(wantClose) ? wantClose.toFixed(2) : "—") + " · " + String(closeCell.getAttribute("title") || "").slice(0, 78))
+      : "没有 10-09 的格子 ✗");
+  /* ⑥ 场外：chip 用全称（不是快照 items 里的简称「广发纳指F」✗）；切回 12 月核对 12-18 值 */
+  click(d.querySelector('#cal-group [data-g="otc"]'));
+  click(d.getElementById("cal-next")); click(d.getElementById("cal-next"));
+  const otcChips = [...d.querySelectorAll("#cal-codes .tchip")];
+  const chipOt = otcChips.find((x) => x.getAttribute("data-c") === "021778");
+  const wantFull = "广发纳指100ETF联接(QDII)F（021778）";
+  const otcCell = d.querySelector('#cal-grid .cal-has[data-d="2026-12-18"]');
+  const pO = snaps.find((s) => s.d === "2026-12-17"), cO = snaps.find((s) => s.d === "2026-12-18");
+  const wantO = (pO && cO && pO.items["021778"] && cO.items["021778"]) ? nz(cO.items["021778"].pl) - nz(pO.items["021778"].pl) : NaN;
+  check("收益日历 · 场外（8 只）：chip 用全称「" + wantFull + "」不是简称 ＋ 12-18 盈亏 ≡ 快照 Δ浮盈",
+    otcChips.length === 8 && !!chipOt && chipOt.textContent === wantFull && /2026 年 12 月/.test((d.getElementById("cal-ym") || {}).textContent || "") &&
+    !!otcCell && Number.isFinite(wantO) && Math.abs(+otcCell.getAttribute("data-v") - wantO) <= 0.02 && String(otcCell.getAttribute("title") || "").indexOf(wantFull) >= 0,
+    (chipOt ? ("chip「" + chipOt.textContent + "」· 共 " + otcChips.length + " 只") : "找不到 021778 的 chip ✗")
+      + (otcCell ? (" · 12-18 值 " + otcCell.getAttribute("data-v") + " vs 复算 " + (Number.isFinite(wantO) ? wantO.toFixed(2) : "—")) : " · 没有 12-18 格子 ✗"));
+  /* 复位（后面还有断言） */
+  click(d.querySelector('#cal-group [data-g="all"]'));
+  click(d.querySelector('#cal-mode [data-m="amount"]'));
+}
+
 /* ⑤ 全页 SVG 不得出现非法坐标（NaN 会被浏览器按 0 渲染 → 横跨全屏的错位填充） */
 const bad = [];
 win.document.querySelectorAll("svg *").forEach((el) => {

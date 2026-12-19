@@ -8,8 +8,8 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230a0d13'/%3E%3Cpath d='M10 46 L24 30 L34 38 L54 16' stroke='%232dd4a7' stroke-width='6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M40 16 h14 v14' stroke='%232dd4a7' stroke-width='6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="font.css">
 <!-- 跨页共享令牌（色板 / 字体栈，2026-10-12 从本页 :root 抽出一份）—— 必须先于本页样式表 -->
-<link rel="stylesheet" href="tokens.css?v=20261219a">
-<link rel="stylesheet" href="positions.css?v=20261219a">
+<link rel="stylesheet" href="tokens.css?v=20261219b">
+<link rel="stylesheet" href="positions.css?v=20261219b">
 </head>
 <body>
 <script>
@@ -151,6 +151,7 @@ try {
     <a class="sec-nav-link" href="#sec-principal">本金</a>
     <a class="sec-nav-link" href="#sec-trend">走势</a>
     <a class="sec-nav-link" href="#sec-snap">快照</a>
+    <a class="sec-nav-link" href="#sec-cal">日历</a>
     <a class="sec-nav-link" href="#sec-acct">账户</a>
     <a class="sec-nav-link" href="#sec-otc-acct">场外账户</a>
     <a class="sec-nav-link" href="#sec-pos">持仓</a>
@@ -195,7 +196,8 @@ try {
        ⑤ 归档：清仓历史（发生在首份快照之前、不计入本金与收益，放最后以免打断主线）
        ⚠ 本次改动只有两处：把「操作体检」从 ① 里挪到 ③ 的持仓之后（它夹在「盈亏总览」与「本金与收益」
          之间，把「现状」拆散了）；把「替换回测 / 费率体检」两节并成「工具」一节。
-       其余相对顺序未动 —— 那是 2026-09-24 定的（清仓历史归拢到末尾）。 -->
+       其余相对顺序未动 —— 那是 2026-09-24 定的（清仓历史归拢到末尾）。
+       ⚠ 2026-12-19 增：快照对比之后加「收益日历」（#sec-cal，原盈亏归因的位置；归因模块已按用户要求整体删除）✓ -->
   <!-- 各标的累计盈亏（2026-10-18 加）：资产走势看账户总量，这张看**每只自己的浮盈曲线** ——
        解决「App 只给当日/累计，看不到过程」，清仓标的也保留（末端标注「若持有至今」）。
        数据 = data.js 的 HOLD_HIST（scripts/fetch-hold-history.mjs 写）。 -->
@@ -232,6 +234,36 @@ try {
 
   <h2 class="sec-title" id="sec-snap"><span aria-hidden="true">🗂</span> 快照对比 <span class="cnt" id="snap-cnt"></span></h2>
   <div class="card tight" id="snap-list" style="padding:4px 14px;"></div>
+
+  <!-- 收益日历（2026-12-19 加，用户：「我想做一个收益日历，能支持按每个ETF看历史收益以及收益率」）——
+       放在「快照对比」之后（原盈亏归因的位置）。控件：范围 chips（组合合计 / 场内 / 场外 → 具体标的）
+       ＋ 口径 chips（金额 / 收益率）＋ 月份 ‹ › 切换。
+       数据：快照日度（2026-09-08 起，调 periodContrib 与「逐期明细」同一口径）
+             ＋ 场内用 HOLD_HIST 补 2026-06-23 ~ 2026-09-07；场外 / 组合合计从 2026-09-08 起。
+       口径与实现见 JS 的「收益日历」段注释；读数条 #cal-readout 同时是悬停 / 点选明细。 -->
+  <h2 class="sec-title" id="sec-cal"><span aria-hidden="true">📅</span> 收益日历 <span class="cnt" id="cal-cnt"></span></h2>
+  <div class="card tight" id="cal-card">
+    <div class="trend-bar">
+      <div class="trend-chips" id="cal-group" role="group" aria-label="收益日历范围">
+        <button class="tchip on" type="button" data-g="all">组合合计</button>
+        <button class="tchip" type="button" data-g="etf">场内</button>
+        <button class="tchip" type="button" data-g="otc">场外</button>
+      </div>
+      <div class="trend-chips" id="cal-mode" role="group" aria-label="收益日历口径">
+        <button class="tchip on" type="button" data-m="amount">金额</button>
+        <button class="tchip" type="button" data-m="rate">收益率</button>
+      </div>
+    </div>
+    <div class="trend-chips cal-codes" id="cal-codes" hidden></div>
+    <div class="cal-head">
+      <button type="button" class="cal-nav" id="cal-prev" aria-label="上一月">‹</button>
+      <b class="cal-ym" id="cal-ym">—</b>
+      <button type="button" class="cal-nav" id="cal-next" aria-label="下一月">›</button>
+    </div>
+    <div class="cal-grid" id="cal-grid"></div>
+    <div class="cal-sum" id="cal-sum"></div>
+    <div class="cal-readout" id="cal-readout" role="status" aria-live="polite"></div>
+  </div>
 
   <!-- ⚠ 2026-11-24 折叠（用户：「场内账户统计 场外账户统计 都默认折叠」）——
        这两块是**月度/年度复盘**用的，不需要每天看；而「本金与收益」「持仓与操作记录」才是日常入口 ✓
@@ -346,13 +378,13 @@ try {
   另见：<a href="finance/index.html">💰 个人财务看板（收益 ＋ 资产）</a>（账户 × 月 ＋ 9 月末总资产构成，7 个账户含招行理财/蚂蚁，口径与本页不同：那边是月频账户级账单，这边是日频持仓级快照）
 </footer>
 
-<script src="data.js?v=20261219a"></script>
-<script src="positions-data.js?v=20261219a"></script>
+<script src="data.js?v=20261219b"></script>
+<script src="positions-data.js?v=20261219b"></script>
 <!-- 共享口径（2026-10-16 加）：「本期已同步」/ 场外当日合计的有效集合 /「组合已到」的日期，
      三处判据原先在本页、scripts/apply-screenshot.mjs、scripts/dom-check.mjs 各写一份 → 一次更新里漂了 3 处 ✗。
      现在只定义在这一个文件里，本页直接调用、脚本侧用 data-quality.mjs 的 readPosLogic() 读同一份源码 ✓。
      ⚠ 只放判据不放数据；改它的同时要同步 scripts/lint.mjs 的 positions.inline 拼接顺序 ✗。 -->
-<script src="positions-logic.js?v=20261219a"></script>
+<script src="positions-logic.js?v=20261219b"></script>
 <!-- 财务页的数据（2026-10-04 加）：本页「盈亏全程」要读**场外的月度收益**（FIN_PL 里 kind === "fund"
      的 5 个渠道）。直接从源头读、不在 data.js 里再抄一份 —— 同一批数字两处存放必然漂移，
      并让 dom-check 把渲染值与该文件独立复算对一遍。这是纯数据文件（只定义常量），无副作用。 -->
@@ -1481,6 +1513,7 @@ function bindOtcCard() {
 }
 
 safeCard("snap-list", "快照对比", renderSnapLog);
+  safeCard("cal-card", "收益日历", renderCal);   // 2026-12-19 加（快照对比之后）
   bindOtcCard();                           // 场外账户统计：点柱 / 点渠道行 → 卡内下钻（2026-10-10）
   safeCard("acct-card", "场内账户统计", renderAcctStats);
   safeCard("otc-acct-card", "场外账户统计", renderOtcAcctStats);   // 2026-10-10 加
@@ -9253,6 +9286,292 @@ document.addEventListener("click", (e) => {
 
 /* ---- 错误兜底 ---- */
 /* 单卡渲染兜底：把失败限制在该卡容器内，其余卡片照常出图 */
+/* ===== 收益日历（2026-12-19 加，用户：「我想做一个收益日历，能支持按每个ETF看历史收益以及收益率」）=====
+   数据与口径：
+     · 组合合计 / 场外 / 场内（2026-09-08 起）：SNAPSHOTS 相邻两期 → periodContrib()（★ 与「逐期明细」同一实现）
+         在持＝Δ浮盈；新开仓＝当期浮盈；清仓＝回款 − 期初市值（含已实现）
+     · 场内 2026-09-07 及以前：HOLD_HIST.pts（日频，2026-06-23 起）→ 相邻两日 Δ浮盈
+         （那段只有买入没有卖出，Δ浮盈＝市价盈亏；首个有数据日为建仓），2026-09-08 起切回快照口径；
+         早期快照（08-28 ~ 09-04）没有 items → 那几期无逐只数据，不画。
+     · 收益率 ＝ 当日盈亏 ÷ 前一日市值（新开仓日分母取当日成本；前值为 0 → null 显示「—」）
+     · 组合合计的收益率 ＝ 合计当日盈亏 ÷ 前一日全部持仓市值（不含现金），同样 2026-09-08 起；
+       它的「累计」是相对 09-07 基准日的累计变化（不是持仓累计浮盈 ✗）。
+   月历：周一开头 7 列；格内主值随「金额 / 收益率」切换；色块底 intensity ∝ 当月 |值| ÷ 当月最大 |值|（8%~26%）；
+        文字一律 var(--tx)（浅色主题下彩字压色块到不了 4.5:1 ✗ —— 实测见 check-contrast 的思路）。
+   交互：范围 chips（all/etf/otc）→ 场内 / 场外再选具体标的；月份 ‹ ›；悬停 / 点选格子 → 读数条显示当日明细。 */
+let calGroup = "all";                    // all = 组合合计 / etf = 场内 / otc = 场外
+let calMode = "amount";                  // amount = 金额 / rate = 收益率
+let calPick = { etf: null, otc: null };  // 场内 / 场外各自选中的代码（null → 默认第一只）
+let calYm = "";                          // 当前月份 "YYYY-MM"（空 → 取该序列最新月）
+let calSelD = null;                      // 当前点选的日期（读数条锁定）
+let CAL = null;                          // 懒构建的数据缓存
+function calNum2(v) { return Math.abs(+v || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function calAmtFull(v) { return (v > 0 ? "+" : v < 0 ? "−" : "") + calNum2(v); }
+function calAmtShort(v) {                // 格子主值（窄屏 ≤43px：6 个等宽字符以内）
+  const a = Math.abs(v);
+  if (a >= 10000) return (v > 0 ? "+" : v < 0 ? "−" : "") + (a / 10000).toFixed(2) + "万";
+  if (a >= 100) return (v > 0 ? "+" : v < 0 ? "−" : "") + Math.round(a).toLocaleString("en-US");
+  if (a === 0) return "0";
+  return (v > 0 ? "+" : v < 0 ? "−" : "") + a.toFixed(2);
+}
+function calRateShort(r) {
+  if (r === null || r === undefined || !Number.isFinite(r)) return "—";
+  return (r > 0 ? "+" : r < 0 ? "−" : "") + Math.abs(r).toFixed(2) + "%";
+}
+/* 一天一条记录：{d, pnl, prevVal, val, pl, kind, rate, cum} */
+function calAdd(C, key, d, pnl, prevVal, val, pl, kind) {
+  let s = C.series[key];
+  if (!s) s = C.series[key] = { items: [], byD: {}, months: [] };
+  if (s.byD[d]) return;                  // 同一天只记一次（HOLD_HIST 补段与快照不重叠）
+  const rate = prevVal > 0 ? (pnl / prevVal) * 100 : null;
+  const rec = { d: d, pnl: pnl, prevVal: prevVal, val: val, pl: pl, kind: kind, rate: rate, cum: 0 };
+  s.items.push(rec); s.byD[d] = rec;
+}
+function calBuild() {
+  if (CAL) return CAL;
+  const C = { meta: {}, order: { etf: [], otc: [] }, series: {} };
+  const snaps = ((typeof SNAPSHOTS !== "undefined" && SNAPSHOTS) || []).filter((s) => s && s.items);
+  const holdEtf = ((typeof POSITIONS !== "undefined" && POSITIONS.hold) || []).map((x) => x.code);
+  const holdOtc = ((typeof OTC !== "undefined" && OTC.funds) || []).map((f) => f.code);
+  const cleared = {};
+  ((typeof OTC_CLEARED !== "undefined" && Array.isArray(OTC_CLEARED)) ? OTC_CLEARED : [])
+    .forEach((x) => { if (x && x.code && x.name) cleared[x.code] = x.name; });
+  /* 全称优先：快照 items 里场外是简称（"广发纳指F"）✗ → 取 OTC.funds / POSITIONS.hold / OTC_CLEARED 的完整中文名 ✓ */
+  const fullName = {};
+  ((typeof OTC !== "undefined" && OTC.funds) || []).forEach((f) => { if (f && f.code && f.name) fullName[f.code] = f.name; });
+  ((typeof POSITIONS !== "undefined" && POSITIONS.hold) || []).forEach((x) => { if (x && x.code && x.sym) fullName[x.code] = x.sym; });
+  Object.keys(cleared).forEach((c) => { fullName[c] = cleared[c]; });
+  const reg = (code, name) => {
+    if (!code || C.meta[code]) return;
+    C.meta[code] = {
+      name: fullName[code] || cleared[code] || name || code,
+      group: (holdOtc.indexOf(code) >= 0 || /^0/.test(code)) ? "otc" : "etf",
+    };
+  };
+  /* ① 快照日度（2026-09-08 起）：逐只 periodContrib ＋ 同日合计 */
+  for (let i = 1; i < snaps.length; i++) {
+    const prev = snaps[i - 1], cur = snaps[i];
+    const a = prev.items || {}, b = cur.items || {};
+    const codes = Array.from(new Set(Object.keys(a).concat(Object.keys(b))));
+    let pnlSum = 0, prevSum = 0, valSum = 0, plSum = 0;
+    codes.forEach((code) => {
+      const pc = periodContrib(code, prev, cur);
+      if (pc.kind === "na") return;
+      const ia = a[code] || null, ib = b[code] || null;
+      reg(code, (ib && ib.name) || (ia && ia.name) || code);
+      const prevVal = ia ? (+ia.val || 0) : Math.max(0, (+ib.val || 0) - (+ib.pl || 0));
+      const curVal = ib ? (+ib.val || 0) : 0;
+      const curPl = ib ? (+ib.pl || 0) : 0;   // 清仓后该只浮盈归 0（已实现已在 pc.v 里）
+      calAdd(C, code, cur.d, pc.v, prevVal, curVal, curPl, pc.kind);
+      pnlSum += pc.v; prevSum += prevVal; valSum += curVal; plSum += curPl;
+    });
+    if (pnlSum || prevSum || valSum) calAdd(C, "ALL", cur.d, pnlSum, prevSum, valSum, plSum, "all");
+  }
+  /* ② 场内 2026-09-07 及以前：HOLD_HIST 日频补段（早于快照首个有盈亏的日期 09-08） */
+  const snapStartD = snaps.length > 1 ? snaps[1].d : "";
+  const HH = ((typeof HOLD_HIST !== "undefined" && HOLD_HIST) || {}).items || [];
+  HH.forEach((it) => {
+    if (!it || !it.code) return;
+    reg(it.code, it.name);
+    let prev = null;
+    (it.pts || []).forEach((p) => {
+      const d = String(p[0] || "");
+      if (!d || (snapStartD && d >= snapStartD)) return;
+      const pl = +p[1] || 0, basis = +p[4] || 0;
+      const prevVal = prev ? ((+prev[4] || 0) + (+prev[1] || 0)) : basis;
+      calAdd(C, it.code, d, prev ? (pl - prev[1]) : pl, prevVal, basis + pl, pl, prev ? "hold" : "open");
+      prev = p;
+    });
+  });
+  /* 排序 / 月份 / 累计 */
+  Object.keys(C.series).forEach((k) => {
+    const s = C.series[k];
+    s.items.sort((x, y) => (x.d < y.d ? -1 : x.d > y.d ? 1 : 0));
+    const ms = {};
+    let cum = 0;
+    s.items.forEach((r) => { cum += r.pnl; r.cum = cum; ms[r.d.slice(0, 7)] = 1; });
+    s.months = Object.keys(ms).sort();
+    s.first = s.items.length ? s.items[0].d : "";
+    s.last = s.items.length ? s.items[s.items.length - 1].d : "";
+  });
+  Object.keys(C.meta).forEach((code) => C.order[C.meta[code].group].push(code));
+  ["etf", "otc"].forEach((g) => {
+    const hold = g === "etf" ? holdEtf : holdOtc;
+    C.order[g].sort((x, y) => {
+      const ix = hold.indexOf(x), iy = hold.indexOf(y);
+      if (ix >= 0 || iy >= 0) return (ix < 0 ? 999 : ix) - (iy < 0 ? 999 : iy);   // 在持在前、已清仓在后
+      return x < y ? -1 : x > y ? 1 : 0;
+    });
+  });
+  CAL = C;
+  return C;
+}
+function calSeriesKey(C) {
+  if (calGroup === "all") return "ALL";
+  const list = C.order[calGroup] || [];
+  if (!calPick[calGroup] || list.indexOf(calPick[calGroup]) < 0) calPick[calGroup] = list[0] || "";
+  return calPick[calGroup];
+}
+function calClampYm(ser) {
+  const ms = ser.months;
+  if (!ms.length) return;
+  if (!calYm) { calYm = ms[ms.length - 1]; return; }
+  if (ms.indexOf(calYm) >= 0) return;
+  if (calYm < ms[0]) calYm = ms[0];
+  else if (calYm > ms[ms.length - 1]) calYm = ms[ms.length - 1];
+  else calYm = ms.find((m) => m >= calYm) || ms[ms.length - 1];
+}
+function calReadoutText(C, key, d) {
+  const ser = C.series[key];
+  const nm = key === "ALL" ? "组合合计" : C.meta[key].name + "（" + key + "）";
+  const r = d && ser ? ser.byD[d] : null;
+  if (!r) {
+    if (!ser || !ser.items.length) return "暂无收益数据";
+    return nm + "：" + ser.first + " ~ " + ser.last + "，共 " + ser.items.length + " 个交易日 · 收益率＝当日盈亏 ÷ 前一日市值";
+  }
+  const wd = "日一二三四五六"[new Date(+r.d.slice(0, 4), +r.d.slice(5, 7) - 1, +r.d.slice(8, 10)).getDay()];
+  let s = r.d + " 周" + wd + " · " + nm + " · 当日盈亏 " + calAmtFull(r.pnl) + " 元 · 收益率 " +
+    (r.rate == null ? "—" : calRateShort(r.rate));
+  if (r.val > 0) s += " · 期末市值 " + calNum2(r.val) + " 元";
+  s += " · 累计 " + calAmtFull(r.cum) + " 元";
+  if (r.kind === "open") s += "（建仓日）";
+  else if (r.kind === "close") s += "（清仓日：回款 − 期初市值）";
+  return s;
+}
+function renderCal() {
+  const C = calBuild();
+  const grid = $("cal-grid");
+  if (!grid) return;
+  const key = calSeriesKey(C);
+  const ser = C.series[key];
+  const grp = $("cal-group"), modeEl = $("cal-mode"), chips = $("cal-codes");
+  const cnt = $("cal-cnt");
+  if (cnt) cnt.textContent = "（场内 " + C.order.etf.length + " 只 · 场外 " + C.order.otc.length + " 只）";
+  if (grp) Array.prototype.forEach.call(grp.children, (x) => x.classList.toggle("on", x.dataset.g === calGroup));
+  if (modeEl) Array.prototype.forEach.call(modeEl.children, (x) => x.classList.toggle("on", x.dataset.m === calMode));
+  if (chips) {
+    if (calGroup === "all") { chips.hidden = true; chips.innerHTML = ""; }
+    else {
+      chips.hidden = false;
+      chips.innerHTML = C.order[calGroup].map((code) => {
+        const m = C.meta[code];
+        const label = m.name + "（" + code + "）";
+        return '<button type="button" class="tchip' + (code === key ? " on" : "") + '" data-c="' + esc(code) +
+          '" title="' + esc(label) + '">' + esc(label) + "</button>";
+      }).join("");
+    }
+  }
+  const ymEl = $("cal-ym"), sumEl = $("cal-sum"), roEl = $("cal-readout");
+  if (!ser || !ser.items.length) {
+    grid.innerHTML = ""; if (ymEl) ymEl.textContent = "—"; if (sumEl) sumEl.innerHTML = ""; return;
+  }
+  calClampYm(ser);
+  const mi = ser.months.indexOf(calYm);
+  const prevB = $("cal-prev"), nextB = $("cal-next");
+  if (prevB) prevB.disabled = mi <= 0;
+  if (nextB) nextB.disabled = mi < 0 || mi >= ser.months.length - 1;
+  const y = +calYm.slice(0, 4), mo = +calYm.slice(5, 7);
+  if (ymEl) ymEl.textContent = y + " 年 " + mo + " 月";
+  if (calSelD && !ser.byD[calSelD]) calSelD = null;
+  const recs = ser.items.filter((r) => r.d.slice(0, 7) === calYm);
+  const metric = (r) => (calMode === "rate" ? (r.rate == null ? 0 : r.rate) : r.pnl);
+  const maxAbs = recs.reduce((m, r) => Math.max(m, Math.abs(metric(r))), 0) || 1;
+  const dim = new Date(y, mo, 0).getDate();
+  const off = (new Date(y, mo - 1, 1).getDay() + 6) % 7;   // 周一开头
+  let h = ["一", "二", "三", "四", "五", "六", "日"].map((w) => '<div class="cal-wd">' + w + "</div>").join("");
+  for (let i = 0; i < off; i++) h += '<div class="cal-cell cal-empty" aria-hidden="true"></div>';
+  for (let day = 1; day <= dim; day++) {
+    const ds = calYm + "-" + String(day).padStart(2, "0");
+    const r = ser.byD[ds];
+    if (!r) {
+      const dow = new Date(y, mo - 1, day).getDay();
+      h += '<div class="cal-cell cal-off' + (dow === 0 || dow === 6 ? " cal-wk" : "") + '"><span class="cal-d">' + day + "</span></div>";
+      continue;
+    }
+    const val = metric(r), abs = Math.abs(val);
+    const pct = abs > 0 ? Math.round(8 + 18 * (abs / maxAbs)) : 0;
+    const bg = abs > 0 ? ' style="background:color-mix(in srgb, var(' + (val > 0 ? "--up" : "--down") + ") " + pct + '%, transparent)"' : "";
+    const main = calMode === "rate" ? calRateShort(r.rate) : calAmtShort(r.pnl);
+    const txt = calReadoutText(C, key, ds);
+    h += '<button type="button" class="cal-cell cal-has' + (calSelD === ds ? " cal-sel" : "") + '" data-d="' + ds + '"' +
+      ' data-v="' + r.pnl.toFixed(2) + '" data-r="' + (r.rate == null ? "" : r.rate.toFixed(4)) + '"' + bg +
+      ' aria-label="' + esc(txt) + '" title="' + esc(txt) + '"><span class="cal-d">' + day + '</span><b class="cal-v">' +
+      esc(main) + "</b></button>";
+  }
+  grid.innerHTML = h;
+  /* 月汇总：本月盈亏 / 本月收益率（日收益率连乘）/ 涨跌天数 / 胜率 / 最好・最差单日 */
+  if (sumEl) {
+    if (!recs.length) sumEl.innerHTML = '<div class="cal-nok">本月无数据</div>';
+    else {
+      const sumPnl = recs.reduce((a, r) => a + r.pnl, 0);
+      let comp = 1, hasRate = false;
+      recs.forEach((r) => { if (r.rate != null && Number.isFinite(r.rate)) { comp *= 1 + r.rate / 100; hasRate = true; } });
+      const mRate = hasRate ? (comp - 1) * 100 : null;
+      const ups = recs.filter((r) => r.pnl > 0).length, dns = recs.filter((r) => r.pnl < 0).length;
+      let best = null, worst = null;
+      recs.forEach((r) => { if (!best || metric(r) > metric(best)) best = r; if (!worst || metric(r) < metric(worst)) worst = r; });
+      const k = (label, val, cls2, extra) => '<div class="cal-k"><i>' + label + "</i><b" + (cls2 ? ' class="' + cls2 + '"' : "") + ">" + val +
+        (extra ? "<em>" + extra + "</em>" : "") + "</b></div>";
+      const bestV = best ? (calMode === "rate" ? calRateShort(best.rate) : calAmtFull(best.pnl)) : "—";
+      const worstV = worst ? (calMode === "rate" ? calRateShort(worst.rate) : calAmtFull(worst.pnl)) : "—";
+      sumEl.innerHTML =
+        k("本月盈亏", esc(calAmtFull(sumPnl)), sumPnl > 0 ? "up" : sumPnl < 0 ? "down" : "") +
+        k("本月收益率", mRate == null ? "—" : esc(calRateShort(mRate)), mRate == null ? "" : mRate > 0 ? "up" : mRate < 0 ? "down" : "") +
+        k("上涨 / 下跌", ups + " / " + dns + " 天", "") +
+        k("胜率", (ups + dns) ? ((ups / (ups + dns)) * 100).toFixed(1) + "%" : "—", "") +
+        k("最好单日", esc(bestV), "up", best ? best.d.slice(5) : "") +
+        k("最差单日", esc(worstV), "down", worst ? worst.d.slice(5) : "");
+    }
+  }
+  if (roEl) roEl.textContent = calReadoutText(C, key, calSelD);
+}
+function calMove(dir) {
+  const C = calBuild();
+  const ser = C.series[calSeriesKey(C)];
+  if (!ser || !ser.items.length) return;
+  calClampYm(ser);
+  const j = ser.months.indexOf(calYm) + dir;
+  if (j < 0 || j >= ser.months.length) return;
+  calYm = ser.months[j];
+  calSelD = null;
+  renderCal();
+}
+(function bindCal() {
+  const grp = $("cal-group"), modeEl = $("cal-mode"), chips = $("cal-codes"), grid = $("cal-grid");
+  const onChip = (el, attr, fn) => {
+    if (!el) return;
+    el.addEventListener("click", (e) => {
+      const b = (e.target && e.target.closest) ? e.target.closest(".tchip") : null;
+      if (!b || !b.dataset[attr]) return;
+      fn(b.dataset[attr]);
+    });
+  };
+  onChip(grp, "g", (g) => { calGroup = g; calSelD = null; renderCal(); });
+  onChip(modeEl, "m", (m) => { calMode = m; renderCal(); });
+  onChip(chips, "c", (c) => { calPick[calGroup] = c; calSelD = null; renderCal(); });
+  const prevB = $("cal-prev"), nextB = $("cal-next");
+  if (prevB) prevB.addEventListener("click", () => calMove(-1));
+  if (nextB) nextB.addEventListener("click", () => calMove(1));
+  if (grid) {
+    const cellOf = (t) => ((t && t.closest) ? t.closest(".cal-has") : null);
+    const show = (d) => {
+      const C = calBuild();
+      const ro = $("cal-readout");
+      if (ro) ro.textContent = calReadoutText(C, calSeriesKey(C), d);
+    };
+    grid.addEventListener("click", (e) => {
+      const b = cellOf(e.target);
+      if (!b) { calSelD = null; Array.prototype.forEach.call(grid.querySelectorAll(".cal-sel"), (x) => x.classList.remove("cal-sel")); show(calSelD); return; }
+      const d = b.getAttribute("data-d");
+      calSelD = calSelD === d ? null : d;
+      Array.prototype.forEach.call(grid.querySelectorAll(".cal-has"), (x) => x.classList.toggle("cal-sel", x.getAttribute("data-d") === calSelD));
+      show(calSelD);
+    });
+    grid.addEventListener("pointerover", (e) => { const b = cellOf(e.target); if (b) show(b.getAttribute("data-d")); });
+    grid.addEventListener("pointerleave", () => show(calSelD));
+    grid.addEventListener("focusin", (e) => { const b = cellOf(e.target); if (b) show(b.getAttribute("data-d")); });
+  }
+})();
 function safeCard(id, label, fn) {
   try { fn(); }
   catch (e) {

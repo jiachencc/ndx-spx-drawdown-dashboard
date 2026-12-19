@@ -2314,6 +2314,47 @@
        div.alt-grp-head > b       例："纳指100" / "标普500"   ← 分组标题
      套 mono 会让名称里的数字比汉字更"等宽跳出来" ✗，与语义不符 —— 保留 sans ✓ */
 
+/* ===== 收益日历（2026-12-19 加，放在「快照对比」之后）=====
+   · 月历 7 列（周一起）；格子主值随 金额 / 收益率 切换，色块底由 JS 按当月幅值占比写 color-mix（8%~26%）
+   · 格内文字一律 var(--tx)：浅色主题 --up/--down 彩字压在色块上到不了 4.5:1 ✗（底色只负责表达方向与强弱）
+   · 6 个汇总格 3 列 × 2 行；≤430px 格子最小高 44px、主值 9.5px（380px 宽实测 7 列不溢出 ✓） */
+#cal-card { padding: 10px 10px 8px; }
+#cal-card .trend-bar { margin: 0 0 6px; }
+.cal-codes { margin: 0 0 6px; }
+.cal-codes[hidden] { display: none; }
+.cal-head { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 2px 0 8px; }
+.cal-nav { width: 28px; height: 28px; flex: none; border-radius: 999px; border: 1px solid var(--line); background: none; color: var(--tx2); font: 700 14px/1 var(--mono); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.cal-nav:hover:not(:disabled) { color: var(--blue); border-color: var(--accent-line); background: var(--accent-bg); }
+.cal-nav:disabled { opacity: .3; cursor: not-allowed; }
+.cal-nav:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.cal-ym { min-width: 104px; margin: 0 2px; text-align: center; font-family: var(--mono); font-size: var(--fs-sm); font-weight: 700; letter-spacing: .02em; color: var(--tx); font-feature-settings: "tnum"; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.cal-wd { text-align: center; font-family: var(--mono); font-size: var(--fs-xxs); color: var(--tx3); padding-bottom: 2px; }
+.cal-cell { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 46px; min-width: 0; padding: 3px 1px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--tx2); font: inherit; text-align: center; box-sizing: border-box; }
+.cal-cell.cal-has { border-color: var(--line-soft); cursor: pointer; }
+.cal-cell.cal-has:hover { border-color: var(--line); }
+.cal-cell.cal-has:focus-visible { outline: 2px solid var(--blue); outline-offset: -1px; }
+.cal-cell.cal-sel { outline: 2px solid var(--blue); outline-offset: -1px; }
+.cal-d { font-family: var(--mono); font-size: 9px; line-height: 1; color: var(--tx3); }
+.cal-cell.cal-has .cal-d { color: var(--tx2); }
+.cal-cell.cal-off .cal-d, .cal-cell.cal-wk .cal-d { opacity: .55; }
+.cal-v { max-width: 100%; font-family: var(--mono); font-size: 10px; font-weight: 700; line-height: 1.15; white-space: nowrap; color: var(--tx); font-feature-settings: "tnum"; }
+.cal-sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+.cal-k { min-width: 0; padding: 6px 8px; border: 1px solid var(--line-soft); border-radius: 8px; background: var(--card2); }
+.cal-k i { display: block; margin-bottom: 2px; font-style: normal; font-size: var(--fs-xxs); color: var(--tx3); white-space: nowrap; }
+.cal-k b { display: flex; align-items: baseline; gap: 5px; flex-wrap: wrap; font-family: var(--mono); font-size: var(--fs-sm); font-weight: 700; font-feature-settings: "tnum"; color: var(--tx); overflow-wrap: anywhere; }
+.cal-k b em { font-style: normal; font-weight: 400; font-size: var(--fs-xxs); color: var(--tx3); }
+.cal-k b.up { color: var(--up); }
+.cal-k b.down { color: var(--down); }
+.cal-nok { grid-column: 1 / -1; font-size: var(--fs-xs); color: var(--tx3); text-align: center; padding: 6px 0; }
+.cal-readout { margin-top: 8px; padding: 6px 9px; min-height: 2.6em; border: 1px solid var(--line-soft); border-radius: 8px; background: var(--card2); font-family: var(--mono); font-size: var(--fs-xs); line-height: 1.65; color: var(--tx2); font-feature-settings: "tnum"; overflow-wrap: anywhere; }
+@media (max-width: 430px) {
+  .cal-cell { min-height: 44px; }
+  .cal-v { font-size: 9.5px; letter-spacing: -.02em; }
+  .cal-sum { gap: 5px; }
+  .cal-k { padding: 5px 6px; }
+}
+
 /* ===== 各标的累计盈亏（2026-10-18 加） =====
    .trend-readout 是 flex-column，里面直接放多个 <b> 会被拆成多行（每只一行，占掉 1/3 屏）✗
    → 这里改成块级 + 行内流，让「日期 + 各只」排在同一段里自然换行。 */
