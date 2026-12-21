@@ -2332,9 +2332,10 @@
 /* ===== 收益日历（2026-12-19 加，放在「快照对比」之后）=====
    · 控件一行：标的下拉（组合合计 ＋ 场内 / 场外 optgroup，全称在前、代码在括号里）＋ 金额 / 收益率 chips
      （2026-12-19 二改：原「场内/场外组 + 14 个长 chips」两排按钮收进一个下拉 × 用户「筛选的 ETF btn 有点多有点乱」）
-   · 月历 7 列（周一起）；格子主值随 金额 / 收益率 切换，色块底由 JS 按当月幅值占比写 color-mix（8%~26%）
+   · 月历 5 列（周一~周五）；格子主值随 金额 / 收益率 切换，色块底由 JS 按当月幅值占比写 color-mix（8%~26%）
+     （2026-12-21：用户「周六周日可以去掉？或者怎么优化UI，因为会一直空着」→ 去掉恒空的周末两列，5 列更宽好读）
    · 格内文字一律 var(--tx)：浅色主题 --up/--down 彩字压在色块上到不了 4.5:1 ✗（底色只负责表达方向与强弱）
-   · 月 KPI 8 格：宽屏 4 列 × 2 行，≤767px 2 列 × 4 行；≤430px 格子最小高 44px、主值 9.5px（380px 宽实测 7 列不溢出 ✓） */
+   · 月 KPI 8 格：宽屏 4 列 × 2 行，≤767px 2 列 × 4 行；≤430px 格子最小高 44px、主值 9.5px（380px 宽实测 5 列不溢出 ✓） */
 #cal-card { padding: 10px 10px 8px; }
 .cal-bar { display: flex; align-items: center; gap: 6px 8px; flex-wrap: wrap; margin: 0 0 6px; }
 .cal-bar .trend-chips { margin: 0; flex: none; align-items: center; }
@@ -2385,7 +2386,7 @@
 .cal-nav:disabled { opacity: .3; cursor: not-allowed; }
 .cal-nav:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .cal-ym { min-width: 104px; margin: 0 2px; text-align: center; font-family: var(--mono); font-size: var(--fs-sm); font-weight: 700; letter-spacing: .02em; color: var(--tx); font-feature-settings: "tnum"; }
-.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.cal-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
 .cal-wd { text-align: center; font-family: var(--mono); font-size: var(--fs-xxs); color: var(--tx3); padding-bottom: 2px; }
 .cal-cell { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 46px; min-width: 0; padding: 3px 1px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--tx2); font: inherit; text-align: center; box-sizing: border-box; }
 .cal-cell.cal-has { border-color: var(--line-soft); cursor: pointer; }
@@ -2394,7 +2395,7 @@
 .cal-cell.cal-sel { outline: 2px solid var(--blue); outline-offset: -1px; }
 .cal-d { font-family: var(--mono); font-size: 9px; line-height: 1; color: var(--tx3); }
 .cal-cell.cal-has .cal-d { color: var(--tx2); }
-.cal-cell.cal-off .cal-d, .cal-cell.cal-wk .cal-d { opacity: .55; }
+.cal-cell.cal-off .cal-d { opacity: .55; }
 .cal-v { max-width: 100%; font-family: var(--mono); font-size: 10px; font-weight: 700; line-height: 1.15; white-space: nowrap; color: var(--tx); font-feature-settings: "tnum"; }
 .cal-sum { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
 .cal-k { min-width: 0; padding: 6px 8px; border: 1px solid var(--line-soft); border-radius: 8px; background: var(--card2); }

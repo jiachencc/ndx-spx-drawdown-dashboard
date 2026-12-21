@@ -1663,7 +1663,7 @@ check("走势卡读数含最新累计收益 " + money(latest.pl - closedGap), in
      · 收益率 = 当日盈亏 ÷ 前一日市值；本月收益率 = 日收益率连乘
      · 月内最大回撤 = 当月日收益率连乘成净值曲线（月初 = 1）的峰 → 谷最大跌幅
      · 同期基准 = RECENT 日线「上月末最后收盘 → 当月最后收盘（当月未走完＝MTD）」涨跌；超额 = 本月收益率 − 基准涨跌
-   断言：① 区块 / 7 列周标题 / 自绘下拉（按钮 ＋ listbox 分组、开合、旧的两排 chips 与原生 select 已移除）
+   断言：① 区块 / 5 列周标题（一~五，2026-12-21 去掉周末列）/ 自绘下拉（按钮 ＋ listbox 分组、开合、旧的两排 chips 与原生 select 已移除）
         ② 组合合计 12 月逐日 ≡ 复算（值 ＋ 收益率）
         ③ 组合合计月汇总 8 格 ≡ 复算（含月内最大回撤；无映射 → 同期基准「—」）
         ④ 金额 ↔ 收益率 切换
@@ -1761,8 +1761,8 @@ check("走势卡读数含最新累计收益 " + money(latest.pl - closedGap), in
   const wds = grid ? [...grid.querySelectorAll(".cal-wd")].map((x) => x.textContent) : [];
   const sec = d.getElementById("sec-cal");
   const navA = d.querySelector('.sec-nav a[href="#sec-cal"]');
-  check("收益日历区块：标题 #sec-cal ＋ 导航「日历」入口 ＋ 7 列周标题（一~日）＋ 12 月格子已渲染",
-    !!sec && /收益日历/.test(sec.textContent || "") && !!navA && wds.join("") === "一二三四五六日" && cells.length > 0,
+  check("收益日历区块：标题 #sec-cal ＋ 导航「日历」入口 ＋ 5 列周标题（一~五，周末列已去掉）＋ 12 月格子已渲染",
+    !!sec && /收益日历/.test(sec.textContent || "") && !!navA && wds.join("") === "一二三四五" && cells.length > 0,
     sec ? ("周标题 " + wds.join("") + " · 格子 " + cells.length + " 个" + (navA ? " · 导航入口在 ✓" : " ✗ 缺导航入口")) : "页面里没有 #sec-cal ✗");
   /* ①b 筛选控件：自绘下拉（button #cal-sel ＋ 浮层 #cal-list[role=listbox]：组合合计 ＋ 场内 / 场外分组）
         ＋ 金额/收益率 chips；旧的两排 chips 与原生 select 都已移除；点触发器开 / 合，选中态走 aria-selected */
@@ -1796,6 +1796,28 @@ check("走势卡读数含最新累计收益 " + money(latest.pl - closedGap), in
     sel ? ("触发器 <" + sel.tagName.toLowerCase() + ">「" + (selTx ? selTx.textContent : "—") + "」· 选项 " + optEls.length + " 个 · 分组「" +
       ghTxt.join("」「") + "」· 159941「" + optLabel(opt159) + "」· 12 月置灰「" + offV + "」· 小标 " + (offTagOk ? "✓" : "✗") + " · 开合 " + (popOpen && popClosed ? "✓" : "✗"))
       : "找不到 #cal-sel ✗");
+  /* ①c 只画交易日列（2026-12-21，用户：「周六周日可以去掉？或者怎么优化UI，因为会一直空着」）：
+       周末恒无数据 → 月历改 5 列（一~五）、周末格不再渲染（.cal-wk 已删）；1 号落在周末时不留空位（2026-08-01 是周六 → 3 号 Mon 落第 1 列） */
+  const calGridRule = (readFileSync(path.join(root, "positions.css"), "utf8").match(/\.cal-grid\s*\{[^}]*\}/) || [""])[0];
+  const calColsOk = /grid-template-columns:\s*repeat\(5,/.test(calGridRule);
+  const decCells = [...grid.querySelectorAll(".cal-cell:not(.cal-empty)")];
+  const wkLeft = grid.querySelectorAll(".cal-wk").length;
+  const isWkend = (ds) => { const t = new Date(+ds.slice(0, 4), +ds.slice(5, 7) - 1, +ds.slice(8, 10)).getDay(); return t === 0 || t === 6; };
+  const decWkend = [...grid.querySelectorAll(".cal-has")].filter((c) => isWkend(c.getAttribute("data-d"))).length;
+  setSel("159941");
+  for (let i = 0; i < 4; i++) click(d.getElementById("cal-prev"));     // 12 → 11 → 10 → 09 → 08
+  const augYm = ((d.getElementById("cal-ym") || {}).textContent || "");
+  const augCells = [...grid.querySelectorAll(".cal-cell")];
+  const augFirst = augCells[0] ? ((augCells[0].querySelector(".cal-d") || {}).textContent || "") : "";
+  const augEmpty = grid.querySelectorAll(".cal-empty").length;
+  const augNamed = augCells.filter((c) => ((c.querySelector(".cal-d") || {}).textContent || "") !== "").length;
+  check("收益日历 · 只画交易日列：CSS 5 列（一~五）· 12 月 23 个工作日格子、周末日不画（.cal-wk 0 个）· 周末开头的 2026-08 不留空位（3 号 Mon 落第 1 列）",
+    calColsOk && decCells.length === 23 && wkLeft === 0 && decWkend === 0 &&
+    augYm === "2026 年 8 月" && augEmpty === 0 && augFirst === "3" && augCells.length === 21 && augNamed === 21,
+    "列 " + (calColsOk ? "5 ✓" : "✗") + " · 12 月格子 " + decCells.length + "（应 23）· 周末格 " + decWkend + " / .cal-wk " + wkLeft +
+    " · 2026-08「" + augYm + "」首格 " + augFirst + " · 占位 " + augEmpty + " · 格子 " + augCells.length + "（应 21）");
+  for (let i = 0; i < 4; i++) click(d.getElementById("cal-next"));    // 回 12 月
+  setSel("ALL");
   /* ② 组合合计：2026-12 逐日复算 */
   const expAll = [];
   for (let i = 1; i < snaps.length; i++) {

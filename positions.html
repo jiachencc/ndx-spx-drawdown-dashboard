@@ -9300,7 +9300,8 @@ document.addEventListener("click", (e) => {
      · 收益率 ＝ 当日盈亏 ÷ 前一日市值（新开仓日分母取当日成本；前值为 0 → null 显示「—」）
      · 组合合计的收益率 ＝ 合计当日盈亏 ÷ 前一日全部持仓市值（不含现金），同样 2026-09-08 起；
        它的「累计」是相对 09-07 基准日的累计变化（不是持仓累计浮盈 ✗）。
-   月历：周一开头 7 列；格内主值随「金额 / 收益率」切换；色块底 intensity ∝ 当月 |值| ÷ 当月最大 |值|（8%~26%）；
+   月历：周一开头 5 列（只画周一~周五；2026-12-21 按用户「周六周日可以去掉？或者怎么优化UI，因为会一直空着」去掉恒空的周末两列，
+        格子随之变宽：1 号落在周末时不留空位、首个工作日直接落第 1 列）；格内主值随「金额 / 收益率」切换；色块底 intensity ∝ 当月 |值| ÷ 当月最大 |值|（8%~26%）；
         文字一律 var(--tx)（浅色主题下彩字压色块到不了 4.5:1 ✗ —— 实测见 check-contrast 的思路）。
    月 KPI（8 格）：本月盈亏 / 本月收益率（日收益率连乘）/ 同期基准（纳指・标普500・日经225）
         / 月内最大回撤（当月日收益率连乘成净值曲线 月初=1 → 峰到谷最大跌幅，附峰谷日期）
@@ -9530,15 +9531,19 @@ function renderCal() {
   const metric = (r) => (calMode === "rate" ? (r.rate == null ? 0 : r.rate) : r.pnl);
   const maxAbs = recs.reduce((m, r) => Math.max(m, Math.abs(metric(r))), 0) || 1;
   const dim = new Date(y, mo, 0).getDate();
-  const off = (new Date(y, mo - 1, 1).getDay() + 6) % 7;   // 周一开头
-  let h = ["一", "二", "三", "四", "五", "六", "日"].map((w) => '<div class="cal-wd">' + w + "</div>").join("");
+  /* 5 列（周一~周五）：周末休市没有收益数据，2026-12-21 去掉恒空的周末两列。1 号是周六/周日时不留空位（offset 记 0），
+     首个工作日（周一）直接落第 1 列 ✓ —— 否则 offset 5/6 会把格子挤到第 2/3 行 */
+  const off0 = (new Date(y, mo - 1, 1).getDay() + 6) % 7;   // 周一开头：Mon=0 … Sat=5, Sun=6
+  const off = off0 > 4 ? 0 : off0;
+  let h = ["一", "二", "三", "四", "五"].map((w) => '<div class="cal-wd">' + w + "</div>").join("");
   for (let i = 0; i < off; i++) h += '<div class="cal-cell cal-empty" aria-hidden="true"></div>';
   for (let day = 1; day <= dim; day++) {
+    const dow = new Date(y, mo - 1, day).getDay();
+    if (dow === 0 || dow === 6) continue;                   // 周六 / 周日休市 → 不画格子
     const ds = calYm + "-" + String(day).padStart(2, "0");
     const r = ser.byD[ds];
     if (!r) {
-      const dow = new Date(y, mo - 1, day).getDay();
-      h += '<div class="cal-cell cal-off' + (dow === 0 || dow === 6 ? " cal-wk" : "") + '"><span class="cal-d">' + day + "</span></div>";
+      h += '<div class="cal-cell cal-off"><span class="cal-d">' + day + "</span></div>";
       continue;
     }
     const val = metric(r), abs = Math.abs(val);
