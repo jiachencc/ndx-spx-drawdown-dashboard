@@ -1013,18 +1013,21 @@
   /* 四分位刻度（2026-10-16 加）：轴就是「52周分位」，25/50/75% 三档给它参照 ——
      极淡（--tx3 的 45%）、不抢区间带与游标；写在 seg 之前，故压在它们之下 ✓ */
   .bar-track .bar-tick { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--tx2); opacity: .75; pointer-events: none; }
-  /* ── 盈亏区间带（2026-11-04 重做）────────────────────────────────────────
+  /* ── 盈亏区间带（2026-11-04 重做 · 2026-12-21 补方向箭头）────────────────
      旧版：45° 斜纹 ＋ clip-path 箭头
        ① 12px 高的条上斜纹只有 3~4 条 → 读起来像「加载中 / 画面故障」，不像"一段区间"✗
        ② 箭头在短距离会被压扁（<4% 干脆不加）→ 方向时有时无 ✗
-     新版：**水平渐变 ＋ 两端半圆胶囊**
+     新版：**水平渐变 ＋ 两端半圆胶囊 ＋ 现价端固定箭头**
        · 渐变本身就在说「从这里走到这里」，比花纹语义更准 ✓
        · 胶囊形状任何宽度都成立，不会像箭头那样变形 ✓
-       · 左淡右浓 —— 右端是现价（"现在"），该更醒目 ✓ */
+       · ⚠ 2026-12-21：渐变只能说明「有一段区间」，**读不出方向**（用户：「成本位到现价用箭头
+         表示一个方向，现在的看不出来」）→ 带内现价端加固定大小的箭头（见下方 .seg.dir-r/.dir-l）✓ */
   /* 这段宽度是客观事实：1.5% 的价差在 52 周区间（1.244~1.795）里只占约 5%，
      在 550px 的条上就是 27px，渐变基本看不出来 ✗ 所以加外发光让它有存在感，
      真正的数值交给上方那行「成本 1.6162 +1.5% → 现价 1.640」✓ */
-  .bar-track .seg { border-radius: 999px; min-width: 8px;
+  /* min-width 8 → 12px（2026-12-21）：给现价端那颗 6px 宽的箭头留位置 ——
+     极窄的区间（科创半导体 成本↔现价仅 0.2pp）也要读得出方向 ✓ */
+  .bar-track .seg { border-radius: 999px; min-width: 12px;
     box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 18%, transparent),
                 0 0 6px -3px var(--up-fill); }
   .bar-track .seg.loss { box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 18%, transparent),
@@ -1048,6 +1051,18 @@
      → 32→70%（仍比早期 22→72% 醒目，但不抢）；发光同步收小 ✓ */
   .bar-track .seg.loss { background: linear-gradient(90deg, color-mix(in srgb, var(--down) 32%, transparent),
                                               color-mix(in srgb, var(--down) 70%, transparent)); }
+  /* ── 方向箭头（2026-12-21 加）────────────────────────────────────────────
+     带内箭头从**成本端指向现价端**：dir-r（现价在右）三角朝右、dir-l（现价在左）三角朝左。
+     ① 方向按两个游标的**几何位置**取（positions.html 拼 seg 时给类），不跟 gain/loss 绑定 ——
+        指数口径（科创半导体 588170）下成本/现价在指数尺上可能与 ETF 盈亏方向不一致 ✓
+     ② 大小固定（底 6px × 高 9px），不随区间长度压缩 —— 极短区间也不会被压扁读不出方向 ✓
+     ③ 颜色沿用 .seg-d 的主题分法：深色主题用深色（--up/--down 都偏亮）、浅色主题用白色。 */
+  .bar-track .seg::after { content: ""; position: absolute; top: 50%; transform: translateY(-50%);
+    width: 0; height: 0; border-top: 4.5px solid transparent; border-bottom: 4.5px solid transparent; }
+  .bar-track .seg.dir-r::after { right: 1.5px; border-left: 6px solid #0b0e14; }
+  .bar-track .seg.dir-l::after { left: 1.5px; border-right: 6px solid #0b0e14; }
+  body.light .bar-track .seg.dir-r::after { border-left-color: #fff; }
+  body.light .bar-track .seg.dir-l::after { border-right-color: #fff; }
   /* 带中央的涨跌幅（宽度 ≥7% 才有位置放；太窄会糊成一团 ✗）*/
   .bar-track .seg-d { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
     font-style: normal; font-size: 9.5px; font-weight: 800; font-family: var(--mono);
