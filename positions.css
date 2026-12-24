@@ -1363,7 +1363,7 @@
   .chk-tbl b.oc-na { color: var(--tx3); font-weight: 400; }
   /* 逐只明细（2026-11-22 重做：8 列表格 → 每只一张三行小卡）——
      手机 356px 下 8 列每列只剩 ~44px，数字换行、「投入→现值」断成两截 ✗
-     三行视觉层级从结论到细节：名称+简单收益（最大）→ 亏损 bar（长短=亏损深浅）→ 细节（最小）✓ */
+     三行视觉层级从结论到细节：名称+简单收益（最大）→ 涨跌 bar（长短=幅度、颜色=正负）→ 细节（最小）✓ */
   .xr-list { margin-top: 4px; }
   .xr-sec { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;
     margin: 10px 0 2px; font-size: 10.5px; color: var(--tx3); }
@@ -1376,14 +1376,28 @@
   .xr-rate { font-family: var(--mono); font-weight: 700; font-size: var(--fs-sm);
     font-feature-settings: "tnum"; white-space: nowrap; }
   .xr-rate.down { color: var(--down); } .xr-rate.up { color: var(--up); }
-  /* 亏损 bar：量程 = 同批最深 × 1.05（写死在 JS 里），长短即亏损深浅、可横向比较 */
+  /* 涨跌 bar（2026-12-24 改：原先恒为红色「亏损 bar」，纳指ETF广发 +4.61% 那行
+     绿色百分比下仍拖一条红条，读起来仍像亏 ✗）——
+     量程 = 同批 |简单收益| 最大者（写死在 JS 里），长短即幅度、颜色随符号：
+     .up 绿（赚）/ .down 红（亏）✓ */
   .xr-bar { display: block; height: 4px; border-radius: 2px; margin: 4px 0 5px;
     background: rgba(147,163,187,.13); overflow: hidden; }
   .xr-bar > i { display: block; height: 100%; border-radius: 2px; background: var(--down); }
+  .xr-bar.up > i { background: var(--up); }
   .xr-r2 { font-size: 10px; color: var(--tx3); line-height: 1.6;
     font-family: var(--mono); font-feature-settings: "tnum"; }
   .xr-r2 b { color: var(--tx2); font-weight: 600; }
-  .xr-r2 .oc-d { font-style: normal; font-weight: 700; color: var(--tx3); }
+  /* ⚠ 2026-12-24：`.xr-r2 b` 的类+元素选择器（0,1,1）盖过单独的 .up/.down（0,1,0）——
+     年化那格虽然 JS 传了 cls(xirr)，此前一直显灰 ✗ → 这里显式补回正负色 ✓ */
+  .xr-r2 b.up { color: var(--up); }
+  .xr-r2 b.down { color: var(--down); }
+  /* 评级字母：与「操作体检」的 .oc-a/b/c/d 同色同语义（A 绿底 / B 绿 / C 黄 / D 红 / ⏳ 灰） */
+  .xr-r2 .oc-a, .xr-r2 .oc-b, .xr-r2 .oc-c, .xr-r2 .oc-d, .xr-r2 .oc-na { font-style: normal; font-weight: 700; }
+  .xr-r2 .oc-a { color: var(--green); background: var(--up-bg); padding: 0 3px; border-radius: 3px; }
+  .xr-r2 .oc-b { color: var(--up); }
+  .xr-r2 .oc-c { color: var(--yellow); }
+  .xr-r2 .oc-d { color: var(--red); }
+  .xr-r2 .oc-na { color: var(--tx3); font-weight: 400; }
   /* 体检「未到窗口」的整块说明（2026-11-22 加）——
      ⚠ 首版只写了 class 名、**忘了写样式** → 它按浏览器默认的 16px 正文渲染，
        而四周全是 10~12px 的小字，视觉上突然放大、非常突兀 ✗（用户当场指出）

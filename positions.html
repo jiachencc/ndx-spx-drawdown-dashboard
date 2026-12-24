@@ -2481,7 +2481,7 @@ function renderTrendKpis(pts) {
           : dPeakM < -1 ? mdOf(peakP.d) + " · 距最高 " + fmtAmt(dPeakM)
             : mdOf(ddPts[ddN.deepI].d) + (ddN.recI >= 0 ? " · 已修复" : " · 未修复")) + "</div></div>";
     })() : "") +
-    (deepW ? '<div class="kpi"><div class="k-label" title="建仓以来最深的累计浮亏（合计口径：场内 ＋ 场外 5 个基金渠道，两者都是 App 月度读数）。⚠ 与「最大回撤（区间）」的全账户净值口径不是同一个数；不含现金，招行的理财/黄金按用户口径（债基、低风险）不计入">最大浮亏' + (pnlHasOtc() ? "" : " · 场内") + '</div><div class="k-val down">' + fmtAmt(deepW.pl) + '</div><div class="k-sub" style="color:var(--tx3)">' + (+deepW.d.slice(5, 7)) + "." + (+deepW.d.slice(8, 10)) + ' · 全程</div></div>' : "");
+    (deepW ? '<div class="kpi"><div class="k-label" title="建仓以来最深的累计浮亏（合计口径：场内 ＋ 场外 5 个基金渠道，两者都是 App 月度读数）。⚠ 与「最大回撤（区间）」的全账户净值口径不是同一个数；不含现金，招行的理财/黄金按用户口径（债基、低风险）不计入">' + (deepW.pl >= 0 ? "全程最低浮盈" : "最大浮亏") + (pnlHasOtc() ? "" : " · 场内") + '</div><div class="k-val ' + cls(deepW.pl) + '">' + fmtAmt(deepW.pl) + '</div><div class="k-sub" style="color:var(--tx3)">' + (+deepW.d.slice(5, 7)) + "." + (+deepW.d.slice(8, 10)) + ' · 全程</div></div>' : "");
 }
 /**
  * 相邻两点间：总资产线与投入线围成的区域，只填浮盈段（绿色；浮亏段不铺色，交叉时按交点拆分）。
@@ -5088,7 +5088,7 @@ function prPerFund(C) {
            「13,900 → 13,193」的数字对不齐 ✗
            → 改成**每只一张三行小卡**（视觉层级从结论到细节）：
              第一行：名称 ＋ 简单收益（结论，红/绿，字号最大）
-             第二行：亏损 bar（量程 = 同批最深 × 1.05，长短即亏损深浅，一眼排出谁亏得多 ✓）
+             第二行：涨跌 bar（量程 = 同批 |简单收益| 最大者，长短即幅度、颜色随正负——绿赚 / 红亏 ✓）
              第三行：投入 → 现值 · 年化（在场 N 天）· 评级 —— 细节小字
            ⓘ 浮层（结论 / 评级依据 / 年化外推 / 金额口径 / 数据自检 / 历史极值 六条）完整保留 ✓ */
         '<div class="xr-list">' +
@@ -5183,7 +5183,7 @@ function prPerFund(C) {
             + '<div class="xr-r1"><span class="xr-nm" title="' + esc(r.full) + '">' + dot + esc(r.nm)
             + tipBtnRows(rowsArr, "这一行的说明：结论 / 评级依据 / 年化外推 / 金额口径 / 数据自检 / 历史极值", concl) + "</span>"
             + '<b class="xr-rate' + (r.miss ? "" : " " + cls(r.gain)) + '">' + (r.miss ? "—" : fmtPct(r.rate, 2)) + "</b></div>"
-            + (r.miss ? "" : '<span class="xr-bar"><i style="width:' + barW.toFixed(1) + '%"></i></span>')
+            + (r.miss ? "" : '<span class="xr-bar ' + cls(r.gain) + '"><i style="width:' + barW.toFixed(1) + '%"></i></span>')
             + '<div class="xr-r2">'
             + (r.miss
               ? "现值 " + fmtYuan(r.val)
@@ -9599,8 +9599,8 @@ function renderCal() {
         k("月内最大回撤", esc(calRateShort(mdd)), mdd < 0 ? "down" : "", mdd < 0 ? (pkD ? pkD.slice(5) : "月初") + "→" + trD.slice(5) : "") +
         k("上涨 / 下跌", ups + " / " + dns + " 天", "", "共 " + recs.length + " 个交易日") +
         k("胜率", den ? ((ups / den) * 100).toFixed(1) + "%" : "—", "", den ? ups + " / " + den : "") +
-        k("最好单日", esc(bestV), "up", best ? best.d.slice(5) : "") +
-        k("最差单日", esc(worstV), "down", worst ? worst.d.slice(5) : "");
+        k("最好单日", esc(bestV), best ? (metric(best) > 0 ? "up" : metric(best) < 0 ? "down" : "") : "", best ? best.d.slice(5) : "") +
+        k("最差单日", esc(worstV), worst ? (metric(worst) > 0 ? "up" : metric(worst) < 0 ? "down" : "") : "", worst ? worst.d.slice(5) : "");
     }
   }
   if (roEl) roEl.textContent = calReadoutText(C, key, calSelD);
