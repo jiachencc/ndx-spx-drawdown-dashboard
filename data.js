@@ -7,18 +7,18 @@
 
 /* ================= 数据模型 ================= */
 const DEFAULT = {
-  date: "2026-12-24",
-  intraday: false, // AUTO：美股 2026-12-24 收盘（2026-12-26T17:38Z 抓取）
-  ndx:   { close: 28003.51, ath: 31361.37, athDate: "2026-10-06", days: 56, chg: 0.5, ma50: 27653.98, ma200: 28298.68, rsi: 59.8, low52: 22841.42, high52: 31361.37, prevYr: 25249.849609375, ddYtd: -19.8 },
-  spx:   { close: 7430.93, ath: 7844.52, athDate: "2026-10-06", days: 56, chg: 0.71, ma50: 7405.69, ma200: 7391.33, rsi: 56, low52: 6316.91, high52: 7844.52, prevYr: 6845.5, ddYtd: -11.8 },
+  date: "2026-12-28",
+  intraday: false, // AUTO：美股 2026-12-28 收盘（2026-12-29T04:01Z 抓取）
+  ndx:   { close: 27924.63, ath: 31361.37, athDate: "2026-10-06", days: 57, chg: -0.28, ma50: 27613.76, ma200: 28315.64, rsi: 63.9, low52: 22841.42, high52: 31361.37, prevYr: 25249.849609375, ddYtd: -19.8 },
+  spx:   { close: 7418.97, ath: 7844.52, athDate: "2026-10-06", days: 57, chg: -0.16, ma50: 7399.19, ma200: 7395.06, rsi: 59.3, low52: 6316.91, high52: 7844.52, prevYr: 6845.5, ddYtd: -11.8 },
   /* ⚠ 2026-09-29 合并说明：vix / tnx 取的是 **CI（05:47 定时任务）用 Yahoo 抓到的 09-28 值**，
      不是本机抓的 —— 本机连不上 Yahoo，本地跑 fetch 会把这两项标成 retained 并把旧值（09-25）留着，
      那会让页面用一周前的 VIX 出结论（这次 14.87 → 16.07，差 8%，不是小事）。 */
-  vix: 14.82,
-  tnx: 5.028,
+  vix: 15.43,
+  tnx: 5.036,
   tnx2: 4.85,
-  putcall: 0.61, // AUTO：CBOE 全品类总 Put/Call
-  fx: 6.6791,
+  putcall: 0.85, // AUTO：CBOE 全品类总 Put/Call
+  fx: 6.6831,
   // AUTO：无对应免费指数的持仓用 ETF 自身场内价的 52 周区间作水位口径（腾讯日K，脚本自动更新）。
   // 字段与 ndx/spx 同构：close 现价 / chg 当日涨跌% / low52 52周低 / ath 52周高 / athDate 高点日期 / prevYr 年初首个交易日收盘
   // ⚠ 09-24 三条按用户平安证券截图**手填**（push 不触发行情抓取，见 handoff.md §3.3 SOP 第 6 步）：
@@ -33,9 +33,9 @@ const DEFAULT = {
   /* ⚠ 2026-11-13 合并：kr / hkus 是**已清仓**的键（apply-screenshot 刻意不写 ✗）→ 只有 CI 在刷 →
      一律**取远端**（3.65 / 1.44 @11-13）；n225 两边 close 一致（1.971）只差 chg 位数（1.233 vs 1.23，
      同值舍入）→ 取 CI 的，让这个键的格式继续由它的所有者统一维护 ✓ */
-  kr:   { close: 3.481, chg: -2.08, low52: 2.348, ath: 7.12, athDate: "2026-07-02", prevYr: 2.577, priceDate: "2026-12-25" },   // kr 持仓（场内价口径；已清仓 → 只有 CI 在刷，取远端 ✓）
-  n225:   { close: 1.871, chg: -0.9, low52: 1.63, ath: 2.425, athDate: "2026-06-25", prevYr: 1.679, priceDate: "2026-12-25" },   // 12-24 收盘（平安 15:43 截图）：App 市值 94,022.40 ÷ 49,800 份 = 1.888 ✓；chg +0.479% ＝ App 当日盈亏%（份额未变 ✓；CI 日K 同日 close 1.888 一致，chg 0.48 vs 0.479 同值舍入 ✓）  // 12-21 收盘（平安 15:05 截图）：App 市值 95,616.00 ÷ 49,800 份 = 1.920 ✓；chg +1.641% ＝ App 当日盈亏%（份额未变 ✓）  // 12-18 收盘（平安 15:24 截图）：App 市值 94,072.20 ÷ 49,800 份 = 1.889 ✓；chg +0.053% ＝ 1.889 ÷ 1.888 − 1（份额未变，App 当日 +49.80 / +0.053% 同口径 ✓）  // 12-17 收盘（平安 15:45 截图）：App 市值 94,022.40 ÷ 49,800 份 = 1.888 ✓；chg +3.908% ＝ App 当日盈亏%（份额未变 ✓）  // 12-16 收盘（平安 15:14 截图）：App 市值 90,486.60 ÷ 49,800 份 = 1.817 ✓；chg −0.274% ＝ App 当日盈亏%（份额未变 ✓）  // 12-09 收盘手填：92,478.60 ÷ 49,800 = 1.857 ✓；chg −1.38% ＝ 1.857 ÷ 1.883 − 1 —— 旧读数留档：11-27 收盘手填（平安 16:47 持仓页）：86,158.00 ÷ 46,000 = 1.873 ✓；chg 3.252% ＝ App 当日盈亏%（当天无成交，无口径差）   // 11-23 收盘 1.806（1.806/1.812−1 = −0.33%；App「当日盈亏 −276（−0.331%）」是相对今日市值的口径，与涨跌幅不同 ✗）   // n225 持仓（场内价口径；11-13 收盘 1.971 ＝平安市值 77,460.30 ÷ 39,300 份 ✓，与 CI 抓的腾讯日K 一致 ✓✓）
-  hkus:   { close: 1.308, chg: -0.68, low52: 1.221, ath: 2.508, athDate: "2026-05-27", prevYr: 1.492, priceDate: "2026-12-25" },   // hkus 持仓（场内价口径；已清仓 → 只有 CI 在刷，取远端 ✓）
+  kr:   { close: 3.418, chg: -1.81, low52: 2.361, ath: 7.12, athDate: "2026-07-02", prevYr: 2.577, priceDate: "2026-12-28" },   // kr 持仓（场内价口径；已清仓 → 只有 CI 在刷，取远端 ✓）
+  n225:   { close: 1.857, chg: -0.75, low52: 1.63, ath: 2.425, athDate: "2026-06-25", prevYr: 1.679, priceDate: "2026-12-28" },   // 12-24 收盘（平安 15:43 截图）：App 市值 94,022.40 ÷ 49,800 份 = 1.888 ✓；chg +0.479% ＝ App 当日盈亏%（份额未变 ✓；CI 日K 同日 close 1.888 一致，chg 0.48 vs 0.479 同值舍入 ✓）  // 12-21 收盘（平安 15:05 截图）：App 市值 95,616.00 ÷ 49,800 份 = 1.920 ✓；chg +1.641% ＝ App 当日盈亏%（份额未变 ✓）  // 12-18 收盘（平安 15:24 截图）：App 市值 94,072.20 ÷ 49,800 份 = 1.889 ✓；chg +0.053% ＝ 1.889 ÷ 1.888 − 1（份额未变，App 当日 +49.80 / +0.053% 同口径 ✓）  // 12-17 收盘（平安 15:45 截图）：App 市值 94,022.40 ÷ 49,800 份 = 1.888 ✓；chg +3.908% ＝ App 当日盈亏%（份额未变 ✓）  // 12-16 收盘（平安 15:14 截图）：App 市值 90,486.60 ÷ 49,800 份 = 1.817 ✓；chg −0.274% ＝ App 当日盈亏%（份额未变 ✓）  // 12-09 收盘手填：92,478.60 ÷ 49,800 = 1.857 ✓；chg −1.38% ＝ 1.857 ÷ 1.883 − 1 —— 旧读数留档：11-27 收盘手填（平安 16:47 持仓页）：86,158.00 ÷ 46,000 = 1.873 ✓；chg 3.252% ＝ App 当日盈亏%（当天无成交，无口径差）   // 11-23 收盘 1.806（1.806/1.812−1 = −0.33%；App「当日盈亏 −276（−0.331%）」是相对今日市值的口径，与涨跌幅不同 ✗）   // n225 持仓（场内价口径；11-13 收盘 1.971 ＝平安市值 77,460.30 ÷ 39,300 份 ✓，与 CI 抓的腾讯日K 一致 ✓✓）
+  hkus:   { close: 1.289, chg: -1.45, low52: 1.221, ath: 2.508, athDate: "2026-05-27", prevYr: 1.492, priceDate: "2026-12-28" },   // hkus 持仓（场内价口径；已清仓 → 只有 CI 在刷，取远端 ✓）
   /* 2026-11-05 新增：科创半导体ETF华夏 588170（A 股科创板）
      ⚠ close 是**手工价**（App 17:14），CI 不抓；low52 / ath 取自 build-trend 算出的真实 52 周区间
        （0.441 ~ 1.397，原来是手估的 0.6~0.95 → 会让 pos52 和「距高点」都失真 ✗）*/
@@ -73,17 +73,17 @@ const DEFAULT = {
        取 CI 会让 cross-check ④ 红 ✗；chg 相应取 App 读数 +0.641%（＝ 1.569/1.559−1 ✓）；
      · etfSpx close 两边**完全一致**（1.918），只差 chg 位数（0.894 vs 0.89，同值舍入）
        → 取 CI 的，让这个键的格式继续由它的所有者（fetch_and_update）维护 ✓ */
-  etfNdx: { close: 1.676, chg: 0.84, low52: 1.244, ath: 1.795, athDate: "2026-10-12", prevYr: 1.413, priceDate: "2026-12-25" },   // 12-24 收盘（平安 15:43 截图）：App 市值 403,367.40 ÷ 242,700 份 = 1.662 ✓；chg +2.214% ＝ App 当日盈亏%（份额未变 ✓；跨 12-22 / 12-23 两个无快照交易日，App 当日是相对 12-23 收盘 1.626 计；CI 日K 12-24 该行 close 记 1.660 / +2.09%，差 0.002 属取整，按惯例取本机券商价 ✓）  // 12-21 收盘（平安 15:05 截图）：App 市值 396,814.50 ÷ 242,700 份 = 1.635 ✓；chg +3.350% ＝ App 当日盈亏%（份额未变 ✓）  // 12-18 收盘（平安 15:24 截图）：App 市值 383,951.40 ÷ 242,700 份 = 1.582 ✓；chg +0.957% ＝ 1.582 ÷ 1.567 − 1（份额未变，App 当日 +3,640.50 / +0.957% 同口径 ✓）  // 12-17 收盘（平安 15:45 截图）：App 市值 380,310.90 ÷ 242,700 份 = 1.567 ✓；chg +2.151% ＝ App 当日盈亏%（份额未变 ✓）  // 12-16 收盘（平安 15:14 截图）：App 市值 372,301.80 ÷ 242,700 份 = 1.534 ✓；chg −0.390% ＝ App 当日盈亏%（份额未变 ✓）  // 12-11 收盘（12-12 截图回填）：App 市值 366,719.70 ÷ 242,700 份 = 1.511 ✓（含当日新买 7,000 份）；chg −2.83% ＝ 1.511 ÷ 1.554（12-10 收盘）− 1（App 当日盈亏 −2.741% 是**相对成本**的口径，别拿来当涨跌幅 ✗）   // 12-09 手填 1.552（365,806.40 ÷ 235,700）   // 11-27 手填 1.571（340,907.00 ÷ 217,000）  // etfNdx 持仓（场内价口径）
-  etfSpx: { close: 1.96, chg: 0.67, low52: 1.61, ath: 2.071, athDate: "2026-09-22", prevYr: 1.808, priceDate: "2026-12-25" },   // 12-24 收盘（平安 15:43 截图）：App 市值 290,103.00 ÷ 149,000 份 = 1.947 ✓；chg +1.301% ＝ App 当日盈亏%（份额未变 ✓；CI 日K 同日 close 1.947 一致 ✓）  // 12-21 收盘（平安 15:05 截图）：App 市值 285,484.00 ÷ 149,000 份 = 1.916 ✓；chg +1.807% ＝ App 当日盈亏%（份额未变 ✓）  // 12-18 收盘（平安 15:24 截图）：App 市值 280,418.00 ÷ 149,000 份 = 1.882 ✓；chg +0.320% ＝ 1.882 ÷ 1.876 − 1（份额未变，App 当日 +894.00 / +0.320% 同口径 ✓）  // 12-17 收盘（平安 15:45 截图）：App 市值 279,524.00 ÷ 149,000 份 = 1.876 ✓；chg +0.214% ＝ App 当日盈亏%（份额未变 ✓）  // 12-16 收盘（平安 15:14 截图）：App 市值 278,928.00 ÷ 149,000 份 = 1.872 ✓；chg −1.526% ＝ App 当日盈亏%（份额未变 ✓）  // 12-11 收盘（12-12 截图回填）：App 市值 279,077.00 ÷ 149,000 份 = 1.873 ✓；chg −1.99% ＝ 1.873 ÷ 1.911（12-10 收盘）− 1（App 当日盈亏 −1.988% 恰同，份额未变 ✓）   // 12-09 手填 1.905（283,845.00 ÷ 149,000）   // 11-27 手填 1.908（276,660.00 ÷ 145,000）  // etfSpx 持仓（场内价口径）
-  peFwd: 17.4, peTtm: 23.86, cape: 38.46, pePct: 59, // AUTO：S&P500 估值（historyofmarket.com, CC BY 4.0）；cape 取该 JSON 的 cape 序列（席勒），曾误取 pe 序列
+  etfNdx: { close: 1.641, chg: -2.09, low52: 1.244, ath: 1.795, athDate: "2026-10-12", prevYr: 1.413, priceDate: "2026-12-28" },   // 12-24 收盘（平安 15:43 截图）：App 市值 403,367.40 ÷ 242,700 份 = 1.662 ✓；chg +2.214% ＝ App 当日盈亏%（份额未变 ✓；跨 12-22 / 12-23 两个无快照交易日，App 当日是相对 12-23 收盘 1.626 计；CI 日K 12-24 该行 close 记 1.660 / +2.09%，差 0.002 属取整，按惯例取本机券商价 ✓）  // 12-21 收盘（平安 15:05 截图）：App 市值 396,814.50 ÷ 242,700 份 = 1.635 ✓；chg +3.350% ＝ App 当日盈亏%（份额未变 ✓）  // 12-18 收盘（平安 15:24 截图）：App 市值 383,951.40 ÷ 242,700 份 = 1.582 ✓；chg +0.957% ＝ 1.582 ÷ 1.567 − 1（份额未变，App 当日 +3,640.50 / +0.957% 同口径 ✓）  // 12-17 收盘（平安 15:45 截图）：App 市值 380,310.90 ÷ 242,700 份 = 1.567 ✓；chg +2.151% ＝ App 当日盈亏%（份额未变 ✓）  // 12-16 收盘（平安 15:14 截图）：App 市值 372,301.80 ÷ 242,700 份 = 1.534 ✓；chg −0.390% ＝ App 当日盈亏%（份额未变 ✓）  // 12-11 收盘（12-12 截图回填）：App 市值 366,719.70 ÷ 242,700 份 = 1.511 ✓（含当日新买 7,000 份）；chg −2.83% ＝ 1.511 ÷ 1.554（12-10 收盘）− 1（App 当日盈亏 −2.741% 是**相对成本**的口径，别拿来当涨跌幅 ✗）   // 12-09 手填 1.552（365,806.40 ÷ 235,700）   // 11-27 手填 1.571（340,907.00 ÷ 217,000）  // etfNdx 持仓（场内价口径）
+  etfSpx: { close: 1.943, chg: -0.87, low52: 1.61, ath: 2.071, athDate: "2026-09-22", prevYr: 1.808, priceDate: "2026-12-28" },   // 12-24 收盘（平安 15:43 截图）：App 市值 290,103.00 ÷ 149,000 份 = 1.947 ✓；chg +1.301% ＝ App 当日盈亏%（份额未变 ✓；CI 日K 同日 close 1.947 一致 ✓）  // 12-21 收盘（平安 15:05 截图）：App 市值 285,484.00 ÷ 149,000 份 = 1.916 ✓；chg +1.807% ＝ App 当日盈亏%（份额未变 ✓）  // 12-18 收盘（平安 15:24 截图）：App 市值 280,418.00 ÷ 149,000 份 = 1.882 ✓；chg +0.320% ＝ 1.882 ÷ 1.876 − 1（份额未变，App 当日 +894.00 / +0.320% 同口径 ✓）  // 12-17 收盘（平安 15:45 截图）：App 市值 279,524.00 ÷ 149,000 份 = 1.876 ✓；chg +0.214% ＝ App 当日盈亏%（份额未变 ✓）  // 12-16 收盘（平安 15:14 截图）：App 市值 278,928.00 ÷ 149,000 份 = 1.872 ✓；chg −1.526% ＝ App 当日盈亏%（份额未变 ✓）  // 12-11 收盘（12-12 截图回填）：App 市值 279,077.00 ÷ 149,000 份 = 1.873 ✓；chg −1.99% ＝ 1.873 ÷ 1.911（12-10 收盘）− 1（App 当日盈亏 −1.988% 恰同，份额未变 ✓）   // 12-09 手填 1.905（283,845.00 ÷ 149,000）   // 11-27 手填 1.908（276,660.00 ÷ 145,000）  // etfSpx 持仓（场内价口径）
+  peFwd: 17.36, peTtm: 23.81, cape: 38.4, pePct: 59, // AUTO：S&P500 估值（historyofmarket.com, CC BY 4.0）；cape 取该 JSON 的 cape 序列（席勒），曾误取 pe 序列
   // ⚠ 2026-09-29：本机这次抓到 peTtm 28.00，与 CI（同一天 asOf = 08-05）的 28.11 不同 —— 两处 asOf 相同、值却差 0.11，
   //   而 28.11 是从 09-27 起页面上显示的值（那次 27.82 → 28.11）。判为本机抓取的响应差异，**保留 28.11**，
   //   不把一个已发布的值悄悄回退（同 asOf → 不取本机值；asOf 更新的项才取本机，见下）。
-  ndxPeFwd: 19.3, ndxPePct: 41, // AUTO：NDX 远期PE 及其 2001 年以来周度分位（historyofmarket.com, CC BY 4.0）
+  ndxPeFwd: 19.21, ndxPePct: 41, // AUTO：NDX 远期PE 及其 2001 年以来周度分位（historyofmarket.com, CC BY 4.0）
   epsGrowth: 8, // MANUAL：盈利增速预期，无免费源，人工维护
   /* ⚠ 2026-11-13 合并：`us` 取**远端 11-12**（CI 昨晚抓到了美股 11-12 收盘，比本机的 11-11 新 ✓）；
      `local` 取本机时刻（这次按截图录入了场内三笔与对账单） */
-  asOf: { us: "2026-12-24", et: "13:00 EST", local: "2026-12-27 01:38:32" },   // 11-27 是感恩节次日**半天市**（13:00 EST 收盘），不是 16:00 ✓
+  asOf: { us: "2026-12-28", et: "16:00 EST", local: "2026-12-29 12:01:46" },   // 11-27 是感恩节次日**半天市**（13:00 EST 收盘），不是 16:00 ✓
   /* ⚠ 2026-12-08 合并：`local` 取 CI 的抓取时刻 15:18:05（＝本机截图 15:18 的同一分钟 ✓）。
      它是**场内读数时刻**（平安持仓页，A 股已收盘）；美股 `us` 仍是 12-07 收盘（12-08 美股还没开盘）
      → 页头同时出现两个日期，这不是错 ✓ */
@@ -150,8 +150,8 @@ const MONTHLY = [
   },
   {
     "m": "12月",
-    "ndx": 3.466,
-    "spx": 1.1736
+    "ndx": 3.1745,
+    "spx": 1.0108
   }
 ];
 /* 近 6 个月日线（2026-09-27 加，同日由「近 1 个月」扩为 1M / 3M / 6M 可切、默认 3M）：
@@ -174,14 +174,10 @@ const MONTHLY = [
    补前逐点对过：SPX 130/130 完全一致、NDX 仅 1 天差 0.01 点（新浪只给 2 位小数）→ 视为同源。
    ⚠ 这 122 根是**手工补的**（本机连不上 Yahoo），下次定时任务会用 Yahoo 的 252 根整块覆盖 —— 届时本注释可删。 */
 const RECENT = {
-  "asOf": "2026-12-24",
+  "asOf": "2026-12-28",
   "ndx": {
-    "asOf": "2026-12-24",
+    "asOf": "2026-12-28",
     "pts": [
-      {
-        "d": "2025-03-11",
-        "c": 19376.9609375
-      },
       {
         "d": "2025-03-12",
         "c": 19596.01953125
@@ -1985,16 +1981,16 @@ const RECENT = {
       {
         "d": "2026-12-24",
         "c": 28003.509765625
+      },
+      {
+        "d": "2026-12-28",
+        "c": 27924.634765625
       }
     ]
   },
   "spx": {
-    "asOf": "2026-12-24",
+    "asOf": "2026-12-28",
     "pts": [
-      {
-        "d": "2025-03-11",
-        "c": 5572.06982421875
-      },
       {
         "d": "2025-03-12",
         "c": 5599.2998046875
@@ -3798,20 +3794,16 @@ const RECENT = {
       {
         "d": "2026-12-24",
         "c": 7430.93017578125
+      },
+      {
+        "d": "2026-12-28",
+        "c": 7418.97021484375
       }
     ]
   },
   "nikkei": {
-    "asOf": "2026-12-25",
+    "asOf": "2026-12-29",
     "pts": [
-      {
-        "d": "2025-02-19",
-        "c": 39164.61
-      },
-      {
-        "d": "2025-02-20",
-        "c": 38678.04
-      },
       {
         "d": "2025-02-21",
         "c": 38776.94
@@ -5611,6 +5603,14 @@ const RECENT = {
       {
         "d": "2026-12-25",
         "c": 60245.04
+      },
+      {
+        "d": "2026-12-28",
+        "c": 59947.27
+      },
+      {
+        "d": "2026-12-29",
+        "c": 60472.26
       }
     ]
   }
@@ -5646,11 +5646,11 @@ const POSITIONS = {
   // AUTO：场内溢价率%（收盘价 ÷ 最新单位净值 − 1）＝ ETF 场内买入价相对基金实际价值的偏离；
   // 由脚本从天天基金净值接口自动计算。QDII 净值滞后 1-2 个交易日，溢价为近似值。折价为负。
   premiums: { // AUTO：场内溢价率%（收盘价 ÷ 最新单位净值 − 1）；QDII 净值滞后 1-2 个交易日
-    "159941": { pct: 20, nav: 1.3966, navDate: "2026-12-24", priceDate: "2026-12-25" },
-    "160644": { pct: -1.7, nav: 1.3302, navDate: "2026-12-24", priceDate: "2026-12-25" },
-    "513310": { pct: 8.3, nav: 3.213, navDate: "2026-12-25", priceDate: "2026-12-25" },
-    "513650": { pct: 9.1, nav: 1.7957, navDate: "2026-12-24", priceDate: "2026-12-25" },
-    "513880": { pct: 2.6, nav: 1.8227, navDate: "2026-12-25", priceDate: "2026-12-25" },
+    "159941": { pct: 17.6, nav: 1.3958, navDate: "2026-12-25", priceDate: "2026-12-28" },
+    "160644": { pct: -3, nav: 1.3294, navDate: "2026-12-25", priceDate: "2026-12-28" },
+    "513310": { pct: 9.1, nav: 3.1327, navDate: "2026-12-28", priceDate: "2026-12-28" },
+    "513650": { pct: 8.3, nav: 1.7947, navDate: "2026-12-25", priceDate: "2026-12-28" },
+    "513880": { pct: 2.2, nav: 1.8162, navDate: "2026-12-28", priceDate: "2026-12-28" },
   },
   /* ⚠ 09-23 这五条是**手填**（脚本只在定时跑、push 不触发行情抓取 → 见 handoff.md §3.3 SOP 第 6 步）：
      按脚本同一算法「当日收盘价 ÷ 天天基金最新已公布净值」手算，价格日 = 2026-09-23，净值日见各条。
@@ -6530,8 +6530,8 @@ const RANGE_LOG = {
    回答「同一赛道 10 只，现在该用哪只买」；口径见脚本头部：收盘 ÷ **前一交易日**净值 − 1。
    ⚠ 分位是「本窗口（约 160 个交易日）内的百分位」，不是历史全生命周期的。 */
 const PREM_SCAN = {
- "asOf": "2026-12-25",
- "asOfMax": "2026-12-25",
+ "asOf": "2026-12-28",
+ "asOfMax": "2026-12-28",
  "basis": "当日收盘 ÷ 前一交易日单位净值 − 1；缺前一交易日净值的那天整天跳过；|溢价| > 30% 的脏点剔除",
  "window": {
   "d3": 63,
@@ -6541,9 +6541,8 @@ const PREM_SCAN = {
  "chart": {
   "code": "159941",
   "name": "纳指ETF广发",
-  "from": "2025-12-02",
+  "from": "2025-12-03",
   "dates": [
-   "2025-12-02",
    "2025-12-03",
    "2025-12-04",
    "2025-12-05",
@@ -6802,10 +6801,10 @@ const PREM_SCAN = {
    "2026-12-22",
    "2026-12-23",
    "2026-12-24",
-   "2026-12-25"
+   "2026-12-25",
+   "2026-12-28"
   ],
   "med": [
-   7,
    7.2,
    6.9,
    7.1,
@@ -7064,11 +7063,11 @@ const PREM_SCAN = {
    15.9,
    16.6,
    17.9,
-   17.6
+   17.6,
+   16
   ],
   "series": {
    "159501": [
-    7.1,
     7.4,
     7.3,
     7.5,
@@ -7327,10 +7326,10 @@ const PREM_SCAN = {
     17.4,
     18.4,
     19,
-    18.7
+    18.7,
+    16.6
    ],
    "159513": [
-    6.2,
     6.6,
     6.3,
     6.3,
@@ -7589,10 +7588,10 @@ const PREM_SCAN = {
     13.7,
     14.7,
     16.3,
-    16.2
+    16.2,
+    14.1
    ],
    "159632": [
-    6.2,
     6.9,
     6.3,
     6.3,
@@ -7851,10 +7850,10 @@ const PREM_SCAN = {
     14.8,
     16.2,
     17.4,
-    17
+    17,
+    15
    ],
    "159659": [
-    6.5,
     6.8,
     6.6,
     6.7,
@@ -8113,10 +8112,10 @@ const PREM_SCAN = {
     16.3,
     17,
     18.3,
-    18.3
+    18.3,
+    16.6
    ],
    "159660": [
-    8.5,
     10,
     11.7,
     13.8,
@@ -8375,10 +8374,10 @@ const PREM_SCAN = {
     15.3,
     16.3,
     17.2,
-    16.8
+    16.8,
+    15.3
    ],
    "159941": [
-    7,
     7.4,
     7.2,
     7.4,
@@ -8637,10 +8636,10 @@ const PREM_SCAN = {
     17.2,
     18.4,
     19.5,
-    20
+    20,
+    17.6
    ],
    "513100": [
-    8.3,
     8.7,
     8.5,
     8.6,
@@ -8899,10 +8898,10 @@ const PREM_SCAN = {
     18.6,
     20.2,
     20.3,
-    20.3
+    20.3,
+    18.2
    ],
    "513110": [
-    6.2,
     6.5,
     6.3,
     6.3,
@@ -9161,10 +9160,10 @@ const PREM_SCAN = {
     13.6,
     14.6,
     16.2,
-    15.7
+    15.7,
+    14
    ],
    "513300": [
-    7.2,
     7,
     6.6,
     6.6,
@@ -9423,10 +9422,10 @@ const PREM_SCAN = {
     17,
     18.3,
     19.1,
-    18.8
+    18.8,
+    17
    ],
    "513390": [
-    7.5,
     7.6,
     7.4,
     7.5,
@@ -9685,7 +9684,8 @@ const PREM_SCAN = {
     15.4,
     16.3,
     17.3,
-    16.8
+    16.8,
+    15.2
    ]
   }
  },
@@ -9694,136 +9694,136 @@ const PREM_SCAN = {
    "code": "159941",
    "name": "纳指ETF广发",
    "dropped": 0,
-   "scale": 386,
-   "turnover": 10.12,
-   "cur": 20.01,
-   "date": "2026-12-25",
-   "q3": 97,
-   "q1": 99,
-   "qA": 100,
-   "med": 0.39,
+   "scale": 381,
+   "turnover": 3.39,
+   "cur": 17.57,
+   "date": "2026-12-28",
+   "q3": 75,
+   "q1": 94,
+   "qA": 99,
+   "med": 0.4,
    "min": -9.16,
    "max": 21.2,
-   "days": 2765,
+   "days": 2766,
    "from": "2015-07-14"
   },
   {
    "code": "513100",
    "name": "纳指ETF国泰",
    "dropped": 1,
-   "scale": 218,
-   "turnover": 5.32,
-   "cur": 20.33,
-   "date": "2026-12-25",
-   "q3": 86,
-   "q1": 96,
+   "scale": 216,
+   "turnover": 1.07,
+   "cur": 18.19,
+   "date": "2026-12-28",
+   "q3": 56,
+   "q1": 89,
    "qA": 99,
    "med": 0.46,
    "min": -4.79,
    "max": 23.53,
-   "days": 3265,
+   "days": 3266,
    "from": "2013-05-16"
   },
   {
    "code": "513300",
    "name": "纳斯达克ETF华夏",
    "dropped": 0,
-   "scale": 154,
-   "turnover": 3.66,
-   "cur": 18.83,
-   "date": "2026-12-25",
-   "q3": 92,
-   "q1": 98,
-   "qA": 100,
+   "scale": 152,
+   "turnover": 1.14,
+   "cur": 16.99,
+   "date": "2026-12-28",
+   "q3": 75,
+   "q1": 94,
+   "qA": 99,
    "med": 0.97,
    "min": -6.31,
    "max": 20.49,
-   "days": 1490,
+   "days": 1491,
    "from": "2020-11-06"
   },
   {
    "code": "159632",
    "name": "纳斯达克ETF华安",
    "dropped": 0,
-   "scale": 132,
-   "turnover": 2.07,
-   "cur": 16.96,
-   "date": "2026-12-25",
-   "q3": 87,
-   "q1": 97,
-   "qA": 99,
+   "scale": 131,
+   "turnover": 0.97,
+   "cur": 15.04,
+   "date": "2026-12-28",
+   "q3": 70,
+   "q1": 92,
+   "qA": 98,
    "med": 1.45,
    "min": -5.83,
    "max": 19.49,
-   "days": 1066,
+   "days": 1067,
    "from": "2022-08-04"
   },
   {
    "code": "159501",
    "name": "纳指ETF嘉实",
    "dropped": 0,
-   "scale": 156,
-   "turnover": 1.48,
-   "cur": 18.73,
-   "date": "2026-12-25",
-   "q3": 60,
-   "q1": 90,
-   "qA": 97,
-   "med": 1.42,
+   "scale": 154,
+   "turnover": 0.95,
+   "cur": 16.62,
+   "date": "2026-12-28",
+   "q3": 22,
+   "q1": 81,
+   "qA": 94,
+   "med": 1.43,
    "min": -6.7,
    "max": 23.66,
-   "days": 857,
+   "days": 858,
    "from": "2023-06-15"
   },
   {
    "code": "159659",
    "name": "纳斯达克100ETF招商",
    "dropped": 0,
-   "scale": 116,
-   "turnover": 1.6,
-   "cur": 18.26,
-   "date": "2026-12-25",
-   "q3": 84,
-   "q1": 96,
-   "qA": 99,
-   "med": 1.46,
+   "scale": 115,
+   "turnover": 0.7,
+   "cur": 16.65,
+   "date": "2026-12-28",
+   "q3": 63,
+   "q1": 91,
+   "qA": 97,
+   "med": 1.47,
    "min": -6.72,
    "max": 21.28,
-   "days": 890,
+   "days": 891,
    "from": "2023-04-26"
   },
   {
    "code": "159513",
    "name": "纳斯达克100ETF大成",
    "dropped": 0,
-   "scale": 103,
-   "turnover": 2.41,
-   "cur": 16.21,
-   "date": "2026-12-25",
-   "q3": 90,
-   "q1": 98,
-   "qA": 99,
-   "med": 1.26,
+   "scale": 102,
+   "turnover": 1.52,
+   "cur": 14.09,
+   "date": "2026-12-28",
+   "q3": 70,
+   "q1": 92,
+   "qA": 98,
+   "med": 1.27,
    "min": -6.38,
    "max": 18.61,
-   "days": 827,
+   "days": 828,
    "from": "2023-07-31"
   },
   {
    "code": "513110",
    "name": "纳指ETF华泰柏瑞",
    "dropped": 0,
-   "scale": 58,
-   "turnover": 1.67,
-   "cur": 15.67,
-   "date": "2026-12-25",
-   "q3": 84,
-   "q1": 96,
-   "qA": 99,
+   "scale": 57,
+   "turnover": 0.63,
+   "cur": 13.97,
+   "date": "2026-12-28",
+   "q3": 68,
+   "q1": 92,
+   "qA": 98,
    "med": 1.62,
    "min": -6.64,
    "max": 18.24,
-   "days": 915,
+   "days": 916,
    "from": "2023-03-21"
   },
   {
@@ -9831,33 +9831,33 @@ const PREM_SCAN = {
    "name": "纳指ETF汇添富",
    "dropped": 0,
    "scale": 62,
-   "turnover": 1.65,
-   "cur": 16.76,
-   "date": "2026-12-25",
-   "q3": 79,
-   "q1": 95,
-   "qA": 99,
+   "turnover": 0.43,
+   "cur": 15.31,
+   "date": "2026-12-28",
+   "q3": 65,
+   "q1": 91,
+   "qA": 97,
    "med": 1.63,
    "min": -6.36,
    "max": 20.98,
-   "days": 896,
+   "days": 897,
    "from": "2023-04-18"
   },
   {
    "code": "513390",
    "name": "纳指100ETF博时",
    "dropped": 0,
-   "scale": 69,
-   "turnover": 0.99,
-   "cur": 16.8,
-   "date": "2026-12-25",
-   "q3": 83,
-   "q1": 96,
-   "qA": 99,
+   "scale": 68,
+   "turnover": 0.43,
+   "cur": 15.25,
+   "date": "2026-12-28",
+   "q3": 65,
+   "q1": 91,
+   "qA": 98,
    "med": 2.34,
    "min": -6.7,
    "max": 19.97,
-   "days": 884,
+   "days": 885,
    "from": "2023-05-09"
   }
  ]
@@ -9870,7 +9870,7 @@ const PREM_SCAN = {
  * ⚠ 天数一律**交易日**；页面另给日历日约数（×1.4）✓
  * ⚠ n225 的统计起点是 1985（含 1989 泡沫那段 −82%）—— 尾部样本必须留着 ✓
  */
-const DD_HIST = {asOf: "2026-12-25",basis: "事件＝从历史最高点回撤首次触及 −10%，到收盘收复前高为止（未收复标 ongoing）；天数一律交易日；各指数只比百分比回撤、不取点位",thresh: 10,since: {ndx: "1995-01-01",spx: "1995-01-01",n225: "1985-01-01"},indices: {ndx: {asOf: "2026-12-24",since: "1995-01-01",source: "FRED NASDAQ100",degraded: false,days: 8051,latest: 28003.51,events: [{peak: "1995-09-11",trough: "1995-10-09",recover: "1995-11-02",dd: -10.3,toTrough: 20,toRecover: 18,total: 38,ongoing: false},{peak: "1995-11-03",trough: "1996-01-09",recover: "1996-02-08",dd: -14.04,toTrough: 44,toRecover: 22,total: 66,ongoing: false},{peak: "1996-06-05",trough: "1996-07-23",recover: "1996-09-13",dd: -14.44,toTrough: 33,toRecover: 37,total: 70,ongoing: false},{peak: "1997-01-22",trough: "1997-04-02",recover: "1997-05-05",dd: -15.3,toTrough: 48,toRecover: 23,total: 71,ongoing: false},{peak: "1997-10-09",trough: "1997-12-24",recover: "1998-02-19",dd: -18.22,toTrough: 53,toRecover: 37,total: 90,ongoing: false},{peak: "1998-07-20",trough: "1998-10-08",recover: "1998-11-09",dd: -22.99,toTrough: 57,toRecover: 22,total: 79,ongoing: false},{peak: "1999-02-01",trough: "1999-03-02",recover: "1999-03-29",dd: -11.37,toTrough: 20,toRecover: 19,total: 39,ongoing: false},{peak: "1999-04-09",trough: "1999-04-19",recover: "1999-04-26",dd: -11.87,toTrough: 6,toRecover: 5,total: 11,ongoing: false},{peak: "1999-04-26",trough: "1999-05-25",recover: "1999-06-21",dd: -11.57,toTrough: 21,toRecover: 18,total: 39,ongoing: false},{peak: "1999-07-16",trough: "1999-08-10",recover: "1999-08-25",dd: -12.02,toTrough: 17,toRecover: 11,total: 28,ongoing: false},{peak: "2000-01-03",trough: "2000-01-06",recover: "2000-01-19",dd: -11.86,toTrough: 3,toRecover: 8,total: 11,ongoing: false},{peak: "2000-01-21",trough: "2000-01-28",recover: "2000-02-03",dd: -10.49,toTrough: 5,toRecover: 4,total: 9,ongoing: false},{peak: "2000-03-27",trough: "2002-10-07",recover: "2015-11-03",dd: -82.9,toTrough: 634,toRecover: 3292,total: 3926,ongoing: false},{peak: "2015-11-03",trough: "2016-02-09",recover: "2016-07-28",dd: -16.34,toTrough: 66,toRecover: 118,total: 184,ongoing: false},{peak: "2018-01-26",trough: "2018-02-08",recover: "2018-03-09",dd: -10.21,toTrough: 9,toRecover: 20,total: 29,ongoing: false},{peak: "2018-03-12",trough: "2018-04-02",recover: "2018-06-04",dd: -10.38,toTrough: 14,toRecover: 44,total: 58,ongoing: false},{peak: "2018-08-29",trough: "2018-12-24",recover: "2019-04-17",dd: -22.99,toTrough: 80,toRecover: 78,total: 158,ongoing: false},{peak: "2019-05-03",trough: "2019-06-03",recover: "2019-07-03",dd: -11.06,toTrough: 20,toRecover: 22,total: 42,ongoing: false},{peak: "2020-02-19",trough: "2020-03-20",recover: "2020-06-05",dd: -28.03,toTrough: 22,toRecover: 53,total: 75,ongoing: false},{peak: "2020-09-02",trough: "2020-09-23",recover: "2020-12-01",dd: -12.78,toTrough: 14,toRecover: 48,total: 62,ongoing: false},{peak: "2021-02-12",trough: "2021-03-08",recover: "2021-04-09",dd: -10.93,toTrough: 15,toRecover: 23,total: 38,ongoing: false},{peak: "2021-11-19",trough: "2022-12-28",recover: "2023-12-15",dd: -35.56,toTrough: 277,toRecover: 243,total: 520,ongoing: false},{peak: "2024-07-10",trough: "2024-08-07",recover: "2024-11-06",dd: -13.58,toTrough: 20,toRecover: 64,total: 84,ongoing: false},{peak: "2025-02-19",trough: "2025-04-08",recover: "2025-06-24",dd: -22.93,toTrough: 34,toRecover: 52,total: 86,ongoing: false},{peak: "2025-10-29",trough: "2026-03-30",recover: "2026-04-15",dd: -12.12,toTrough: 103,toRecover: 11,total: 114,ongoing: false},{peak: "2026-06-02",trough: "2026-07-29",recover: "2026-09-22",dd: -11.31,toTrough: 39,toRecover: 38,total: 77,ongoing: false},{peak: "2026-10-06",trough: "2026-11-20",recover: null,dd: -19.84,toTrough: 33,toRecover: null,total: null,ongoing: true,age: 56,at: -10.32,rebound: 11.88}],stats: [{k: "d10",label: "−10 ~ −15%",n: 17,medianTotal: 39,medianToTrough: 20,medianToRecover: 20,p25: 29,p75: 66,within: [{days: 21,k: 3,n: 17},{days: 42,k: 10,n: 17},{days: 63,k: 12,n: 17},{days: 126,k: 17,n: 17}]},{k: "d15",label: "−15 ~ −20%",n: 3,medianTotal: 90,medianToTrough: 53,medianToRecover: 37,p25: 71,p75: 184,within: [{days: 21,k: 0,n: 3},{days: 42,k: 0,n: 3},{days: 63,k: 0,n: 3},{days: 126,k: 2,n: 3}]},{k: "d20",label: "−20 ~ −30%",n: 4,medianTotal: 83,medianToTrough: 46,medianToRecover: 53,p25: 79,p75: 158,within: [{days: 21,k: 0,n: 4},{days: 42,k: 0,n: 4},{days: 63,k: 0,n: 4},{days: 126,k: 3,n: 4}]},{k: "d30",label: "≤ −30%",n: 2,medianTotal: 2223,medianToTrough: 456,medianToRecover: 1768,p25: 520,p75: 3926,within: [{days: 21,k: 0,n: 2},{days: 42,k: 0,n: 2},{days: 63,k: 0,n: 2},{days: 126,k: 0,n: 2}]}]},spx: {asOf: "2026-12-24",since: "1995-01-01",source: "Tencent usINX（区间）",degraded: false,days: 8049,latest: 7430.93,events: [{peak: "1997-10-07",trough: "1997-10-27",recover: "1997-12-05",dd: -10.8,toTrough: 14,toRecover: 28,total: 42,ongoing: false},{peak: "1998-07-17",trough: "1998-08-31",recover: "1998-11-23",dd: -19.34,toTrough: 31,toRecover: 59,total: 90,ongoing: false},{peak: "1999-07-16",trough: "1999-10-15",recover: "1999-11-16",dd: -12.08,toTrough: 64,toRecover: 22,total: 86,ongoing: false},{peak: "2000-03-24",trough: "2002-10-09",recover: "2007-05-30",dd: -49.15,toTrough: 637,toRecover: 1166,total: 1803,ongoing: false},{peak: "2007-10-09",trough: "2009-03-09",recover: "2013-03-28",dd: -56.78,toTrough: 355,toRecover: 1021,total: 1376,ongoing: false},{peak: "2015-05-21",trough: "2016-02-11",recover: "2016-07-11",dd: -14.16,toTrough: 183,toRecover: 103,total: 286,ongoing: false},{peak: "2018-01-26",trough: "2018-02-08",recover: "2018-08-24",dd: -10.16,toTrough: 9,toRecover: 137,total: 146,ongoing: false},{peak: "2018-09-20",trough: "2018-12-24",recover: "2019-04-23",dd: -19.78,toTrough: 65,toRecover: 81,total: 146,ongoing: false},{peak: "2020-02-19",trough: "2020-03-23",recover: "2020-08-18",dd: -33.92,toTrough: 23,toRecover: 103,total: 126,ongoing: false},{peak: "2022-01-03",trough: "2022-10-12",recover: "2024-01-19",dd: -25.43,toTrough: 195,toRecover: 318,total: 513,ongoing: false},{peak: "2025-02-19",trough: "2025-04-08",recover: "2025-06-27",dd: -18.9,toTrough: 34,toRecover: 55,total: 89,ongoing: false},{peak: "2026-10-06",trough: "2026-12-15",recover: null,dd: -11.84,toTrough: 49,toRecover: null,total: null,ongoing: true,age: 56,at: -4.96,rebound: 7.8}],stats: [{k: "d10",label: "−10 ~ −15%",n: 4,medianTotal: 116,medianToTrough: 39,medianToRecover: 66,p25: 86,p75: 286,within: [{days: 21,k: 0,n: 4},{days: 42,k: 1,n: 4},{days: 63,k: 1,n: 4},{days: 126,k: 2,n: 4}]},{k: "d15",label: "−15 ~ −20%",n: 3,medianTotal: 90,medianToTrough: 34,medianToRecover: 59,p25: 89,p75: 146,within: [{days: 21,k: 0,n: 3},{days: 42,k: 0,n: 3},{days: 63,k: 0,n: 3},{days: 126,k: 2,n: 3}]},{k: "d20",label: "−20 ~ −30%",n: 1,medianTotal: 513,medianToTrough: 195,medianToRecover: 318,p25: 513,p75: 513,within: [{days: 21,k: 0,n: 1},{days: 42,k: 0,n: 1},{days: 63,k: 0,n: 1},{days: 126,k: 0,n: 1}]},{k: "d30",label: "≤ −30%",n: 3,medianTotal: 1376,medianToTrough: 355,medianToRecover: 1021,p25: 126,p75: 1803,within: [{days: 21,k: 0,n: 3},{days: 42,k: 0,n: 3},{days: 63,k: 0,n: 3},{days: 126,k: 1,n: 3}]}]},n225: {asOf: "2026-12-25",since: "1985-01-01",source: "FRED NIKKEI225",degraded: false,days: 10335,latest: 60245.04,events: [{peak: "1986-08-20",trough: "1986-10-22",recover: "1987-01-06",dd: -16.46,toTrough: 45,toRecover: 52,total: 97,ongoing: false},{peak: "1987-06-17",trough: "1987-07-22",recover: "1987-08-27",dd: -12.44,toTrough: 25,toRecover: 26,total: 51,ongoing: false},{peak: "1987-10-14",trough: "1987-11-11",recover: "1988-04-07",dd: -21.05,toTrough: 19,toRecover: 98,total: 117,ongoing: false},{peak: "1989-12-29",trough: "2009-03-10",recover: "2024-02-22",dd: -81.87,toTrough: 4720,toRecover: 3659,total: 8379,ongoing: false},{peak: "2024-07-11",trough: "2025-04-07",recover: "2025-08-12",dd: -26.26,toTrough: 178,toRecover: 86,total: 264,ongoing: false},{peak: "2026-02-27",trough: "2026-03-31",recover: "2026-04-16",dd: -13.23,toTrough: 21,toRecover: 12,total: 33,ongoing: false},{peak: "2026-06-25",trough: "2026-11-20",recover: null,dd: -22.01,toTrough: 99,toRecover: null,total: null,ongoing: true,age: 123,at: -16.75,rebound: 6.75}],stats: [{k: "d10",label: "−10 ~ −15%",n: 2,medianTotal: 42,medianToTrough: 23,medianToRecover: 19,p25: 33,p75: 51,within: [{days: 21,k: 0,n: 2},{days: 42,k: 1,n: 2},{days: 63,k: 2,n: 2},{days: 126,k: 2,n: 2}]},{k: "d15",label: "−15 ~ −20%",n: 1,medianTotal: 97,medianToTrough: 45,medianToRecover: 52,p25: 97,p75: 97,within: [{days: 21,k: 0,n: 1},{days: 42,k: 0,n: 1},{days: 63,k: 0,n: 1},{days: 126,k: 1,n: 1}]},{k: "d20",label: "−20 ~ −30%",n: 2,medianTotal: 191,medianToTrough: 99,medianToRecover: 92,p25: 117,p75: 264,within: [{days: 21,k: 0,n: 2},{days: 42,k: 0,n: 2},{days: 63,k: 0,n: 2},{days: 126,k: 1,n: 2}]},{k: "d30",label: "≤ −30%",n: 1,medianTotal: 8379,medianToTrough: 4720,medianToRecover: 3659,p25: 8379,p75: 8379,within: [{days: 21,k: 0,n: 1},{days: 42,k: 0,n: 1},{days: 63,k: 0,n: 1},{days: 126,k: 0,n: 1}]}]}}};
+const DD_HIST = {asOf: "2026-12-28",basis: "事件＝从历史最高点回撤首次触及 −10%，到收盘收复前高为止（未收复标 ongoing）；天数一律交易日；各指数只比百分比回撤、不取点位",thresh: 10,since: {ndx: "1995-01-01",spx: "1995-01-01",n225: "1985-01-01"},indices: {ndx: {asOf: "2026-12-28",since: "1995-01-01",source: "FRED NASDAQ100 + RECENT 补 1 根（2026-12-28~2026-12-28）",degraded: false,days: 8052,latest: 27924.634765625,events: [{peak: "1995-09-11",trough: "1995-10-09",recover: "1995-11-02",dd: -10.3,toTrough: 20,toRecover: 18,total: 38,ongoing: false},{peak: "1995-11-03",trough: "1996-01-09",recover: "1996-02-08",dd: -14.04,toTrough: 44,toRecover: 22,total: 66,ongoing: false},{peak: "1996-06-05",trough: "1996-07-23",recover: "1996-09-13",dd: -14.44,toTrough: 33,toRecover: 37,total: 70,ongoing: false},{peak: "1997-01-22",trough: "1997-04-02",recover: "1997-05-05",dd: -15.3,toTrough: 48,toRecover: 23,total: 71,ongoing: false},{peak: "1997-10-09",trough: "1997-12-24",recover: "1998-02-19",dd: -18.22,toTrough: 53,toRecover: 37,total: 90,ongoing: false},{peak: "1998-07-20",trough: "1998-10-08",recover: "1998-11-09",dd: -22.99,toTrough: 57,toRecover: 22,total: 79,ongoing: false},{peak: "1999-02-01",trough: "1999-03-02",recover: "1999-03-29",dd: -11.37,toTrough: 20,toRecover: 19,total: 39,ongoing: false},{peak: "1999-04-09",trough: "1999-04-19",recover: "1999-04-26",dd: -11.87,toTrough: 6,toRecover: 5,total: 11,ongoing: false},{peak: "1999-04-26",trough: "1999-05-25",recover: "1999-06-21",dd: -11.57,toTrough: 21,toRecover: 18,total: 39,ongoing: false},{peak: "1999-07-16",trough: "1999-08-10",recover: "1999-08-25",dd: -12.02,toTrough: 17,toRecover: 11,total: 28,ongoing: false},{peak: "2000-01-03",trough: "2000-01-06",recover: "2000-01-19",dd: -11.86,toTrough: 3,toRecover: 8,total: 11,ongoing: false},{peak: "2000-01-21",trough: "2000-01-28",recover: "2000-02-03",dd: -10.49,toTrough: 5,toRecover: 4,total: 9,ongoing: false},{peak: "2000-03-27",trough: "2002-10-07",recover: "2015-11-03",dd: -82.9,toTrough: 634,toRecover: 3292,total: 3926,ongoing: false},{peak: "2015-11-03",trough: "2016-02-09",recover: "2016-07-28",dd: -16.34,toTrough: 66,toRecover: 118,total: 184,ongoing: false},{peak: "2018-01-26",trough: "2018-02-08",recover: "2018-03-09",dd: -10.21,toTrough: 9,toRecover: 20,total: 29,ongoing: false},{peak: "2018-03-12",trough: "2018-04-02",recover: "2018-06-04",dd: -10.38,toTrough: 14,toRecover: 44,total: 58,ongoing: false},{peak: "2018-08-29",trough: "2018-12-24",recover: "2019-04-17",dd: -22.99,toTrough: 80,toRecover: 78,total: 158,ongoing: false},{peak: "2019-05-03",trough: "2019-06-03",recover: "2019-07-03",dd: -11.06,toTrough: 20,toRecover: 22,total: 42,ongoing: false},{peak: "2020-02-19",trough: "2020-03-20",recover: "2020-06-05",dd: -28.03,toTrough: 22,toRecover: 53,total: 75,ongoing: false},{peak: "2020-09-02",trough: "2020-09-23",recover: "2020-12-01",dd: -12.78,toTrough: 14,toRecover: 48,total: 62,ongoing: false},{peak: "2021-02-12",trough: "2021-03-08",recover: "2021-04-09",dd: -10.93,toTrough: 15,toRecover: 23,total: 38,ongoing: false},{peak: "2021-11-19",trough: "2022-12-28",recover: "2023-12-15",dd: -35.56,toTrough: 277,toRecover: 243,total: 520,ongoing: false},{peak: "2024-07-10",trough: "2024-08-07",recover: "2024-11-06",dd: -13.58,toTrough: 20,toRecover: 64,total: 84,ongoing: false},{peak: "2025-02-19",trough: "2025-04-08",recover: "2025-06-24",dd: -22.93,toTrough: 34,toRecover: 52,total: 86,ongoing: false},{peak: "2025-10-29",trough: "2026-03-30",recover: "2026-04-15",dd: -12.12,toTrough: 103,toRecover: 11,total: 114,ongoing: false},{peak: "2026-06-02",trough: "2026-07-29",recover: "2026-09-22",dd: -11.31,toTrough: 39,toRecover: 38,total: 77,ongoing: false},{peak: "2026-10-06",trough: "2026-11-20",recover: null,dd: -19.84,toTrough: 33,toRecover: null,total: null,ongoing: true,age: 57,at: -10.57,rebound: 11.57}],stats: [{k: "d10",label: "−10 ~ −15%",n: 17,medianTotal: 39,medianToTrough: 20,medianToRecover: 20,p25: 29,p75: 66,within: [{days: 21,k: 3,n: 17},{days: 42,k: 10,n: 17},{days: 63,k: 12,n: 17},{days: 126,k: 17,n: 17}]},{k: "d15",label: "−15 ~ −20%",n: 3,medianTotal: 90,medianToTrough: 53,medianToRecover: 37,p25: 71,p75: 184,within: [{days: 21,k: 0,n: 3},{days: 42,k: 0,n: 3},{days: 63,k: 0,n: 3},{days: 126,k: 2,n: 3}]},{k: "d20",label: "−20 ~ −30%",n: 4,medianTotal: 83,medianToTrough: 46,medianToRecover: 53,p25: 79,p75: 158,within: [{days: 21,k: 0,n: 4},{days: 42,k: 0,n: 4},{days: 63,k: 0,n: 4},{days: 126,k: 3,n: 4}]},{k: "d30",label: "≤ −30%",n: 2,medianTotal: 2223,medianToTrough: 456,medianToRecover: 1768,p25: 520,p75: 3926,within: [{days: 21,k: 0,n: 2},{days: 42,k: 0,n: 2},{days: 63,k: 0,n: 2},{days: 126,k: 0,n: 2}]}]},spx: {asOf: "2026-12-28",since: "1995-01-01",source: "Tencent usINX（区间）",degraded: false,days: 8050,latest: 7418.97,events: [{peak: "1997-10-07",trough: "1997-10-27",recover: "1997-12-05",dd: -10.8,toTrough: 14,toRecover: 28,total: 42,ongoing: false},{peak: "1998-07-17",trough: "1998-08-31",recover: "1998-11-23",dd: -19.34,toTrough: 31,toRecover: 59,total: 90,ongoing: false},{peak: "1999-07-16",trough: "1999-10-15",recover: "1999-11-16",dd: -12.08,toTrough: 64,toRecover: 22,total: 86,ongoing: false},{peak: "2000-03-24",trough: "2002-10-09",recover: "2007-05-30",dd: -49.15,toTrough: 637,toRecover: 1166,total: 1803,ongoing: false},{peak: "2007-10-09",trough: "2009-03-09",recover: "2013-03-28",dd: -56.78,toTrough: 355,toRecover: 1021,total: 1376,ongoing: false},{peak: "2015-05-21",trough: "2016-02-11",recover: "2016-07-11",dd: -14.16,toTrough: 183,toRecover: 103,total: 286,ongoing: false},{peak: "2018-01-26",trough: "2018-02-08",recover: "2018-08-24",dd: -10.16,toTrough: 9,toRecover: 137,total: 146,ongoing: false},{peak: "2018-09-20",trough: "2018-12-24",recover: "2019-04-23",dd: -19.78,toTrough: 65,toRecover: 81,total: 146,ongoing: false},{peak: "2020-02-19",trough: "2020-03-23",recover: "2020-08-18",dd: -33.92,toTrough: 23,toRecover: 103,total: 126,ongoing: false},{peak: "2022-01-03",trough: "2022-10-12",recover: "2024-01-19",dd: -25.43,toTrough: 195,toRecover: 318,total: 513,ongoing: false},{peak: "2025-02-19",trough: "2025-04-08",recover: "2025-06-27",dd: -18.9,toTrough: 34,toRecover: 55,total: 89,ongoing: false},{peak: "2026-10-06",trough: "2026-12-15",recover: null,dd: -11.84,toTrough: 49,toRecover: null,total: null,ongoing: true,age: 57,at: -5.12,rebound: 7.62}],stats: [{k: "d10",label: "−10 ~ −15%",n: 4,medianTotal: 116,medianToTrough: 39,medianToRecover: 66,p25: 86,p75: 286,within: [{days: 21,k: 0,n: 4},{days: 42,k: 1,n: 4},{days: 63,k: 1,n: 4},{days: 126,k: 2,n: 4}]},{k: "d15",label: "−15 ~ −20%",n: 3,medianTotal: 90,medianToTrough: 34,medianToRecover: 59,p25: 89,p75: 146,within: [{days: 21,k: 0,n: 3},{days: 42,k: 0,n: 3},{days: 63,k: 0,n: 3},{days: 126,k: 2,n: 3}]},{k: "d20",label: "−20 ~ −30%",n: 1,medianTotal: 513,medianToTrough: 195,medianToRecover: 318,p25: 513,p75: 513,within: [{days: 21,k: 0,n: 1},{days: 42,k: 0,n: 1},{days: 63,k: 0,n: 1},{days: 126,k: 0,n: 1}]},{k: "d30",label: "≤ −30%",n: 3,medianTotal: 1376,medianToTrough: 355,medianToRecover: 1021,p25: 126,p75: 1803,within: [{days: 21,k: 0,n: 3},{days: 42,k: 0,n: 3},{days: 63,k: 0,n: 3},{days: 126,k: 1,n: 3}]}]},n225: {asOf: "2026-12-28",since: "1985-01-01",source: "FRED NIKKEI225",degraded: false,days: 10336,latest: 59947.27,events: [{peak: "1986-08-20",trough: "1986-10-22",recover: "1987-01-06",dd: -16.46,toTrough: 45,toRecover: 52,total: 97,ongoing: false},{peak: "1987-06-17",trough: "1987-07-22",recover: "1987-08-27",dd: -12.44,toTrough: 25,toRecover: 26,total: 51,ongoing: false},{peak: "1987-10-14",trough: "1987-11-11",recover: "1988-04-07",dd: -21.05,toTrough: 19,toRecover: 98,total: 117,ongoing: false},{peak: "1989-12-29",trough: "2009-03-10",recover: "2024-02-22",dd: -81.87,toTrough: 4720,toRecover: 3659,total: 8379,ongoing: false},{peak: "2024-07-11",trough: "2025-04-07",recover: "2025-08-12",dd: -26.26,toTrough: 178,toRecover: 86,total: 264,ongoing: false},{peak: "2026-02-27",trough: "2026-03-31",recover: "2026-04-16",dd: -13.23,toTrough: 21,toRecover: 12,total: 33,ongoing: false},{peak: "2026-06-25",trough: "2026-11-20",recover: null,dd: -22.01,toTrough: 99,toRecover: null,total: null,ongoing: true,age: 124,at: -17.16,rebound: 6.22}],stats: [{k: "d10",label: "−10 ~ −15%",n: 2,medianTotal: 42,medianToTrough: 23,medianToRecover: 19,p25: 33,p75: 51,within: [{days: 21,k: 0,n: 2},{days: 42,k: 1,n: 2},{days: 63,k: 2,n: 2},{days: 126,k: 2,n: 2}]},{k: "d15",label: "−15 ~ −20%",n: 1,medianTotal: 97,medianToTrough: 45,medianToRecover: 52,p25: 97,p75: 97,within: [{days: 21,k: 0,n: 1},{days: 42,k: 0,n: 1},{days: 63,k: 0,n: 1},{days: 126,k: 1,n: 1}]},{k: "d20",label: "−20 ~ −30%",n: 2,medianTotal: 191,medianToTrough: 99,medianToRecover: 92,p25: 117,p75: 264,within: [{days: 21,k: 0,n: 2},{days: 42,k: 0,n: 2},{days: 63,k: 0,n: 2},{days: 126,k: 1,n: 2}]},{k: "d30",label: "≤ −30%",n: 1,medianTotal: 8379,medianToTrough: 4720,medianToRecover: 3659,p25: 8379,p75: 8379,within: [{days: 21,k: 0,n: 1},{days: 42,k: 0,n: 1},{days: 63,k: 0,n: 1},{days: 126,k: 0,n: 1}]}]}}};
 
 /* AUTO：持有 QDII 的月均 / 年均溢价（2026-12-17 加）—— 由 scripts/build-prem-hist.mjs 整块重写。
    只放三只持有 QDII：纳指ETF广发（159941）/ 标普500ETF南方（513650）/ 日经225ETF华安（513880）。
@@ -9878,7 +9878,7 @@ const DD_HIST = {asOf: "2026-12-25",basis: "事件＝从历史最高点回撤首
      PREM_LOG（成交价 ÷ 当日净值）**不同源**，三套别互相校验 ✗。
    ⚠ monthly[].avg 是交易日等权平均、不是月末快照；yearly[].partial=true 表示当年未走完 ✓。 */
 const PREM_HIST = {
- "asOf": "2026-12-25",
+ "asOf": "2026-12-28",
  "basis": "月均/年均＝区间内每个交易日溢价的等权平均；溢价(t)＝收盘价(t)÷前一交易日单位净值−1；缺前一交易日净值整天跳过；|溢价|>30% 剔脏；样本不足的月/年记 null（不拿 0 冒充）；当年标 partial",
  "window": {
   "years": 3,
@@ -9888,7 +9888,7 @@ const PREM_HIST = {
   "159941": {
    "name": "纳指ETF广发",
    "from": "2015-07-14",
-   "days": 2765,
+   "days": 2766,
    "dropped": 0,
    "monthly": [
     {
@@ -10069,7 +10069,7 @@ const PREM_HIST = {
     {
      "m": "2026-12",
      "avg": 17.53,
-     "n": 19
+     "n": 20
     }
    ],
    "yearly": [
@@ -10085,8 +10085,8 @@ const PREM_HIST = {
     },
     {
      "y": 2026,
-     "avg": 9.21,
-     "n": 238,
+     "avg": 9.24,
+     "n": 239,
      "partial": true
     }
    ]
@@ -10094,7 +10094,7 @@ const PREM_HIST = {
   "513650": {
    "name": "标普500ETF南方",
    "from": "2023-04-06",
-   "days": 904,
+   "days": 905,
    "dropped": 0,
    "monthly": [
     {
@@ -10274,8 +10274,8 @@ const PREM_HIST = {
     },
     {
      "m": "2026-12",
-     "avg": 9.26,
-     "n": 19
+     "avg": 9.21,
+     "n": 20
     }
    ],
    "yearly": [
@@ -10291,8 +10291,8 @@ const PREM_HIST = {
     },
     {
      "y": 2026,
-     "avg": 4.98,
-     "n": 238,
+     "avg": 5,
+     "n": 239,
      "partial": true
     }
    ]
@@ -10300,7 +10300,7 @@ const PREM_HIST = {
   "513880": {
    "name": "日经225ETF华安",
    "from": "2019-06-26",
-   "days": 1822,
+   "days": 1823,
    "dropped": 0,
    "monthly": [
     {
@@ -10480,8 +10480,8 @@ const PREM_HIST = {
     },
     {
      "m": "2026-12",
-     "avg": 2.78,
-     "n": 19
+     "avg": 2.73,
+     "n": 20
     }
    ],
    "yearly": [
@@ -10497,8 +10497,8 @@ const PREM_HIST = {
     },
     {
      "y": 2026,
-     "avg": 3.62,
-     "n": 238,
+     "avg": 3.61,
+     "n": 239,
      "partial": true
     }
    ]
@@ -10510,9 +10510,9 @@ const PREM_HIST = {
    只放**当年**这一行；已完结年份在 yearly.js（那个一年才变一次）✓
    由 scripts/build-yearly.mjs 整块重写 */
 const YEARLY_YTD = {
- "asOf": "2026-12-25",
+ "asOf": "2026-12-28",
  "y": 2026,
- "basis": "当年未走完 → 三列只代表「年初到 2026-12-25」；已完结年份在 yearly.js",
+ "basis": "当年未走完 → 三列只代表「年初到 2026-12-28」；已完结年份在 yearly.js",
  "ndx": {
   "y": 2026,
   "yr": 10.91,
@@ -10521,19 +10521,19 @@ const YEARLY_YTD = {
  },
  "spx": {
   "y": 2026,
-  "yr": 8.55,
+  "yr": 8.38,
   "runup": 23.25,
   "dd": -11.84
  },
  "n225": {
   "y": 2026,
-  "yr": 19.68,
+  "yr": 19.09,
   "runup": 41.72,
   "dd": -22.01
  }
 };
 const DDHIST = {
- "asOf": "2026-12-24",
+ "asOf": "2026-12-28",
  "basis": "事件＝RECENT 真实指数收盘（2025-01 起）；分布/条件统计＝近 10 年代理序列（2016-08-22 → 2026-08-26）",
  "events": [
   {
@@ -10634,8 +10634,8 @@ const DDHIST = {
    "rank": 5,
    "rankOf": 18,
    "ongoing": true,
-   "curDate": "2026-12-24",
-   "rebound": 11.88,
+   "curDate": "2026-12-28",
+   "rebound": 11.57,
    "label": "11 月"
   }
  ],
@@ -10664,7 +10664,7 @@ const DDHIST = {
 };
 
 const HOLD_HIST = {
- "asOf": "2026-12-25",
+ "asOf": "2026-12-29",
  "source": "Tencent qfq daily + POSITIONS.log",
  "items": [
   {
@@ -10672,7 +10672,7 @@ const HOLD_HIST = {
    "name": "纳指ETF广发",
    "idx": "ndx",
    "first": "2026-06-23",
-   "last": "2026-12-25",
+   "last": "2026-12-29",
    "closed": false,
    "closedDate": null,
    "realized": 0,
@@ -10680,7 +10680,7 @@ const HOLD_HIST = {
    "ifHeld": null,
    "qty": 242700,
    "avg": 1.5878,
-   "pl": 21408,
+   "pl": 17524,
    "pts": [
     [
      "2026-06-23",
@@ -11577,6 +11577,20 @@ const HOLD_HIST = {
      242700,
      1.5878,
      385358
+    ],
+    [
+     "2026-12-28",
+     12913,
+     242700,
+     1.5878,
+     385358
+    ],
+    [
+     "2026-12-29",
+     17524,
+     242700,
+     1.5878,
+     385358
     ]
    ],
    "phantom": []
@@ -11586,7 +11600,7 @@ const HOLD_HIST = {
    "name": "标普500ETF南方",
    "idx": "spx",
    "first": "2026-06-24",
-   "last": "2026-12-25",
+   "last": "2026-12-29",
    "closed": false,
    "closedDate": null,
    "realized": 0,
@@ -11594,7 +11608,7 @@ const HOLD_HIST = {
    "ifHeld": null,
    "qty": 149000,
    "avg": 1.9487,
-   "pl": 1691,
+   "pl": -991,
    "pts": [
     [
      "2026-06-24",
@@ -12484,6 +12498,20 @@ const HOLD_HIST = {
      149000,
      1.9487,
      290349
+    ],
+    [
+     "2026-12-28",
+     -842,
+     149000,
+     1.9487,
+     290349
+    ],
+    [
+     "2026-12-29",
+     -991,
+     149000,
+     1.9487,
+     290349
     ]
    ],
    "phantom": []
@@ -12493,7 +12521,7 @@ const HOLD_HIST = {
    "name": "日经225ETF华安",
    "idx": "n225",
    "first": "2026-06-23",
-   "last": "2026-12-25",
+   "last": "2026-12-29",
    "closed": false,
    "closedDate": null,
    "realized": 0,
@@ -12501,7 +12529,7 @@ const HOLD_HIST = {
    "ifHeld": null,
    "qty": 49800,
    "avg": 2.0343,
-   "pl": -8134,
+   "pl": -7885,
    "pts": [
     [
      "2026-06-23",
@@ -13398,6 +13426,20 @@ const HOLD_HIST = {
      49800,
      2.0343,
      101310
+    ],
+    [
+     "2026-12-28",
+     -8832,
+     49800,
+     2.0343,
+     101310
+    ],
+    [
+     "2026-12-29",
+     -7885,
+     49800,
+     2.0343,
+     101310
     ]
    ],
    "phantom": []
@@ -13412,7 +13454,7 @@ const HOLD_HIST = {
    "closedDate": "2026-10-09",
    "realized": -5275,
    "invested": 39715,
-   "ifHeld": -1289,
+   "ifHeld": -1264,
    "qty": 0,
    "avg": 2.0139,
    "pl": -176,
@@ -14419,6 +14461,20 @@ const HOLD_HIST = {
      2100,
      2.0139,
      4229
+    ],
+    [
+     "2026-12-28",
+     -1522,
+     2100,
+     2.0139,
+     4229
+    ],
+    [
+     "2026-12-29",
+     -1457,
+     2100,
+     2.0139,
+     4229
     ]
    ]
   },
@@ -14432,7 +14488,7 @@ const HOLD_HIST = {
    "closedDate": "2026-10-09",
    "realized": -13217,
    "invested": 85674,
-   "ifHeld": -16249,
+   "ifHeld": -16401,
    "qty": 0,
    "avg": 5.3852,
    "pl": -12772,
@@ -15334,6 +15390,20 @@ const HOLD_HIST = {
      15200,
      5.3852,
      81856
+    ],
+    [
+     "2026-12-28",
+     -29902,
+     15200,
+     5.3852,
+     81856
+    ],
+    [
+     "2026-12-29",
+     -29096,
+     15200,
+     5.3852,
+     81856
     ]
    ]
   },
@@ -15347,7 +15417,7 @@ const HOLD_HIST = {
    "closedDate": "2026-11-06",
    "realized": -2586,
    "invested": 40396,
-   "ifHeld": 995,
+   "ifHeld": 1438,
    "qty": 0,
    "avg": 0.7305,
    "pl": -1631,
@@ -15612,6 +15682,20 @@ const HOLD_HIST = {
      55300,
      0.7305,
      40396
+    ],
+    [
+     "2026-12-28",
+     -1852,
+     55300,
+     0.7305,
+     40396
+    ],
+    [
+     "2026-12-29",
+     -1133,
+     55300,
+     0.7305,
+     40396
     ]
    ]
   },
@@ -15625,7 +15709,7 @@ const HOLD_HIST = {
    "closedDate": "2026-12-09",
    "realized": 80,
    "invested": 4788,
-   "ifHeld": -666,
+   "ifHeld": -618,
    "qty": 0,
    "avg": 0.798,
    "pl": 90,
@@ -15743,6 +15827,20 @@ const HOLD_HIST = {
      6000,
      0.798,
      4788
+    ],
+    [
+     "2026-12-28",
+     -606,
+     6000,
+     0.798,
+     4788
+    ],
+    [
+     "2026-12-29",
+     -528,
+     6000,
+     0.798,
+     4788
     ]
    ]
   },
@@ -15756,7 +15854,7 @@ const HOLD_HIST = {
    "closedDate": "2026-12-15",
    "realized": 134,
    "invested": 4746,
-   "ifHeld": -678,
+   "ifHeld": -630,
    "qty": 0,
    "avg": 0.791,
    "pl": 162,
@@ -15832,6 +15930,20 @@ const HOLD_HIST = {
      6000,
      0.791,
      4746
+    ],
+    [
+     "2026-12-28",
+     -564,
+     6000,
+     0.791,
+     4746
+    ],
+    [
+     "2026-12-29",
+     -486,
+     6000,
+     0.791,
+     4746
     ]
    ]
   },
@@ -15840,7 +15952,7 @@ const HOLD_HIST = {
    "name": "科创半导体ETF华夏",
    "idx": "kc",
    "first": "2026-12-17",
-   "last": "2026-12-25",
+   "last": "2026-12-29",
    "closed": false,
    "closedDate": null,
    "realized": -2372,
@@ -15848,7 +15960,7 @@ const HOLD_HIST = {
    "ifHeld": null,
    "qty": 11900,
    "avg": 0.803,
-   "pl": -1202,
+   "pl": -1107,
    "pts": [
     [
      "2026-12-17",
@@ -15895,6 +16007,20 @@ const HOLD_HIST = {
     [
      "2026-12-25",
      -1202,
+     11900,
+     0.803,
+     9556
+    ],
+    [
+     "2026-12-28",
+     -1261,
+     11900,
+     0.803,
+     9556
+    ],
+    [
+     "2026-12-29",
+     -1107,
      11900,
      0.803,
      9556
@@ -15958,13 +16084,13 @@ const FLOWS = [];   // 留空（收入侧指纹，不入库）
 /* 指数口径（scripts/build-index-pos.mjs 生成）：ETF 的跟踪指数读数 ——
    588170 做过份额拆分，ETF 价格跨拆分不可比；指数无拆分、无溢价，用它算「买在历史什么位置」才干净 ✓ */
 const INDEX_POS = {
-  "asOf": "2026-12-25",
+  "asOf": "2026-12-28",
   "items": {
     "588170": {
       "code": "950125",
       "name": "上证科创板半导体材料设备",
-      "px": 3010.33,
-      "pxDate": "2026-12-25",
+      "px": 2991.55,
+      "pxDate": "2026-12-28",
       "lo52": 2148.29,
       "hi52": 5844.1,
       "lo52Date": "2025-12-31",
@@ -16108,9 +16234,9 @@ const INDEX_POS = {
             "toRecover": null,
             "total": null,
             "ongoing": true,
-            "age": 115,
-            "at": -48.49,
-            "rebound": 20.64
+            "age": 116,
+            "at": -48.81,
+            "rebound": 19.89
           }
         ],
         "stats": [
@@ -16246,27 +16372,27 @@ const INDEX_POS = {
       },
       "spanYears": 2.4,
       "thin": true,
-      "bars": 587
+      "bars": 588
     }
   }
 };
 
 const TREND = {
-  "asOf": "2026-12-25",
+  "asOf": "2026-12-29",
   "note": "场内标的的技术面读数（东财日线 fqt=1）：均线 / RSI14（简单窗口）/ 52 周位置 / MACD(12,26,9)。MACD 与 RSI 只作观察、不进任何决策。由 scripts/build-trend.mjs 生成。",
   "items": {
     "159941": {
       "name": "纳指ETF广发",
       "closed": false,
-      "px": 1.676,
-      "pxDate": "2026-12-25",
-      "ma50": 1.609,
-      "ma200": 1.573,
+      "px": 1.656,
+      "pxDate": "2026-12-29",
+      "ma50": 1.606,
+      "ma200": 1.577,
       "aboveMa50": true,
       "aboveMa200": true,
-      "rsi14": 71,
-      "pos52": 82,
-      "pos52c": 82,
+      "rsi14": 68,
+      "pos52": 78,
+      "pos52c": 78,
       "pos52Lo": 1.244,
       "pos52Hi": 1.769,
       "hi52": 1.769,
@@ -16283,29 +16409,29 @@ const TREND = {
         "2026-09": 1.735,
         "2026-10": 1.649,
         "2026-11": 1.6,
-        "2026-12": 1.676
+        "2026-12": 1.656
       },
-      "distHi": -5.3,
-      "dif": 0.0129,
-      "dea": -0.0036,
+      "distHi": -6.4,
+      "dif": 0.0166,
+      "dea": 0.0034,
       "bull": true,
       "aboveZero": true,
       "crossType": "gold",
       "crossDate": "2026-12-17",
-      "crossAgo": 6
+      "crossAgo": 8
     },
     "160644": {
       "name": "港美互联网LOF",
       "closed": true,
-      "px": 1.308,
-      "pxDate": "2026-12-25",
-      "ma50": 1.413,
-      "ma200": 1.732,
+      "px": 1.318,
+      "pxDate": "2026-12-29",
+      "ma50": 1.397,
+      "ma200": 1.729,
       "aboveMa50": false,
       "aboveMa200": false,
-      "rsi14": 52,
-      "pos52": 7,
-      "pos52c": 5,
+      "rsi14": 57,
+      "pos52": 8,
+      "pos52c": 6,
       "pos52Lo": 1.221,
       "pos52Hi": 2.473,
       "hi52": 2.473,
@@ -16322,30 +16448,30 @@ const TREND = {
         "2026-09": 1.978,
         "2026-10": 1.599,
         "2026-11": 1.351,
-        "2026-12": 1.308
+        "2026-12": 1.318
       },
-      "distHi": -47.1,
-      "dif": -0.0278,
-      "dea": -0.0411,
+      "distHi": -46.7,
+      "dif": -0.0237,
+      "dea": -0.0354,
       "bull": true,
       "aboveZero": false,
       "crossType": "gold",
       "crossDate": "2026-11-30",
-      "crossAgo": 19
+      "crossAgo": 21
     },
     "513310": {
       "name": "中韩半导体ETF华泰",
       "closed": true,
-      "px": 3.481,
-      "pxDate": "2026-12-25",
-      "ma50": 3.663,
-      "ma200": 4.595,
+      "px": 3.471,
+      "pxDate": "2026-12-29",
+      "ma50": 3.647,
+      "ma200": 4.589,
       "aboveMa50": false,
       "aboveMa200": false,
-      "rsi14": 38,
+      "rsi14": 33,
       "pos52": 26,
       "pos52c": 26,
-      "pos52Lo": 2.348,
+      "pos52Lo": 2.361,
       "pos52Hi": 6.687,
       "hi52": 6.687,
       "lo52": 2.355,
@@ -16361,29 +16487,29 @@ const TREND = {
         "2026-09": 4.697,
         "2026-10": 3.704,
         "2026-11": 3.872,
-        "2026-12": 3.481
+        "2026-12": 3.471
       },
-      "distHi": -47.9,
-      "dif": -0.0385,
-      "dea": -0.0204,
+      "distHi": -48.1,
+      "dif": -0.0583,
+      "dea": -0.0331,
       "bull": false,
       "aboveZero": false,
       "crossType": "death",
       "crossDate": "2026-12-23",
-      "crossAgo": 2
+      "crossAgo": 4
     },
     "513650": {
       "name": "标普500ETF南方",
       "closed": false,
-      "px": 1.96,
-      "pxDate": "2026-12-25",
-      "ma50": 1.935,
-      "ma200": 1.898,
+      "px": 1.942,
+      "pxDate": "2026-12-29",
+      "ma50": 1.933,
+      "ma200": 1.9,
       "aboveMa50": true,
       "aboveMa200": true,
-      "rsi14": 63,
-      "pos52": 78,
-      "pos52c": 77,
+      "rsi14": 58,
+      "pos52": 74,
+      "pos52c": 73,
       "pos52Lo": 1.61,
       "pos52Hi": 2.06,
       "hi52": 2.06,
@@ -16400,29 +16526,29 @@ const TREND = {
         "2026-09": 2.004,
         "2026-10": 1.982,
         "2026-11": 1.92,
-        "2026-12": 1.96
+        "2026-12": 1.942
       },
-      "distHi": -4.9,
-      "dif": 0.0007,
-      "dea": -0.0086,
+      "distHi": -5.7,
+      "dif": 0.0039,
+      "dea": -0.0043,
       "bull": true,
       "aboveZero": true,
       "crossType": "gold",
       "crossDate": "2026-12-21",
-      "crossAgo": 4
+      "crossAgo": 6
     },
     "513880": {
       "name": "日经225ETF华安",
       "closed": false,
-      "px": 1.871,
-      "pxDate": "2026-12-25",
-      "ma50": 1.933,
+      "px": 1.876,
+      "pxDate": "2026-12-29",
+      "ma50": 1.924,
       "ma200": 2.016,
       "aboveMa50": false,
       "aboveMa200": false,
-      "rsi14": 51,
+      "rsi14": 53,
       "pos52": 31,
-      "pos52c": 30,
+      "pos52c": 31,
       "pos52Lo": 1.63,
       "pos52Hi": 2.418,
       "hi52": 2.418,
@@ -16439,29 +16565,29 @@ const TREND = {
         "2026-09": 2.188,
         "2026-10": 2.057,
         "2026-11": 1.913,
-        "2026-12": 1.871
+        "2026-12": 1.876
       },
-      "distHi": -22.6,
-      "dif": -0.0121,
-      "dea": -0.0207,
+      "distHi": -22.4,
+      "dif": -0.0117,
+      "dea": -0.0176,
       "bull": true,
       "aboveZero": false,
       "crossType": "gold",
       "crossDate": "2026-11-30",
-      "crossAgo": 19
+      "crossAgo": 21
     },
     "588170": {
       "name": "科创半导体ETF华夏",
       "closed": false,
-      "px": 0.702,
-      "pxDate": "2026-12-25",
-      "ma50": 0.73,
-      "ma200": 0.83,
+      "px": 0.709,
+      "pxDate": "2026-12-29",
+      "ma50": 0.726,
+      "ma200": 0.831,
       "aboveMa50": false,
       "aboveMa200": false,
-      "rsi14": 36,
-      "pos52": 27,
-      "pos52c": 24,
+      "rsi14": 27,
+      "pos52": 28,
+      "pos52c": 25,
       "pos52Lo": 0.441,
       "pos52Hi": 1.397,
       "hi52": 1.397,
@@ -16478,16 +16604,16 @@ const TREND = {
         "2026-09": 0.91,
         "2026-10": 0.586,
         "2026-11": 0.811,
-        "2026-12": 0.702
+        "2026-12": 0.709
       },
-      "distHi": -49.7,
-      "dif": -0.0008,
-      "dea": 0.0114,
+      "distHi": -49.2,
+      "dif": -0.009,
+      "dea": 0.0045,
       "bull": false,
       "aboveZero": false,
       "crossType": "death",
       "crossDate": "2026-12-22",
-      "crossAgo": 3
+      "crossAgo": 5
     }
   }
 };
@@ -16670,7 +16796,7 @@ const ACCT_STATS = {
  * 候选清单与综合费率是 MANUAL，在脚本顶部 UNIVERSE 里改；费率只用于展示，不参与计算。
  * ⚠ 本块由脚本整块重写，手工编辑会在下次运行时被覆盖；rows 必须按 final 降序（页面取首行作最好）。 */
 const ALT_BACKTEST = {
-  asOf: "2026-12-25",
+  asOf: "2026-12-28",
   source: "腾讯前复权日K + 东财历史净值",
   method: "每笔按实际花费金额买候选当日收盘价（前复权）；基准同口径重算；佣金相抵；费率已含在净值内",
   reverse: {
@@ -16690,34 +16816,34 @@ const ALT_BACKTEST = {
         added: 14402,
         nFlows: 55,
         first: "2026-09-07",
-        to: "2026-12-25",
-        base: 33648.26,
-        baseRet: -0.038621,
+        to: "2026-12-28",
+        base: 33629.53,
+        baseRet: -0.039156,
         mineCode: "159941",
         mineName: "纳指ETF广发",
-        mineFinal: 36001.77,
-        mineDiff: 2353.51,
-        mineDiffPp: 0.067243,
+        mineFinal: 35249.94,
+        mineDiff: 1620.41,
+        mineDiffPp: 0.046297,
         rows: [
           {
             code: "513300",
             name: "纳斯达克ETF华夏",
             rate: 0.8,
             mine: false,
-            final: 36338.52,
-            ret: 0.038243,
-            diff: 2690.25,
-            diffPp: 0.076864
+            final: 35786.54,
+            ret: 0.022473,
+            diff: 2157.01,
+            diffPp: 0.061629
           },
           {
             code: "159941",
             name: "纳指ETF广发",
             rate: 1,
             mine: true,
-            final: 36001.77,
-            ret: 0.028622,
-            diff: 2353.51,
-            diffPp: 0.067243
+            final: 35249.94,
+            ret: 0.007141,
+            diff: 1620.41,
+            diffPp: 0.046297
           }
         ],
         allBest: {
@@ -16738,34 +16864,34 @@ const ALT_BACKTEST = {
         added: 3680,
         nFlows: 18,
         first: "2026-09-07",
-        to: "2026-12-25",
-        base: 24085.32,
-        baseRet: -0.058432,
+        to: "2026-12-28",
+        base: 24071.7,
+        baseRet: -0.058964,
         mineCode: "159941",
         mineName: "纳指ETF广发",
-        mineFinal: 26406.91,
-        mineDiff: 2321.59,
-        mineDiffPp: 0.090758,
+        mineFinal: 25855.45,
+        mineDiff: 1783.76,
+        mineDiffPp: 0.069733,
         rows: [
           {
             code: "513300",
             name: "纳斯达克ETF华夏",
             rate: 0.8,
             mine: false,
-            final: 26645.21,
-            ret: 0.041642,
-            diff: 2559.89,
-            diffPp: 0.100074
+            final: 26240.47,
+            ret: 0.02582,
+            diff: 2168.78,
+            diffPp: 0.084784
           },
           {
             code: "159941",
             name: "纳指ETF广发",
             rate: 1,
             mine: true,
-            final: 26406.91,
-            ret: 0.032326,
-            diff: 2321.59,
-            diffPp: 0.090758
+            final: 25855.45,
+            ret: 0.010768,
+            diff: 1783.76,
+            diffPp: 0.069733
           }
         ],
         allBest: {
@@ -16786,34 +16912,34 @@ const ALT_BACKTEST = {
         added: 1365,
         nFlows: 20,
         first: "2026-09-07",
-        to: "2026-12-25",
-        base: 4074.79,
-        baseRet: -0.066485,
+        to: "2026-12-28",
+        base: 4072.83,
+        baseRet: -0.066934,
         mineCode: "159941",
         mineName: "纳指ETF广发",
-        mineFinal: 4456.86,
-        mineDiff: 382.07,
-        mineDiffPp: 0.08753,
+        mineFinal: 4363.79,
+        mineDiff: 290.96,
+        mineDiffPp: 0.066657,
         rows: [
           {
             code: "513300",
             name: "纳斯达克ETF华夏",
             rate: 0.8,
             mine: false,
-            final: 4509.79,
-            ret: 0.033172,
-            diff: 435,
-            diffPp: 0.099657
+            final: 4441.29,
+            ret: 0.017478,
+            diff: 368.46,
+            diffPp: 0.084412
           },
           {
             code: "159941",
             name: "纳指ETF广发",
             rate: 1,
             mine: true,
-            final: 4456.86,
-            ret: 0.021045,
-            diff: 382.07,
-            diffPp: 0.08753
+            final: 4363.79,
+            ret: -0.000278,
+            diff: 290.96,
+            diffPp: 0.066657
           }
         ],
         allBest: {
@@ -16834,34 +16960,34 @@ const ALT_BACKTEST = {
         added: 1365,
         nFlows: 20,
         first: "2026-09-07",
-        to: "2026-12-25",
-        base: 4071.44,
-        baseRet: -0.067253,
+        to: "2026-12-28",
+        base: 4069.44,
+        baseRet: -0.067712,
         mineCode: "159941",
         mineName: "纳指ETF广发",
-        mineFinal: 4456.86,
-        mineDiff: 385.42,
-        mineDiffPp: 0.088298,
+        mineFinal: 4363.79,
+        mineDiff: 294.35,
+        mineDiffPp: 0.067434,
         rows: [
           {
             code: "513300",
             name: "纳斯达克ETF华夏",
             rate: 0.8,
             mine: false,
-            final: 4509.79,
-            ret: 0.033172,
-            diff: 438.35,
-            diffPp: 0.100425
+            final: 4441.29,
+            ret: 0.017478,
+            diff: 371.85,
+            diffPp: 0.08519
           },
           {
             code: "159941",
             name: "纳指ETF广发",
             rate: 1,
             mine: true,
-            final: 4456.86,
-            ret: 0.021045,
-            diff: 385.42,
-            diffPp: 0.088298
+            final: 4363.79,
+            ret: -0.000278,
+            diff: 294.35,
+            diffPp: 0.067434
           }
         ],
         allBest: {
@@ -16882,34 +17008,34 @@ const ALT_BACKTEST = {
         added: 195.9,
         nFlows: 4,
         first: "2026-09-07",
-        to: "2026-12-25",
-        base: 13823.24,
-        baseRet: -0.005522,
+        to: "2026-12-28",
+        base: 13816.04,
+        baseRet: -0.00604,
         mineCode: "513650",
         mineName: "标普500ETF南方",
-        mineFinal: 14569.69,
-        mineDiff: 746.45,
-        mineDiffPp: 0.053702,
+        mineFinal: 14443.32,
+        mineDiff: 627.28,
+        mineDiffPp: 0.045128,
         rows: [
           {
             code: "159655",
             name: "标普500ETF华夏",
             rate: 0.75,
             mine: false,
-            final: 14783.49,
-            ret: 0.06356,
-            diff: 960.25,
-            diffPp: 0.069083
+            final: 14590.72,
+            ret: 0.049692,
+            diff: 774.69,
+            diffPp: 0.055733
           },
           {
             code: "513650",
             name: "标普500ETF南方",
             rate: 0.75,
             mine: true,
-            final: 14569.69,
-            ret: 0.048179,
-            diff: 746.45,
-            diffPp: 0.053702
+            final: 14443.32,
+            ret: 0.039088,
+            diff: 627.28,
+            diffPp: 0.045128
           }
         ],
         allBest: {
@@ -16921,10 +17047,10 @@ const ALT_BACKTEST = {
     total: {
       n: 5,
       cost: 83210,
-      base: 79703.05,
-      mineFinal: 85892.09,
-      diff: 6189.04,
-      diffPp: 0.074379
+      base: 79659.54,
+      mineFinal: 84276.29,
+      diff: 4616.75,
+      diffPp: 0.055483
     }
   },
   groups: [
@@ -16933,14 +17059,14 @@ const ALT_BACKTEST = {
       label: "纳指100",
       mine: "159941",
       first: "2026-06-23",
-      to: "2026-12-25",
+      to: "2026-12-28",
       trades: 48,
       sells: 0,
       total: 385357.6,
       real: {
         units: 242700,
-        final: 406765.2,
-        ret: 0.055553
+        final: 398270.7,
+        ret: 0.033509
       },
       rows: [
         {
@@ -16948,44 +17074,14 @@ const ALT_BACKTEST = {
           name: "纳斯达克ETF华夏",
           rate: 0.8,
           size: 133,
-          final: 408951.75,
-          ret: 0.061227,
-          retFlat: 0.050347,
-          navRet: -0.062341,
+          final: 402739.83,
+          ret: 0.045107,
+          retFlat: 0.034392,
+          navRet: -0.062059,
           premStart: 0.070723,
-          premEnd: 0.188327,
-          diff: 3081.77,
-          diffPp: 0.007997,
-          mine: false
-        },
-        {
-          code: "159941",
-          name: "纳指ETF广发",
-          rate: 1,
-          size: 347.2,
-          final: 405869.98,
-          ret: 0.053229,
-          retFlat: 0.041257,
-          navRet: -0.066818,
-          premStart: 0.087799,
-          premEnd: 0.200057,
-          diff: 0,
-          diffPp: 0,
-          mine: true
-        },
-        {
-          code: "159632",
-          name: "纳斯达克ETF华安",
-          rate: 0.8,
-          size: 113.1,
-          final: 404983.21,
-          ret: 0.050928,
-          retFlat: 0.040144,
-          navRet: -0.061959,
-          premStart: 0.071492,
-          premEnd: 0.169552,
-          diff: -886.77,
-          diffPp: -0.002301,
+          premEnd: 0.169925,
+          diff: 5345.65,
+          diffPp: 0.013872,
           mine: false
         },
         {
@@ -16993,59 +17089,59 @@ const ALT_BACKTEST = {
           name: "纳斯达克100ETF招商",
           rate: 0.65,
           size: 101,
-          final: 404034.83,
-          ret: 0.048467,
-          retFlat: 0.036548,
-          navRet: -0.060959,
+          final: 398291.86,
+          ret: 0.033564,
+          retFlat: 0.021815,
+          navRet: -0.06147,
           premStart: 0.078509,
-          premEnd: 0.182636,
-          diff: -1835.16,
-          diffPp: -0.004762,
+          premEnd: 0.166461,
+          diff: 897.68,
+          diffPp: 0.002329,
           mine: false
         },
         {
-          code: "159513",
-          name: "纳斯达克100ETF大成",
-          rate: 1,
-          size: 75.1,
-          final: 403574.89,
-          ret: 0.047274,
-          retFlat: 0.036754,
-          navRet: -0.066339,
-          premStart: 0.076056,
-          premEnd: 0.162148,
-          diff: -2295.1,
-          diffPp: -0.005956,
+          code: "159632",
+          name: "纳斯达克ETF华安",
+          rate: 0.8,
+          size: 113.1,
+          final: 398141.18,
+          ret: 0.033173,
+          retFlat: 0.022572,
+          navRet: -0.062445,
+          premStart: 0.071492,
+          premEnd: 0.150388,
+          diff: 747,
+          diffPp: 0.001938,
           mine: false
+        },
+        {
+          code: "159941",
+          name: "纳指ETF广发",
+          rate: 1,
+          size: 347.2,
+          final: 397394.18,
+          ret: 0.031235,
+          retFlat: 0.019512,
+          navRet: -0.067353,
+          premStart: 0.087799,
+          premEnd: 0.17567,
+          diff: 0,
+          diffPp: 0,
+          mine: true
         },
         {
           code: "513390",
           name: "纳指100ETF博时",
           rate: 0.65,
           size: 42.5,
-          final: 402752.99,
-          ret: 0.045141,
-          retFlat: 0.034611,
-          navRet: -0.06267,
+          final: 397166.05,
+          ret: 0.030643,
+          retFlat: 0.020259,
+          navRet: -0.063206,
           premStart: 0.077411,
-          premEnd: 0.168033,
-          diff: -3116.99,
-          diffPp: -0.008089,
-          mine: false
-        },
-        {
-          code: "513110",
-          name: "纳指ETF华泰柏瑞",
-          rate: 1,
-          size: 51,
-          final: 402409.63,
-          ret: 0.04425,
-          retFlat: 0.033799,
-          navRet: -0.062819,
-          premStart: 0.070541,
-          premEnd: 0.156729,
-          diff: -3460.35,
-          diffPp: -0.00898,
+          premEnd: 0.152489,
+          diff: -228.13,
+          diffPp: -0.000592,
           mine: false
         },
         {
@@ -17053,29 +17149,14 @@ const ALT_BACKTEST = {
           name: "纳指ETF汇添富",
           rate: 0.65,
           size: 49.4,
-          final: 402174.71,
-          ret: 0.04364,
-          retFlat: 0.031983,
-          navRet: -0.062592,
+          final: 396951.66,
+          ret: 0.030086,
+          retFlat: 0.018581,
+          navRet: -0.063096,
           premStart: 0.082172,
-          premEnd: 0.167637,
-          diff: -3695.28,
-          diffPp: -0.009589,
-          mine: false
-        },
-        {
-          code: "513100",
-          name: "纳指ETF国泰",
-          rate: 0.8,
-          size: 194.9,
-          final: 402095.2,
-          ret: 0.043434,
-          retFlat: 0.031895,
-          navRet: -0.063721,
-          premStart: 0.089069,
-          premEnd: 0.203317,
-          diff: -3774.79,
-          diffPp: -0.009796,
+          premEnd: 0.153093,
+          diff: -442.52,
+          diffPp: -0.001148,
           mine: false
         },
         {
@@ -17083,14 +17164,59 @@ const ALT_BACKTEST = {
           name: "纳指ETF富国",
           rate: 0.6,
           size: 25,
-          final: 401949.15,
-          ret: 0.043055,
-          retFlat: 0.032084,
-          navRet: -0.063131,
+          final: 396561.6,
+          ret: 0.029074,
+          retFlat: 0.01825,
+          navRet: -0.063657,
           premStart: 0.080598,
-          premEnd: 0.173068,
-          diff: -3920.84,
-          diffPp: -0.010175,
+          premEnd: 0.157995,
+          diff: -832.58,
+          diffPp: -0.002161,
+          mine: false
+        },
+        {
+          code: "513110",
+          name: "纳指ETF华泰柏瑞",
+          rate: 1,
+          size: 51,
+          final: 396256.09,
+          ret: 0.028281,
+          retFlat: 0.017991,
+          navRet: -0.063342,
+          premStart: 0.070541,
+          premEnd: 0.139677,
+          diff: -1138.09,
+          diffPp: -0.002953,
+          mine: false
+        },
+        {
+          code: "159513",
+          name: "纳斯达克100ETF大成",
+          rate: 1,
+          size: 75.1,
+          final: 395989.73,
+          ret: 0.02759,
+          retFlat: 0.017269,
+          navRet: -0.066819,
+          premStart: 0.076056,
+          premEnd: 0.140892,
+          diff: -1404.45,
+          diffPp: -0.003645,
+          mine: false
+        },
+        {
+          code: "513100",
+          name: "纳指ETF国泰",
+          rate: 0.8,
+          size: 194.9,
+          final: 394764.87,
+          ret: 0.024412,
+          retFlat: 0.013083,
+          navRet: -0.064172,
+          premStart: 0.089069,
+          premEnd: 0.18195,
+          diff: -2629.31,
+          diffPp: -0.006823,
           mine: false
         },
         {
@@ -17098,14 +17224,14 @@ const ALT_BACKTEST = {
           name: "纳指ETF易方达",
           rate: 0.6,
           size: 50.3,
-          final: 400538.62,
-          ret: 0.039395,
-          retFlat: 0.026894,
-          navRet: -0.062399,
+          final: 394156.31,
+          ret: 0.022833,
+          retFlat: 0.010531,
+          navRet: -0.062884,
           premStart: 0.097233,
-          premEnd: 0.189205,
-          diff: -5331.36,
-          diffPp: -0.013835,
+          premEnd: 0.170861,
+          diff: -3237.87,
+          diffPp: -0.008402,
           mine: false
         },
         {
@@ -17113,14 +17239,14 @@ const ALT_BACKTEST = {
           name: "纳指ETF嘉实",
           rate: 0.6,
           size: 124.5,
-          final: 393793.4,
-          ret: 0.021891,
-          retFlat: 0.010075,
-          navRet: -0.063164,
+          final: 386616.35,
+          ret: 0.003266,
+          retFlat: -0.008334,
+          navRet: -0.063644,
           premStart: 0.103761,
-          premEnd: 0.18729,
-          diff: -12076.58,
-          diffPp: -0.031339,
+          premEnd: 0.166249,
+          diff: -10777.83,
+          diffPp: -0.027968,
           mine: false
         }
       ],
@@ -17129,23 +17255,23 @@ const ALT_BACKTEST = {
           code: "021000",
           name: "南方纳指100 I",
           rate: 0.66,
-          final: 385414.72,
-          ret: 0.000148,
-          retFlat: -0.003799,
-          navRet: -0.05926,
-          diff: -20455.27,
-          diffPp: -0.053081
+          final: 385200.18,
+          ret: -0.000408,
+          retFlat: -0.004353,
+          navRet: -0.059784,
+          diff: -12194,
+          diffPp: -0.031643
         },
         {
           code: "021778",
           name: "广发纳指100 F",
           rate: 1.18,
-          final: 384458.97,
-          ret: -0.002332,
-          retFlat: -0.00616,
-          navRet: -0.070954,
-          diff: -21411.01,
-          diffPp: -0.055561
+          final: 384241.55,
+          ret: -0.002896,
+          retFlat: -0.006722,
+          navRet: -0.071479,
+          diff: -13152.63,
+          diffPp: -0.034131
         }
       ]
     },
@@ -17154,14 +17280,14 @@ const ALT_BACKTEST = {
       label: "标普500",
       mine: "513650",
       first: "2026-06-24",
-      to: "2026-12-25",
+      to: "2026-12-28",
       trades: 31,
       sells: 0,
       total: 290349.1,
       real: {
         units: 149000,
-        final: 292040,
-        ret: 0.005824
+        final: 289507,
+        ret: -0.0029
       },
       rows: [
         {
@@ -17169,14 +17295,14 @@ const ALT_BACKTEST = {
           name: "标普500ETF国泰",
           rate: 0.75,
           size: 8.4,
-          final: 296308.07,
-          ret: 0.020523,
-          retFlat: 0.0166,
-          navRet: -0.008532,
+          final: 292284.49,
+          ret: 0.006666,
+          retFlat: 0.002795,
+          navRet: -0.009069,
           premStart: 0.053931,
-          premEnd: 0.116042,
-          diff: 4336.89,
-          diffPp: 0.014937,
+          premEnd: 0.101484,
+          diff: 2845.71,
+          diffPp: 0.009801,
           mine: false
         },
         {
@@ -17184,14 +17310,14 @@ const ALT_BACKTEST = {
           name: "标普500ETF华夏",
           rate: 0.75,
           size: 39.4,
-          final: 295749.47,
-          ret: 0.0186,
-          retFlat: 0.014677,
-          navRet: -0.008007,
+          final: 291893.15,
+          ret: 0.005318,
+          retFlat: 0.001446,
+          navRet: -0.007678,
           premStart: 0.037679,
-          premEnd: 0.102449,
-          diff: 3778.29,
-          diffPp: 0.013013,
+          premEnd: 0.087713,
+          diff: 2454.38,
+          diffPp: 0.008453,
           mine: false
         },
         {
@@ -17199,44 +17325,44 @@ const ALT_BACKTEST = {
           name: "标普500ETF南方",
           rate: 0.75,
           size: 77.2,
-          final: 291971.18,
-          ret: 0.005587,
-          retFlat: 0.001799,
-          navRet: -0.006583,
+          final: 289438.77,
+          ret: -0.003135,
+          retFlat: -0.00689,
+          navRet: -0.007137,
           premStart: 0.041713,
-          premEnd: 0.091496,
+          premEnd: 0.082632,
           diff: 0,
           diffPp: 0,
           mine: true
-        },
-        {
-          code: "513500",
-          name: "标普500ETF博时",
-          rate: 0.8,
-          size: 240.2,
-          final: 291524.95,
-          ret: 0.00405,
-          retFlat: 0.000518,
-          navRet: -0.007876,
-          premStart: 0.062629,
-          premEnd: 0.109272,
-          diff: -446.23,
-          diffPp: -0.001537,
-          mine: false
         },
         {
           code: "161125",
           name: "易方达标普500LOF",
           rate: 1,
           size: null,
-          final: 290072.09,
-          ret: -0.000954,
-          retFlat: -0.004665,
-          navRet: -0.006567,
+          final: 288256.3,
+          ret: -0.007208,
+          retFlat: -0.010896,
+          navRet: -0.007092,
           premStart: 0.02735,
-          premEnd: 0.055954,
-          diff: -1899.09,
-          diffPp: -0.006541,
+          premEnd: 0.049899,
+          diff: -1182.47,
+          diffPp: -0.004073,
+          mine: false
+        },
+        {
+          code: "513500",
+          name: "标普500ETF博时",
+          rate: 0.8,
+          size: 240.2,
+          final: 287620.1,
+          ret: -0.009399,
+          retFlat: -0.012883,
+          navRet: -0.008424,
+          premStart: 0.062629,
+          premEnd: 0.095018,
+          diff: -1818.67,
+          diffPp: -0.006264,
           mine: false
         }
       ],
@@ -17245,12 +17371,12 @@ const ALT_BACKTEST = {
           code: "018738",
           name: "博时标普500联接E",
           rate: 0.81,
-          final: 285689.89,
-          ret: -0.016047,
-          retFlat: -0.016962,
-          navRet: -0.004592,
-          diff: -6281.29,
-          diffPp: -0.021634
+          final: 285541.08,
+          ret: -0.016559,
+          retFlat: -0.017474,
+          navRet: -0.005111,
+          diff: -3897.7,
+          diffPp: -0.013424
         }
       ]
     }
@@ -17611,165 +17737,165 @@ const BENCH = {
 /* AUTO_META_START: source dates, not fetch dates. */
 const SOURCE_META = {
   "ndx": {
-    "asOf": "2026-12-24",
+    "asOf": "2026-12-28",
     "source": "Yahoo ^NDX",
-    "fetchedAt": "2026-12-26T17:38:32.375Z",
+    "fetchedAt": "2026-12-29T04:01:46.964Z",
     "status": "ok",
     "methodology": "10y available high; 52w intraday range; simple-window RSI14"
   },
   "spx": {
-    "asOf": "2026-12-24",
+    "asOf": "2026-12-28",
     "source": "Yahoo ^GSPC",
-    "fetchedAt": "2026-12-26T17:38:32.375Z",
+    "fetchedAt": "2026-12-29T04:01:46.964Z",
     "status": "ok",
     "methodology": "10y available high; 52w intraday range; simple-window RSI14"
   },
   "monthly": {
-    "asOf": "2026-12-24",
+    "asOf": "2026-12-28",
     "source": "NDX/SPX close-to-close aggregation",
-    "fetchedAt": "2026-12-26T17:38:32.375Z",
+    "fetchedAt": "2026-12-29T04:01:46.964Z",
     "status": "ok"
   },
   "vix": {
-    "asOf": "2026-12-24",
+    "asOf": "2026-12-28",
     "source": "CBOE VIX_History.csv (official)",
-    "fetchedAt": "2026-12-26T17:38:32.375Z",
+    "fetchedAt": "2026-12-29T04:01:46.964Z",
     "status": "ok"
   },
   "tnx": {
-    "asOf": "2026-12-24",
+    "asOf": "2026-12-28",
     "source": "Yahoo ^TNX",
-    "fetchedAt": "2026-12-26T17:38:32.375Z",
+    "fetchedAt": "2026-12-29T04:01:46.964Z",
     "status": "ok"
   },
   "fx": {
-    "asOf": "2026-12-24",
+    "asOf": "2026-12-28",
     "source": "Frankfurter",
-    "fetchedAt": "2026-12-26T17:38:32.375Z",
+    "fetchedAt": "2026-12-29T04:01:46.964Z",
     "status": "ok"
   },
   "tnx2": {
-    "asOf": "2026-12-24",
+    "asOf": "2026-12-28",
     "source": "US Treasury par yield curve (US government work)",
-    "fetchedAt": "2026-12-26T17:38:32.375Z",
+    "fetchedAt": "2026-12-29T04:01:46.964Z",
     "status": "ok"
   },
   "peFwd": {
-    "asOf": "2026-12-25",
+    "asOf": "2026-12-28",
     "source": "History of Market sp500 (forwardOwn 序列)",
-    "fetchedAt": "2026-12-26T17:38:32.375Z",
+    "fetchedAt": "2026-12-29T04:01:46.964Z",
     "status": "ok"
   },
   "peTtm": {
-    "asOf": "2026-12-26",
+    "asOf": "2026-12-29",
     "source": "History of Market sp500 (trailing 序列)",
-    "fetchedAt": "2026-12-26T17:38:32.375Z",
+    "fetchedAt": "2026-12-29T04:01:46.964Z",
     "status": "ok"
   },
   "pePct": {
-    "asOf": "2026-12-25",
+    "asOf": "2026-12-28",
     "source": "History of Market sp500",
-    "fetchedAt": "2026-12-26T17:38:32.375Z",
+    "fetchedAt": "2026-12-29T04:01:46.964Z",
     "status": "ok"
   },
   "ndxPeFwd": {
-    "asOf": "2026-12-25",
+    "asOf": "2026-12-28",
     "source": "History of Market ndx (forwardOwn 序列)",
-    "fetchedAt": "2026-12-26T17:38:32.375Z",
+    "fetchedAt": "2026-12-29T04:01:46.964Z",
     "status": "ok"
   },
   "ndxPePct": {
-    "asOf": "2026-12-25",
+    "asOf": "2026-12-28",
     "source": "History of Market ndx",
-    "fetchedAt": "2026-12-26T17:38:32.375Z",
+    "fetchedAt": "2026-12-29T04:01:46.964Z",
     "status": "ok"
   },
   "cape": {
-    "asOf": "2026-12-24",
+    "asOf": "2026-12-28",
     "source": "History of Market sp500 (CAPE series, CC BY 4.0)",
-    "fetchedAt": "2026-12-26T17:38:32.375Z",
+    "fetchedAt": "2026-12-29T04:01:46.964Z",
     "status": "ok"
   },
   "putcall": {
-    "asOf": "2026-12-24",
+    "asOf": "2026-12-28",
     "source": "CBOE total put/call",
-    "fetchedAt": "2026-12-26T17:38:32.375Z",
+    "fetchedAt": "2026-12-29T04:01:46.964Z",
     "status": "ok"
   },
   "etfNdx": {
-    "asOf": "2026-12-25",
+    "asOf": "2026-12-28",
     "source": "Tencent sz159941 qfq (latest price)",
-    "fetchedAt": "2026-12-26T17:38:32.375Z",
+    "fetchedAt": "2026-12-29T04:01:46.964Z",
     "status": "ok"
   },
   "premium:159941": {
-    "asOf": "2026-12-24",
+    "asOf": "2026-12-25",
     "source": "Eastmoney NAV + Tencent price",
-    "fetchedAt": "2026-12-26T17:38:32.375Z",
+    "fetchedAt": "2026-12-29T04:01:46.964Z",
     "status": "ok",
-    "priceDate": "2026-12-25",
+    "priceDate": "2026-12-28",
     "basis": "asynchronous price/NAV ratio, not contemporaneous premium"
   },
   "hkus": {
-    "asOf": "2026-12-25",
+    "asOf": "2026-12-28",
     "source": "Tencent sz160644 qfq (latest price)",
-    "fetchedAt": "2026-12-26T17:38:32.375Z",
+    "fetchedAt": "2026-12-29T04:01:46.964Z",
     "status": "ok"
   },
   "premium:160644": {
-    "asOf": "2026-12-24",
+    "asOf": "2026-12-25",
     "source": "Eastmoney NAV + Tencent price",
-    "fetchedAt": "2026-12-26T17:38:32.375Z",
+    "fetchedAt": "2026-12-29T04:01:46.964Z",
     "status": "ok",
-    "priceDate": "2026-12-25",
+    "priceDate": "2026-12-28",
     "basis": "asynchronous price/NAV ratio, not contemporaneous premium"
   },
   "kr": {
-    "asOf": "2026-12-25",
+    "asOf": "2026-12-28",
     "source": "Tencent sh513310 qfq (latest price)",
-    "fetchedAt": "2026-12-26T17:38:32.375Z",
+    "fetchedAt": "2026-12-29T04:01:46.964Z",
     "status": "ok"
   },
   "premium:513310": {
-    "asOf": "2026-12-25",
+    "asOf": "2026-12-28",
     "source": "Eastmoney NAV + Tencent price",
-    "fetchedAt": "2026-12-26T17:38:32.375Z",
+    "fetchedAt": "2026-12-29T04:01:46.964Z",
     "status": "ok",
-    "priceDate": "2026-12-25",
+    "priceDate": "2026-12-28",
     "basis": "asynchronous price/NAV ratio, not contemporaneous premium"
   },
   "etfSpx": {
-    "asOf": "2026-12-25",
+    "asOf": "2026-12-28",
     "source": "Tencent sh513650 qfq (latest price)",
-    "fetchedAt": "2026-12-26T17:38:32.375Z",
+    "fetchedAt": "2026-12-29T04:01:46.964Z",
     "status": "ok"
   },
   "premium:513650": {
-    "asOf": "2026-12-24",
+    "asOf": "2026-12-25",
     "source": "Eastmoney NAV + Tencent price",
-    "fetchedAt": "2026-12-26T17:38:32.375Z",
+    "fetchedAt": "2026-12-29T04:01:46.964Z",
     "status": "ok",
-    "priceDate": "2026-12-25",
+    "priceDate": "2026-12-28",
     "basis": "asynchronous price/NAV ratio, not contemporaneous premium"
   },
   "n225": {
-    "asOf": "2026-12-25",
+    "asOf": "2026-12-28",
     "source": "Tencent sh513880 qfq (latest price)",
-    "fetchedAt": "2026-12-26T17:38:32.375Z",
+    "fetchedAt": "2026-12-29T04:01:46.964Z",
     "status": "ok"
   },
   "premium:513880": {
-    "asOf": "2026-12-25",
+    "asOf": "2026-12-28",
     "source": "Eastmoney NAV + Tencent price",
-    "fetchedAt": "2026-12-26T17:38:32.375Z",
+    "fetchedAt": "2026-12-29T04:01:46.964Z",
     "status": "ok",
-    "priceDate": "2026-12-25",
+    "priceDate": "2026-12-28",
     "basis": "asynchronous price/NAV ratio, not contemporaneous premium"
   },
   "crosscheck": {
-    "asOf": "2026-12-24",
+    "asOf": "2026-12-28",
     "source": "Sina gb_$ndx / gb_$inx + CBOE SPX_History.csv",
-    "fetchedAt": "2026-12-26T17:38:32.375Z",
+    "fetchedAt": "2026-12-29T04:01:46.964Z",
     "status": "ok",
     "deltaPct": 0,
     "compared": "NDX(Sina) -0.00%, SPX(Sina) -0.00%, SPX(CBOE) 0.00%"
@@ -17780,9 +17906,9 @@ const SOURCE_META = {
     "status": "manual"
   },
   "nikkei": {
-    "asOf": "2026-12-25",
+    "asOf": "2026-12-29",
     "source": "Eastmoney 100.N225",
-    "fetchedAt": "2026-12-26T17:38:32.375Z",
+    "fetchedAt": "2026-12-29T04:01:46.964Z",
     "status": "ok"
   }
 };
