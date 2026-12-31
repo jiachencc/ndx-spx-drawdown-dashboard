@@ -10225,6 +10225,29 @@ function addDistOf(code, basisArg, fromDate) {
   const amt = out.reduce((a, x) => a + x.amt, 0);
   return { rows: out, miss: miss, n: n, amt: amt };
 }
+/* 买入当时的溢价 chip（2026-12-31 用户：「52周区间 的明细里也标上当时购买的溢价」）——
+   与逐笔流水的溢价 chip 同源（PREM_LOG：成交价 ÷ 当日单位净值 − 1），三处逐笔明细共用这一个。
+   ⚠ 必须用 function 声明：会被前部的持仓卡代码调用，写成 const 会撞 TDZ（见 addDistBasis 的注释）。
+   ⚠ 没收录（QDII 净值未公布 / 新成交）时给「溢价 —」，绝不拿当前溢价冒充当时的 ✓ */
+function premAtBuyHtml(sym, d) {
+  const tbl = (typeof PREM_LOG !== "undefined" && PREM_LOG && PREM_LOG.items && PREM_LOG.items[sym]) || {};
+  const v = tbl[d];
+  if (!Number.isFinite(v)) {
+    return '<span class="ad-prem" title="' + esc(d + " 当时溢价未收录（" + d + " 的当日单位净值尚未公布；PREM_LOG 由 scripts/fetch-trade-premium.mjs 更新）") + '">—</span>';
+  }
+  const cls = v >= 10 ? " hot" : (v < 0 ? " cold" : "");
+  return '<span class="ad-prem' + cls + '" title="当时溢价 ' + (v >= 0 ? "+" : "") + v.toFixed(1)
+    + "% ＝ 成交价 ÷ 当日单位净值 − 1（与逐笔流水同源）"
+    + (v >= 10 ? "；≥10% 属近三年高位——2023-06 至 2026-10 的中位数只有 2.4%" : v < 0 ? "；折价买入，比净值还便宜" : "") + '">'
+    + (v >= 0 ? "+" : "") + v.toFixed(1) + "%</span>";
+}
+/* 逐笔明细的表头（2026-12-31 用户：「做成表格格式化对齐…有表头可能更清晰」）——
+   三处逐笔明细共用同一个 5 列模板：日期 / 成交价或标的 / 金额 / 当时回撤 / 当时溢价。
+   列宽与数据行完全一致（只靠同一套 grid class），表头只是多一个 .ad-th 着色 + 下边线 ✓ */
+function tradeDetailHeadHtml(base, cols) {
+  return '<div class="' + base + ' ad-th" aria-hidden="true">'
+    + cols.map((c) => "<span>" + c + "</span>").join("") + "</div>";
+}
 /* 每只持仓卡里的**迷你版**（2026-11-22，用户：「我其实也想看到每个 ETF 对应的加仓分布」）——
    只占两行：一条堆叠条（按金额占比）＋ 一行非零档位明细；
    不铺 5 行是因为持仓卡本身已有 12 行，再 ×5 会把「一屏看一只」彻底挤没 ✗ */
@@ -10252,6 +10275,7 @@ function addDistMiniHtml(code) {
       + '<div class="ad-mini-sum"><b>' + ORD[i].replace(/ /g, "") + '</b> 档 · '
       + r.n + ' 笔 · <b>' + (r.amt / 10000).toFixed(2) + ' 万</b> · 占这只 <b>'
       + (r.amt / d.amt * 100).toFixed(0) + '%</b></div>'
+      + tradeDetailHeadHtml("ad-di", ["日期", "成交价", "金额", "当时回撤", "当时溢价"])
       + r.items.slice().sort((x, y) => (x.d < y.d ? -1 : 1)).map((x) =>
         /* ⚠ 这段 title 里含 HTML 的 `"`，**必须全程用单引号**拼 —— 用双引号会提前把字符串截断 ✗
            （这个坑今天第 4 次了：凡往 HTML 属性里拼值，片段一律单引号） */
@@ -10261,7 +10285,8 @@ function addDistMiniHtml(code) {
           + '<span class="ad-di-d">' + mdOf(x.d) + "</span>"
           + '<span class="ad-di-s">' + (x.cost || 0).toFixed(4) + "</span>"
           + '<span class="ad-di-a">' + (x.amt / 10000).toFixed(2) + " 万</span>"
-          + '<span class="ad-di-dd">' + x.dd.toFixed(1).replace("-", "−") + "%</span></div>").join("")
+          + '<span class="ad-di-dd">' + x.dd.toFixed(1).replace("-", "−") + "%</span>"
+          + premAtBuyHtml(x.sym, x.d) + "</div>").join("")
       + "</div>" : "")).join("");
   return '<div class="ad-mini" title="按买入时该标的距 52 周高的回撤归档（分母取该月及之前 12 个月的月末收盘最高）'
     + ' —— 颜色越深＝档位越深；条长与占比都按<b>买入金额</b>（非笔数）；点档位胶囊看这一档的逐笔">'
@@ -10319,7 +10344,7 @@ function renderAddDist() {
   const maxAmt = Math.max.apply(null, agg.map((a) => a.amt));
   /* 明细行（2026-11-22）：点开某档 → 该档逐笔（日期 / 标的 / 金额 / 当时回撤）。
      ⚠ 点击区域是**整行**（约 30px 高），不是那根 6px 的色条 —— 手机上点 6px 根本点不中 ✗ */
-  const detailOf = (items) => items
+  const detailOf = (items) => tradeDetailHeadHtml("ad-di", ["日期", "标的", "金额", "当时回撤", "当时溢价"]) + items
     .slice().sort((x, y) => (x.d < y.d ? -1 : x.d > y.d ? 1 : 0))
     .map((x) => '<div class="ad-di" title="' + mdOf(x.d) + ' 成交 ' + (x.cost || 0).toFixed(4)
       + '；该月及之前 12 个月的月末收盘最高 ' + (x.hi || 0).toFixed(3) + '（' + (x.hiMonth || '—')
@@ -10328,7 +10353,7 @@ function renderAddDist() {
       + '<span class="ad-di-s">' + esc(String(x.sym).replace(/ETF.*$/, "")) + "</span>"
       + '<span class="ad-di-a">' + (x.amt / 10000).toFixed(2) + " 万</span>"
       + '<span class="ad-di-dd">' + x.dd.toFixed(1).replace("-", "−") + "%</span>"
-      + "</div>").join("");
+      + premAtBuyHtml(x.sym, x.d) + "</div>").join("");
   const rows = ORD.map((lb, i) => {
     const a = agg[i];
     const w = maxAmt > 0 ? (a.amt / maxAmt * 100) : 0;
@@ -10421,7 +10446,8 @@ document.addEventListener("click", (e) => {
       + '<span>' + md(x.d) + "</span>"
       + '<span>' + (+x.cost || 0).toFixed(4) + "</span>"
       + '<span>' + (x.amt / 10000).toFixed(2) + " 万</span>"
-      + '<span>' + x.dd.toFixed(1).replace("-", "−") + "%</span></div>").join("");
+      + '<span>' + x.dd.toFixed(1).replace("-", "−") + "%</span>"
+      + premAtBuyHtml(x.sym, x.d) + "</div>").join("");
   det.innerHTML = '<div class="bar-lvsum"><b>' + FR[bin] + "</b> 档 · " + r.n + " 笔 · <b>"
     + (r.amt / 10000).toFixed(2) + " 万</b> · 占这只 <b>" + (d.amt > 0 ? (r.amt / d.amt * 100).toFixed(0) : "0")
     + '%</b>　<span class="bar-lvx" title="分档按「相对当前 52 周最高的回撤」——'
@@ -10430,7 +10456,8 @@ document.addEventListener("click", (e) => {
       : "用买入当时该月及之前 12 个月的月末最高做分母（固定的历史值）")
     + '">档位 ' + (addDistBasis() === "now" ? "当前" : "当时") + "</span>"
     + '<span class="bar-lvx" title="每条右侧的百分比是「买入那一刻」的回撤，不是今天的回撤 —— '
-    + '它是历史事实、永远不会变"> · 明细 当时</span></div>' + rows;
+    + '它是历史事实、永远不会变"> · 明细 当时</span></div>'
+    + tradeDetailHeadHtml("bar-lvdi", ["日期", "成交价", "金额", "当时回撤", "当时溢价"]) + rows;
   det.hidden = false;
   btn.classList.add("open");
   btn.setAttribute("aria-expanded", "true");

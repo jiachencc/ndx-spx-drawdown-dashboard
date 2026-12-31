@@ -2693,14 +2693,31 @@
 .ad-row[data-b].open { background: rgba(147,163,187,.09); }
 .ad-x { margin-left: 6px; color: var(--blue); }
 .ad-row[data-b].open .ad-x { color: var(--tx3); }
-/* 展开的逐笔明细：日期 / 标的 / 金额 / 当时回撤 —— 四列等宽，右两列右对齐 */
-.ad-detail { padding: 3px 0 7px 5.2em; border-bottom: 1px dashed var(--line-soft); }
-.ad-di { display: grid; grid-template-columns: 3.4em 1fr 4.4em 3.6em;
+/* 展开的逐笔明细：日期 / 标的 / 金额 / 当时回撤 / 当时溢价 —— 等宽，后几列右对齐 */
+.ad-detail { padding: 3px 4px 7px 5.2em; border-bottom: 1px dashed var(--line-soft); }
+.ad-di { display: grid; grid-template-columns: 3.4em minmax(0, 1fr) 4.8em 4.2em 5.2em;
+  max-width: 360px;
   gap: 6px; align-items: baseline; padding: 1.5px 0;
   font-size: 9.5px; color: var(--tx3); font-family: var(--mono);
   font-feature-settings: "tnum"; }
 .ad-di-a, .ad-di-dd { text-align: right; }
 .ad-di-dd { color: var(--down); }
+.ad-di-s { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 逐笔明细的表头行（2026-12-31）：与数据行同一套网格 → 列必然对齐；常驻灰色 + 虚线下边线，
+   让「金额 / 当时回撤 / 当时溢价」三列各是什么一眼可见（不用每次心算）✓ */
+.ad-th { color: var(--tx3); padding-bottom: 2px; margin-bottom: 2px;
+  border-bottom: 1px dashed var(--line-soft); }
+/* ⚠ 字号必须与数据行一致：grid 列宽用 em，表头字号一变 → em 变小 → 列整体左移、与数据错位 ✗ */
+.ad-th > span { color: var(--tx3); font-weight: 600; }
+/* 表头与数据列同向：金额 / 当时回撤 / 当时溢价 三列都右对齐（与 .ad-di-a / .ad-di-dd / .ad-prem 一致） */
+.ad-di.ad-th > span:nth-child(3), .ad-di.ad-th > span:nth-child(4), .ad-di.ad-th > span:nth-child(5) { text-align: right; }
+/* 当时溢价（2026-12-31）：与逐笔流水的溢价 chip 同一套配色语义（≥10% 高位黄 / 折价绿 / 无记录灰） */
+.ad-prem { white-space: nowrap; text-align: right; color: var(--tx3); }
+.ad-prem.hot { color: var(--yellow); }
+.ad-prem.cold { color: var(--green); }
+/* 手机档（2026-12-31）：明细表 5 列后 5.2em 的左缩进太占宽（320px 会横向溢出、380px 溢价贴边）→
+   缩到 1.2em，多出来的宽度留给「标的」这一列 ✓（1280 行对齐的是行首，不依赖这段缩进） */
+@media (max-width: 420px) { .ad-detail { padding-left: 1.2em; } }
 .ad-zero { opacity: .45; }
 .ad-zero .ad-bar > b { background: var(--tx3); }
 .ad-note { margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--line-soft);
@@ -2752,7 +2769,7 @@
   max-height: 176px; overflow-y: auto; overscroll-behavior: contain; }
 .ad-mini-detail::-webkit-scrollbar { width: 4px; }
 .ad-mini-detail::-webkit-scrollbar-thumb { background: rgba(147,163,187,.28); border-radius: 2px; }
-.ad-mini-detail .ad-di { grid-template-columns: 3.4em 4.6em 1fr 3.6em; }
+.ad-mini-detail .ad-di { grid-template-columns: 3.4em 4.6em minmax(0, 1fr) 4.2em 5.2em; }
 /* 该档合计行（2026-11-22）：明细虽是逐笔，但「这一档整体投了多少」才是先要看的 ——
    做成一条淡底小条，与下面的逐笔区分开（逐笔是证据、合计是结论）✓ */
 .ad-mini-sum { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px;
@@ -3164,7 +3181,7 @@
   border-bottom: 4px solid var(--tx3); opacity: .55; }
 .bar-lvseg.is-now b { filter: brightness(1.12); }
 .bar-lvseg.open b { color: var(--tx); }
-/* 展开的逐笔：四列（日期 / 成交价 / 金额 / 当时回撤） */
+/* 展开的逐笔：五列（日期 / 成交价 / 金额 / 当时回撤 / 当时溢价） */
 .bar-lvdetail { margin: 2px 0 4px; padding: 5px 7px 4px; border-radius: 6px;
   background: rgba(147,163,187,.07); max-height: 132px; overflow-y: auto;
   overscroll-behavior: contain; }
@@ -3172,12 +3189,14 @@
   font-family: var(--mono); font-feature-settings: "tnum"; }
 .bar-lvsum b { color: var(--tx); font-weight: 700; }
 .bar-lvsum .bar-lvx { color: var(--tx3); font-size: 8.5px; }
-.bar-lvdi { display: grid; grid-template-columns: 3.2em 4.8em 4.6em 3.4em;
+.bar-lvdi { display: grid; grid-template-columns: 3.2em 4.8em 4.6em 4.2em 5.8em;
   gap: 8px; align-items: baseline; padding: 1px 0; justify-content: start;
   font-size: 9px; color: var(--tx3); font-family: var(--mono);
   font-feature-settings: "tnum"; }
-.bar-lvdi > span:nth-child(3), .bar-lvdi > span:nth-child(4) { text-align: right; }
+.bar-lvdi > span:nth-child(2), .bar-lvdi > span:nth-child(3),
+.bar-lvdi > span:nth-child(4), .bar-lvdi > span:nth-child(5) { text-align: right; }
 .bar-lvdi > span:nth-child(4) { color: var(--down); }
+.bar-lvdi.ad-th > span { color: var(--tx3); }
 
 /* ══════════════════════════════════════════════════════════════════════════
    「52周区间 · 买入密度」整块可折叠（2026-11-24 建议②）
