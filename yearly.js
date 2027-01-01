@@ -11,7 +11,7 @@ const YEARLY_HIST = {
  "basis": "年度＝年末收盘 ÷ 上年末收盘 − 1；年内最大涨幅＝按时间顺序 max(P_t/前低−1)；年内最大回撤＝按时间顺序 max(1−P_t/前高)。两条都**顺序扫描**，不是「最高 ÷ 最低」（后者在最高点早于最低点时给出从未发生过的数）。均为**价格回报**，不含股息。",
  "sources": {
   "ndx": "FRED NASDAQ100",
-  "spx": "Eastmoney 100.SPX",
+  "spx": "Eastmoney 100.SPX + Tencent usINX（补 无）",
   "n225": "FRED NIKKEI225"
  },
  "ndx": [
